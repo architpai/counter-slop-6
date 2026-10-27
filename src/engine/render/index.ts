@@ -882,7 +882,9 @@ export class Renderer {
     if (sky) {
       const { sun, sh, fog: horizon, background } = sky.data;
       const peak = Math.max(...sun);
-      this.sun.color.setRGB(sun[0] / peak, sun[1] / peak, sun[2] / peak, THREE.LinearSRGBColorSpace);
+      // Blue hour (tools/blender/sky.py `twilight`): no direct sun, the sky lights everything.
+      if (peak > 0) this.sun.color.setRGB(sun[0] / peak, sun[1] / peak, sun[2] / peak, THREE.LinearSRGBColorSpace);
+      else this.sun.color.setRGB(0, 0, 0);
       this.sun.intensity = peak;
       uniforms.sunColor.value.copy(this.sun.color);
       uniforms.skyMap.value = sky.background;

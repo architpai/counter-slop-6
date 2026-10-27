@@ -58,8 +58,12 @@ MAPS = {
     'house': {'sun': (150, 153, 160), 'air': 1.0, 'aerosol': 1.6, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.18},
     # Sun-baked and dusty: more aerosol whitens the horizon; sand underfoot.
     'mexico': {'sun': (70, 105, -150), 'air': 1.0, 'aerosol': 2.4, 'ozone': 1.0, 'ground': 0.4, 'floor': 0.37},
-    # A clear winter afternoon over a city: a little urban aerosol, grey asphalt and paving underfoot.
-    'shibuya': {'sun': (-110, 95, 105), 'air': 1.0, 'aerosol': 1.2, 'ozone': 1.0, 'ground': 0.25, 'floor': 0.27},
+    # Blue hour over a city: the sky rendered with the sun 2.5 degrees under the west-south-west horizon (`twilight`,
+    # the elevation the sky is drawn for), a little urban aerosol, grey asphalt and paving underfoot. `sun` is the
+    # mood's direction, the same bearing 10 degrees up: Low's weak orange sunset light. The realistic tiers get no
+    # direct sun (sky.json `sun` is zero): the sky's afterglow and the map's own neon light them.
+    'shibuya': {'sun': (-110, 27, 105), 'twilight': -2.5, 'air': 1.0, 'aerosol': 1.2, 'ozone': 1.0, 'ground': 0.25,
+                'floor': 0.27},
     'training': {'sun': (0.38, 0.82, 0.42), 'air': 1.0, 'aerosol': 1.0, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.32},
 }
 
@@ -234,12 +238,25 @@ def save(pixels, path, file_format, is_float, quality=100):
     settings.color_depth = '32'
 
 
+def below_horizon(direction, elevation):
+    """`direction` (three axes) turned to `elevation` degrees on the same bearing."""
+    d = unit(direction)
+    across = math.hypot(d[0], d[2])
+    e = math.radians(elevation)
+    return (d[0] / across * math.cos(e), math.sin(e), d[2] / across * math.cos(e))
+
+
 def build(key):
     spec = MAPS[key]
     scene, sky, camera = reset()
-    check_sun(scene, sky, camera, spec)
-    e_sun = sun_irradiance(scene, sky, camera, spec)
-    set_sky(sky, spec, False)
+    if 'twilight' in spec:
+        # Blue hour: the sun is under the horizon, so there is no disc to find and no direct sun.
+        e_sun = np.zeros(3)
+        set_sky(sky, {**spec, 'sun': below_horizon(spec['sun'], spec['twilight'])}, False)
+    else:
+        check_sun(scene, sky, camera, spec)
+        e_sun = sun_irradiance(scene, sky, camera, spec)
+        set_sky(sky, spec, False)
     radiance = render_equirect(scene, camera, WIDTH, HEIGHT)
     d, omega = directions(WIDTH, HEIGHT)
     sun = unit(spec['sun'])
@@ -274,7 +291,7 @@ def build(key):
         'map': key,
         'generator': 'tools/blender/sky.py (Blender physical sky, Multiple Scattering)',
         'sunDir': [round(float(v), 5) for v in sun],
-        'atmosphere': {k: spec[k] for k in ('air', 'aerosol', 'ozone', 'ground', 'floor')},
+        'atmosphere': {k: spec[k] for k in ('air', 'aerosol', 'ozone', 'ground', 'floor', 'twilight') if k in spec},
         'sun': [round(float(v), 5) for v in e_sun],
         'sh': [[round(float(v), 5) for v in c] for c in sh9(lit, d, omega)],
         'fog': [round(float(v), 5) for v in horizon],

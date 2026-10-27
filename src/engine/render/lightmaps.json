@@ -182,9 +182,9 @@
    "triangles": 13684,
    "charts": 5088,
    "rows": 2044,
-   "scale": 0.69,
+   "scale": 2.1,
    "aoScale": 4,
-   "probeScale": 1.2,
+   "probeScale": 2.2,
    "grid": {
     "min": [
      -62,
@@ -199,18 +199,18 @@
     "cell": 3
    },
    "bytes": {
-    "light-2048": 2061940,
-    "light-1024": 602158,
-    "ao-512": 143418,
-    "probes": 268922
+    "light-2048": 1939321,
+    "light-1024": 573302,
+    "ao-512": 131985,
+    "probes": 252827
    },
    "sky": "shibuya",
    "sun": [
-    5.95505,
-    4.90919,
-    3.5354
+    0,
+    0,
+    0
    ],
-   "seconds": 290.4,
+   "seconds": 313.9,
    "samples": {
     "indirect": 4096,
     "direct": 1024

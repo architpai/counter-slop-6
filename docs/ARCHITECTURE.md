@@ -994,6 +994,7 @@ interface LevelSurface {
   static: boolean;                              // baked with the level (R3)
   moving?: boolean;                             // a drone
   realOnly?: boolean;                           // R6 trim, kerbs, rock shells: drawn on the realistic tiers only, hidden on Low
+  glow?: number;                                // BuildOpts.glow: unlit on Low, emissive at this strength on the realistic tiers
   colours?: Float32Array;                       // V16 tints and the shells' strata, per vertex; put on the geometry only by a realistic look
 }
 
@@ -1510,7 +1511,8 @@ export interface BuildOpts { mat?: string; noCollide?: boolean; noNav?: boolean;
                              noShoot?: boolean; noGrapple?: boolean; tag?: any;
                              material?: MaterialTag; flatOnly?: boolean;    // R2: what it is made of; Low only
                              realOnly?: boolean; tint?: number;             // R6: realistic tiers only; a per-building shade
-                             ownUVs?: boolean }                             // R6: the geometry brings its UVs (a displaced shell)
+                             ownUVs?: boolean;                              // R6: the geometry brings its UVs (a displaced shell)
+                             glow?: number }                                // neon, screens, lit windows; a separate piece only
 ```
 
 `buildLevel` must:

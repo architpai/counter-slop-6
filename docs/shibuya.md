@@ -9,7 +9,6 @@ Key `shibuya`, name **SHIBUYA**, blurb "the scramble crossing". The code is
 `src/engine/level/shibuya.ts` (geometry and markers) and `shibuya-dressing.ts` (the realistic tiers' detail); the
 spec is `docs/spec/levels.md` section 11.
 
-<!-- The images show the first, ±72 build; they are taken again with the dusk look. -->
 ![The crossing from over the Hachikō plaza (Ultra)](shibuya/crossing.webp)
 ![The 1O9 fork, QFRONT and the NE block's screen (Ultra)](shibuya/fork.webp)
 
@@ -143,11 +142,16 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
 
 ## Look and mood
 
-- A clear winter afternoon: the sun low in the south-west (about 32° up), cool blue shade in the streets, warm
-  light on the north row's facades and screens. (The sky pipeline makes clear daylight at 30–55° of sun; dusk
-  with neon would need a new time of day, which is a later step.)
+- **Blue hour**: the sun has just set behind the station, to the west-south-west. An orange afterglow there, a
+  violet band opposite, a deep blue zenith; violet shade down the streets; the screens, neon signs, lettering,
+  lamps and about two in five office windows lit. The realistic tiers' sky is Blender's physical sky drawn with
+  the sun 2.5° under the horizon (tools/blender/sky.py `twilight`): no direct sun, the sky lights everything, so
+  the exposure is far down (−4.3) and the glow strong. Low keeps a weak orange sun on the same bearing, 10° up,
+  so the faces turned to the sunset still read; its glowing pieces are unlit.
+- Glow (`BuildOpts.glow`): unlit in its colour on Low, emission on the realistic tiers (neon 18, lamps 12, lit
+  windows 5), which the bloom picks up. It lights nothing round it yet (see "Not yet").
 - Palette: grey and white concrete and tile, silver glass, black asphalt with white paint, signal colours, the
-  green JR band, the Ginza yellow, the crossing's screens in bright colours.
+  green JR band, the Ginza yellow, the crossing's screens in bright colours, warm white windows.
 - Japanese street detail as level geometry, so every tier has it: vending machines, horizontal signals, tactile
   paving, utility poles and wires, vertical signs, the kōban's red lamp, platform screen doors on the Ginza line.
 - Lettering in a 5 × 7 pixel font, built from boxes (LED-style): "1O9" down the tower's sign, "SHIBUYA" over the
@@ -171,7 +175,9 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
 
 ## Not yet (ideas for the next pass)
 
-- Dusk with lit screens and neon: needs a new time of day (sky, bake) and an emissive material for the screens.
+- Neon that lights its surroundings: the glowing pieces as light sources in the bake (the screens' colour on the
+  crossing, the signs' on Center Gai's walls). Today the bake sees only the sky.
+- The view model is dark at blue hour (no sun lights it); a fill light for the gun if it reads badly in play.
 - A Japan prop kit (bicycles, cones, signboards) in Blender.
 - Sign text in the realistic tiers' atlas (shop names), beyond the pixel-font lettering.
 - Dōtonbori as map 5, reusing this map's street detail.

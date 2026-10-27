@@ -140,6 +140,9 @@ def add_world(scene, sky):
 def add_sun(scene, data):
     sun = np.array(data['sun'], dtype=np.float64)
     peak = float(sun.max())
+    if peak <= 0:
+        # Blue hour (tools/blender/sky.py `twilight`): the sun is under the horizon, the sky is the only light.
+        return None
     light = bpy.data.lights.new('sun', 'SUN')
     # Strength is the normal irradiance, as the game's directional light (colour x intensity).
     light.energy = peak
@@ -466,10 +469,12 @@ def run(name, quick, gpu):
     timings['indirect'] = time.time() - t
     # Pass 2: direct light with the sun hidden: the sky's own.
     t = time.time()
-    sun.hide_render = True
+    if sun:
+        sun.hide_render = True
     bake(scene, [*levels, probes], level, {'DIRECT'}, max(4, int(SAMPLES_DIRECT * scale)))
     direct, probe_direct = pixels(light_image), pixels(probe_image)
-    sun.hide_render = False
+    if sun:
+        sun.hide_render = False
     timings['direct'] = time.time() - t
 
     # Probes: ambient cubes, cells inside geometry filled from their neighbours.

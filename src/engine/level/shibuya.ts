@@ -60,8 +60,8 @@ const STEEL_DETAIL: Look = { mat: 'metal', noCollide: true, material: 'steel', u
 const PLASTIC = (mat: BuildOpts['mat'], collide = false): Look =>
   ({ mat, material: 'plastic', ...(collide ? {} : { noCollide: true, unbaked: true }) });
 const SIGN = (tone: number): Look => ({ tone, noCollide: true, material: 'plastic', unbaked: true });
-/** Glow strengths (`BuildOpts.glow`): neon, letters and screens; lamps and light boxes. */
-const NEON = 2.5, LAMP = 1.5;
+/** Glow strengths (`BuildOpts.glow`): neon, letters and screens; lamps and light boxes; lit office windows. */
+const NEON = 18, LAMP = 12, WINDOW = 5;
 /** An unbaked look that glows. */
 const lit = (look: Look, glow = NEON): Look => ({ ...look, glow });
 const WATER: BuildOpts = { surface: 'water', noCollide: true, material: 'water' };
@@ -113,14 +113,20 @@ function shell(b: LevelBuilder, [x1, z1, x2, z2]: Rect, base: number, height: nu
   b.wall('z', z1 + t, z2 - t, x2 - t / 2, base, height, t, gaps.e ?? [], opts);
 }
 
-/** Bands of dark glass round a solid block, one per storey, visual only. */
+/** Office windows with the lights on, warm white. */
+const LIT_WINDOW: Look = { mat: 'siding', noCollide: true, material: 'plastic', unbaked: true, glow: WINDOW };
+/** Is this storey's band on this face lit? About two in five, fixed by the block's place. */
+const litBand = (cx: number, cz: number, storey: number, face: number) => (Math.round(cx * 3 + cz * 7) + storey * 3 + face * 2) % 5 < 2;
+
+/** Bands of glass round a solid block, one per storey, some of them lit; visual only. */
 function windowBands(b: LevelBuilder, [x1, z1, x2, z2]: Rect, from: number, to: number, storey: number, skip: readonly ('n' | 's' | 'w' | 'e')[] = []) {
   const w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-  for (let y = from; y + 1.6 <= to; y += storey) {
-    if (!skip.includes('n')) b.box(cx, y, z1 - 0.03, w - 1.2, 1.6, 0.06, GLASS);
-    if (!skip.includes('s')) b.box(cx, y, z2 + 0.03, w - 1.2, 1.6, 0.06, GLASS);
-    if (!skip.includes('w')) b.box(x1 - 0.03, y, cz, 0.06, 1.6, d - 1.2, GLASS);
-    if (!skip.includes('e')) b.box(x2 + 0.03, y, cz, 0.06, 1.6, d - 1.2, GLASS);
+  for (let y = from, k = 0; y + 1.6 <= to; y += storey, k++) {
+    const look = (face: number) => (litBand(cx, cz, k, face) ? LIT_WINDOW : GLASS);
+    if (!skip.includes('n')) b.box(cx, y, z1 - 0.03, w - 1.2, 1.6, 0.06, look(0));
+    if (!skip.includes('s')) b.box(cx, y, z2 + 0.03, w - 1.2, 1.6, 0.06, look(1));
+    if (!skip.includes('w')) b.box(x1 - 0.03, y, cz, 0.06, 1.6, d - 1.2, look(2));
+    if (!skip.includes('e')) b.box(x2 + 0.03, y, cz, 0.06, 1.6, d - 1.2, look(3));
   }
 }
 
@@ -349,11 +355,13 @@ export function buildShibuya(level: LevelBuilder) {
   b.level.key = 'shibuya';
   b.level.playerStart.set(-4, KERB, 19);
   b.level.bounds = { minX: -P, maxX: P, minZ: -P, maxZ: P };
-  // A clear winter afternoon: the sun low in the south-west, cool shade down the streets, warm light on the north
-  // row's facades and screens (docs/shibuya.md).
-  b.level.mood = { horizon: 0xdfe7ec, zenith: 0x4f86bd, fog: 0xd3dde4, sun: 0xffe6c4, sunIntensity: 2.15, hemiIntensity: 1,
-    hemiSky: 0xadc6de, hemiGround: 0x676b72, fogNear: 55, fogFar: 240, sunDisc: true, sunDir: [-110, 95, 105],
-    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -0.25, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
+  // Blue hour (docs/shibuya.md): the sun just set behind the station to the west-south-west, an orange afterglow
+  // there, violet shade down the streets and the screens, signs and windows lit. The realistic tiers' sky is drawn
+  // with the sun under the horizon and gives no direct sun (tools/blender/sky.py `twilight`); Low keeps a weak
+  // orange sun on the same bearing, 10 degrees up, so the faces turned to the sunset still read.
+  b.level.mood = { horizon: 0xc08aa0, zenith: 0x1f2d5c, fog: 0x7d7396, sun: 0xff9259, sunIntensity: 0.7, hemiIntensity: 1,
+    hemiSky: 0x6271a8, hemiGround: 0x3b3446, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
+    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -4.3, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
 
   ground(b);
   crossing(b);
@@ -949,11 +957,11 @@ function edges(b: LevelBuilder) {
  * on every tier, left out of the bake (they would take a large share of its atlas).
  */
 function skyline(b: LevelBuilder) {
-  const solid: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [];
+  const solid: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
   const tower = (x: number, z: number, w: number, d: number, h: number, base = 0, bands = 4) => {
     solid.push(new THREE.BoxGeometry(w, h, d).translate(x, base + h / 2, z));
-    for (let y = base + bands; y + 2 < base + h; y += bands) {
-      glass.push(new THREE.BoxGeometry(w + 0.1, 2.2, d + 0.1).translate(x, y + 1.1, z));
+    for (let y = base + bands, k = 0; y + 2 < base + h; y += bands, k++) {
+      (litBand(x, z, k, 0) ? lights : glass).push(new THREE.BoxGeometry(w + 0.1, 2.2, d + 0.1).translate(x, y + 1.1, z));
     }
   };
   // Scramble Square: the tower over the east of the station, its crown stepped back.
@@ -974,4 +982,5 @@ function skyline(b: LevelBuilder) {
   };
   b.mesh(merge(solid), [0, 0, 0], { mat: 'blockAlt', material: 'concrete', noCollide: true, separate: true, moving: true, tint: 0xe6eaee });
   b.mesh(merge(glass), [0, 0, 0], { tone: TONE.DARK, material: 'glass', noCollide: true, separate: true, moving: true });
+  b.mesh(merge(lights), [0, 0, 0], { ...LIT_WINDOW, separate: true, moving: true });
 }

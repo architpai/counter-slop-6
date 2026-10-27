@@ -1276,7 +1276,11 @@ in solo and arena. North is −Z. The layout, its routes and its landmarks are i
 
 ### 11.5 Look (visual only)
 
-A clear winter afternoon: sun direction (−110, 95, 105), fog 55..240, grade `shibuya`, haze from 146 m. The skyline
+Blue hour: the realistic sky is drawn with the sun 2.5° under the horizon and gives no direct sun (`sky.json`
+`sun` zero, tools/blender/sky.py `twilight`); exposure −4.3, no haze glow or shafts. Low: a weak orange sun (0.7)
+from (−110, 27, 105), violet hemisphere light, fog 50..220, grade `shibuya`. Haze from 146 m. Screens, neon,
+lettering, lamps and some office windows glow (`BuildOpts.glow`: unlit on Low, emissive on the realistic tiers;
+visual only, on separate unbaked meshes). The skyline
 beyond the edge (Scramble Square, Hikarie, Shibuya Stream's tower, Cerulean Tower and a row to the north) and the
 small detail (window bands, glass, signs, screens, lamps, wires, the mural, the Ginza roof's arches) are separate
 meshes left out of the bake, lit by the probe grid. Health pickups are onigiri ("ONIGIRI · +35 HP"). The music is

@@ -241,7 +241,9 @@ export interface Mood {
   sunDisc?: boolean;
   /**
    * Towards the sun, any length: the disc and the shadow-casting light both use
-   * it. Keep it 30° or more above the horizon, or shadows outgrow the shadow box.
+   * it. Keep it 30° or more above the horizon, or shadows outgrow the shadow box
+   * (Shibuya's blue hour is 10° up, but its sun is weak on Low and absent on the
+   * realistic tiers).
    */
   sunDir?: readonly [number, number, number];
   /** Colour grade in the composite pass. */
@@ -252,7 +254,7 @@ export interface Mood {
    * the sun and hemisphere colours and the fog colour on those tiers.
    */
   sky?: string;
-  /** The realistic tiers' own exposure and grade (the Blender skies are all clear daylight). */
+  /** The realistic tiers' own exposure and grade (the Blender skies are clear daylight, bar Shibuya's blue hour). */
   realistic?: {
     /** Exposure in stops on top of the default (render/index.ts REAL_EXPOSURE), per map mood. */
     exposure?: number;
