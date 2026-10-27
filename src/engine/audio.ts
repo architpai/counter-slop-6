@@ -131,7 +131,7 @@ export class Audio {
   }
 
   setTune(key: string): void {
-    const tune: TuneKey = key === 'mexico' ? 'mexico' : 'downtown';
+    const tune: TuneKey = key === 'mexico' || key === 'shibuya' ? key : 'downtown';
     if (tune === this.#tune) return;
     const running = this.#musicTimer !== null;
     this.#tune = tune;

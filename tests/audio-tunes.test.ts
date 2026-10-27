@@ -82,3 +82,19 @@ test('mexico sections', () => {
   assert(!has(notes('mexico', 6, 0.45), { type: 'bandpass' }) && has(notes('mexico', 6, 0.46), { type: 'bandpass', freq: 1900 }), 'Mexico percussion intensity threshold');
   assert(has(notes('mexico', 191), { type: 'bandpass', freq: 2500, gain: 0.22 }), 'Mexico final fill');
 });
+
+test('shibuya sections', () => {
+  const step = 60 / 144 / 4;
+  assert(TUNES.shibuya.steps === 640, 'Shibuya loop length');
+  const first = notes('shibuya', 0);
+  assert(has(first, { type: 'square', freq: midi(78), gain: 0.09, duration: 2 * step * 0.9 }), 'Shibuya opening lead');
+  assert(has(first, { type: 'triangle', freq: midi(43), gain: 0.17, duration: 1.5 * step }), 'Shibuya slap bass on the root');
+  assert(has(first, { type: 'sine', freq: 160, end: 45 }), 'Shibuya kick');
+  const stab = notes('shibuya', 2).filter((event) => event.type === 'triangle' && event.gain === 0.04).map((event) => event.freq);
+  assert(stab.length === 3 && [71, 74, 78].every((note) => stab.some((freq) => near(freq, midi(note)))), 'Gmaj7 stab: B, D, F#');
+  assert(has(notes('shibuya', 3 * 16 + 14), { type: 'triangle', freq: midi(44), gain: 0.15 }), 'Approach from Bm7 to Gmaj7');
+  assert(has(notes('shibuya', 8 * 16), { type: 'square', freq: midi(78), gain: 0.03, at: 10 + 3 * step }), 'Verse two: dotted-eighth echo');
+  assert(!has(notes('shibuya', 0), { type: 'sine', gain: 0.035 }) && has(notes('shibuya', 24 * 16), { type: 'sine', freq: midi(79), gain: 0.035 }), 'Chorus bells');
+  assert(has(notes('shibuya', 24 * 16), { type: 'square', freq: midi(86) * 2, gain: 0.02 }), 'Chorus shimmer');
+  assert(!has(notes('shibuya', 1), { type: 'highpass' }) && has(notes('shibuya', 8 * 16 + 1), { type: 'highpass', gain: 0.03 }), 'Eighth hats in verse one, sixteenths in verse two');
+});

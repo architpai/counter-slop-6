@@ -1,4 +1,4 @@
-// Music composition from docs/spec/hud-audio-ui.md, sections 12.2–12.4.
+// Music composition from docs/spec/hud-audio-ui.md, sections 12.2–12.5.
 export interface Tune {
   bpm: number;
   stepsPerBar: number;
@@ -9,6 +9,7 @@ export interface Tune {
 export const TUNES = {
   downtown: { bpm: 156, stepsPerBar: 16, bars: 56, steps: 896 },
   mexico: { bpm: 150, stepsPerBar: 12, bars: 16, steps: 192 },
+  shibuya: { bpm: 144, stepsPerBar: 16, bars: 40, steps: 640 },
 } satisfies Record<string, Tune>;
 
 export type TuneKey = keyof typeof TUNES;
@@ -161,6 +162,73 @@ const mexicoMelody = bars([
 ]);
 const mexicoChords: Record<string, Chord> = { G: [67, 4], D7: [62, 4], C: [60, 4], Em: [64, 3], Am: [69, 3] };
 const mexicoProgression: Chord[] = 'G D7 G G C G D7 G G Em C G Am D7 C G'.split(' ').map((name) => chordOf(mexicoChords, name));
+
+/**
+ * Shibuya: city pop in D major. Seventh chords as (root, third, seventh); the verse and the chorus ride the "royal
+ * road" (IVmaj7 V7 iii7 vi7), the bridge "Just the Two of Us" (IVmaj7 III7 vi7 I7).
+ */
+type Chord7 = [number, number, number];
+const shibuyaChords: Record<string, Chord7> = {
+  Gmaj7: [55, 4, 11], A7: [57, 4, 10], Fsm7: [54, 3, 10], Bm7: [59, 3, 10], Fs7: [54, 4, 10], D7: [50, 4, 10],
+  Em7: [52, 3, 10], Dmaj7: [50, 4, 11],
+};
+const shibuyaProgression = (names: string): Chord7[] => names.split(' ').map((name) => {
+  const found = shibuyaChords[name];
+  if (!found) throw new Error(`audio.tunes: unknown chord "${name}"`);
+  return found;
+});
+const verse = bars([
+  '78:2 81:2 83:3 81:1 78:4 -:2 76:2',
+  '76:2 78:2 81:3 79:1 76:6 -:2',
+  '73:2 76:2 78:3 76:1 73:4 71:2 73:2',
+  '74:6 -:2 71:2 74:2 76:2 78:2',
+  '78:2 81:2 83:3 86:1 85:4 -:2 83:2',
+  '81:2 79:2 76:3 79:1 81:6 -:2',
+  '83:3 81:1 78:4 81:2 83:2 86:4',
+  '85:8 -:4 81:2 83:2',
+]);
+const crossing = bars([
+  '83:4 81:2 78:2 76:4 78:4',
+  '82:4 78:2 76:2 73:6 -:2',
+  '74:2 78:2 81:2 86:6 -:2 85:2',
+  '84:4 81:2 78:2 74:4 72:4',
+  '83:2 86:2 90:4 88:2 86:2 83:4',
+  '85:2 82:2 78:4 82:2 85:2 88:4',
+  '86:3 83:1 79:4 83:2 86:2 88:4',
+  '85:4 -:2 81:2 79:2 76:2 73:4',
+]);
+const scramble = bars([
+  '86:2 86:2 85:2 86:4 88:2 90:4',
+  '88:3 86:1 85:4 81:4 -:2 85:2',
+  '85:2 85:2 83:2 85:4 86:2 88:4',
+  '86:3 85:1 83:4 78:4 -:4',
+  '86:2 86:2 85:2 86:4 88:2 90:4',
+  '91:4 90:2 88:2 85:4 88:4',
+  '90:3 88:1 86:4 85:2 86:2 81:4',
+  '86:8 -:8',
+]);
+interface ShibuyaSection {
+  melody: Bar[];
+  chords: Chord7[];
+  hats: 'eighths' | 'sixteenths';
+  echo?: boolean;
+  bells?: boolean;
+  shimmer?: number;
+}
+const royal = shibuyaProgression('Gmaj7 A7 Fsm7 Bm7 Gmaj7 A7 Bm7 Bm7');
+const home = shibuyaProgression('Gmaj7 A7 Fsm7 Bm7 Gmaj7 A7 Dmaj7 Dmaj7');
+const shibuyaSections: ShibuyaSection[] = [
+  { melody: verse, chords: royal, hats: 'eighths' },
+  { melody: verse, chords: royal, hats: 'sixteenths', echo: true },
+  { melody: crossing, chords: shibuyaProgression('Gmaj7 Fs7 Bm7 D7 Gmaj7 Fs7 Em7 A7'), hats: 'eighths', echo: true },
+  { melody: scramble, chords: home, hats: 'sixteenths', bells: true, shimmer: 0.02 },
+  { melody: scramble, chords: home, hats: 'sixteenths', bells: true, shimmer: 0.035, echo: true },
+];
+/** The slap bass's sixteenths: an offset from the bass root (`7` the fifth, `-1` the approach), its length, its gain. */
+const SLAP: Readonly<Record<number, readonly [number, number, number]>> = {
+  0: [0, 1.5, 0.17], 3: [12, 0.8, 0.11], 6: [0, 1.5, 0.15], 8: [7, 1.5, 0.15], 10: [12, 0.8, 0.11], 14: [-1, 1.4, 0.15],
+};
+
 const midi = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 function thirdBelow(note: number): number {
   const scale = [7, 9, 11, 0, 2, 4, 6];
@@ -181,7 +249,7 @@ export function scheduleStep(
   noise: ScheduleNoise,
 ): void {
   const mexico = key === 'mexico';
-  const tune = TUNES[mexico ? 'mexico' : 'downtown'];
+  const tune = TUNES[key];
   const position = ((index % tune.steps) + tune.steps) % tune.steps;
   const bar = Math.floor(position / tune.stepsPerBar);
   const s = position % tune.stepsPerBar;
@@ -207,6 +275,45 @@ export function scheduleStep(
     if (s % 2 === 0) percussion('highpass', 6500, s === 0 ? 0.05 : 0.03, s === 0 ? 0.13 : 0.07);
     if (intensity > 0.45 && (s === 6 || s === 10)) percussion('bandpass', 1900, 0.07, 0.16);
     if (bar === 15 && s >= 8) percussion('bandpass', 1600 + (s - 8) * 300, 0.06, 0.1 + (s - 8) * 0.04);
+    return;
+  }
+
+  if (key === 'shibuya') {
+    const section = pick(shibuyaSections, Math.floor(bar / 8));
+    const [root, third, seventh] = pick(section.chords, bar % 8);
+    const lead = pick(section.melody, bar % 8)[s] ?? null;
+    if (lead) {
+      const freq = midi(lead.note), duration = lead.length * step * 0.9;
+      play('square', freq, duration, 0.09);
+      play('square', freq * 0.997, duration, 0.035);
+      if (section.shimmer) play('square', freq * 2, duration * 0.6, section.shimmer);
+      // The dotted-eighth delay of a city-pop lead.
+      if (section.echo) play('square', freq, duration * 0.7, 0.03, step * 3);
+    }
+    // Electric-piano stabs on the off-beats: the seventh chord's third, fifth and seventh.
+    if (s % 4 === 2) for (const interval of [third, 7, seventh]) play('triangle', midi(root + 12 + interval), step * 1.2, 0.04);
+    const slap = SLAP[s];
+    if (slap) {
+      const b = root - 12;
+      const nextBar = (bar + 1) % tune.bars;
+      let nb = pick(pick(shibuyaSections, Math.floor(nextBar / 8)).chords, nextBar % 8)[0] - 12;
+      while (nb - b > 6) nb -= 12;
+      while (b - nb > 6) nb += 12;
+      const note = slap[0] === -1 ? (nb === b ? b + seventh : nb > b ? nb - 1 : nb + 1) : b + slap[0];
+      play('triangle', midi(note), step * slap[1], slap[2]);
+    }
+    if (section.bells && s % 2 === 0) play('sine', midi(pick([root, root + third, root + 7, root + seventh], (s / 2) % 4) + 24), step * 1.6, 0.035);
+
+    if (bar % 8 === 0 && s === 0) percussion('highpass', 5000, 0.4, 0.12);
+    if (bar % 8 === 7 && s >= 12) {
+      percussion('bandpass', 1800 + (s - 12) * 350, 0.08, 0.12 + (s - 12) * 0.05);
+      return;
+    }
+    if (s === 0 || s === 8 || (s === 11 && intensity > 0.5) || (bar % 2 === 1 && s === 14)) play('sine', 160, 0.12, 0.42, 0, 45);
+    if (s === 4 || s === 12) percussion('bandpass', 2200, 0.11, 0.2);
+    if (section.hats === 'sixteenths' || s % 2 === 0) {
+      percussion('highpass', 8000, s % 4 === 2 ? 0.05 : 0.025, (s % 4 === 2 ? 0.09 : 0.06) * (s % 2 ? 0.5 : 1));
+    }
     return;
   }
 

@@ -660,7 +660,7 @@ Timing of the weapon cues (weapon module): a gun's fire cue plays on every shot;
 
 ## 12. Music
 
-Two tunes exist; the current one is selected by map ("mexico" map → mariachi tune; every other map → the 8-bit theme). Switching tunes restarts the tune from its first step 0.1 s later (only if music is running).
+Three tunes exist; the current one is selected by map ("mexico" map → mariachi tune; "shibuya" map → the city-pop tune; every other map → the 8-bit theme). Switching tunes restarts the tune from its first step 0.1 s later (only if music is running).
 
 ### 12.1 Scheduler
 
@@ -789,6 +789,59 @@ Per step (s = 0–11 within the bar):
 - Even s: hat high-pass 6500 — s = 0: 0.05 s, gain 0.13; other even s: 0.03 s, gain 0.07.
 - If I > 0.45, s = 6 and 10: band-pass 1900, 0.07 s, gain 0.16.
 - Last bar, s ≥ 8: fill band-pass 1600 + (s − 8) × 300, 0.06 s, gain 0.1 + (s − 8) × 0.04.
+
+### 12.5 The city-pop tune (144 BPM, 16 sixteenths per bar, 40 bars, looping)
+
+Shibuya's tune, in D major. Chords are seventh chords (root, third, seventh): Gmaj7 = (55, 4, 11), A7 = (57, 4, 10), F#m7 = (54, 3, 10), Bm7 = (59, 3, 10), F#7 = (54, 4, 10), D7 = (50, 4, 10), Em7 = (52, 3, 10), Dmaj7 = (50, 4, 11).
+
+Progressions (8 bars each): ROYAL = Gmaj7 A7 F#m7 Bm7 Gmaj7 A7 Bm7 Bm7 (the "royal road", IVmaj7 V7 iii7 vi7); HOME = Gmaj7 A7 F#m7 Bm7 Gmaj7 A7 Dmaj7 Dmaj7; TWO = Gmaj7 F#7 Bm7 D7 Gmaj7 F#7 Em7 A7 ("Just the Two of Us", IVmaj7 III7 vi7 I7).
+
+**VERSE** (8 bars)
+1. 78×2 81×2 83×3 81×1 78×4 rest×2 76×2
+2. 76×2 78×2 81×3 79×1 76×6 rest×2
+3. 73×2 76×2 78×3 76×1 73×4 71×2 73×2
+4. 74×6 rest×2 71×2 74×2 76×2 78×2
+5. 78×2 81×2 83×3 86×1 85×4 rest×2 83×2
+6. 81×2 79×2 76×3 79×1 81×6 rest×2
+7. 83×3 81×1 78×4 81×2 83×2 86×4
+8. 85×8 rest×4 81×2 83×2
+
+**CROSSING** (8 bars)
+1. 83×4 81×2 78×2 76×4 78×4
+2. 82×4 78×2 76×2 73×6 rest×2
+3. 74×2 78×2 81×2 86×6 rest×2 85×2
+4. 84×4 81×2 78×2 74×4 72×4
+5. 83×2 86×2 90×4 88×2 86×2 83×4
+6. 85×2 82×2 78×4 82×2 85×2 88×4
+7. 86×3 83×1 79×4 83×2 86×2 88×4
+8. 85×4 rest×2 81×2 79×2 76×2 73×4
+
+**SCRAMBLE** (8 bars)
+1. 86×2 86×2 85×2 86×4 88×2 90×4
+2. 88×3 86×1 85×4 81×4 rest×2 85×2
+3. 85×2 85×2 83×2 85×4 86×2 88×4
+4. 86×3 85×1 83×4 78×4 rest×4
+5. 86×2 86×2 85×2 86×4 88×2 90×4
+6. 91×4 90×2 88×2 85×4 88×4
+7. 90×3 88×1 86×4 85×2 86×2 81×4
+8. 86×8 rest×8
+
+Five sections of 8 bars (640 steps, ≈ 67 s):
+
+| # | Bars | Chords | Hats | Echo | Bells | Octave shimmer gain |
+|---|---|---|---|---|---|---|
+| 1 | VERSE | ROYAL | eighths | no | no | — |
+| 2 | VERSE | ROYAL | sixteenths | yes | no | — |
+| 3 | CROSSING | TWO | eighths | yes | no | — |
+| 4 | SCRAMBLE | HOME | sixteenths | no | yes | 0.02 |
+| 5 | SCRAMBLE | HOME | sixteenths | yes | yes | 0.035 |
+
+Per step (s = 0–15, root, third and seventh from this bar's chord):
+- **Lead** (if the note is not a rest): square at f, gain 0.09, duration = length × step × 0.9; a twin square at f × 0.997, gain 0.035; with shimmer, a square at 2f, duration × 0.6, gain = the shimmer value; with echo, a square at f, duration × 0.7, gain 0.03, 3 steps later (a dotted eighth).
+- **Electric piano** when s mod 4 = 2: three triangles at root + 12 + third, root + 19 and root + 12 + seventh, duration step × 1.2, gain 0.04.
+- **Slap bass** (triangle; b = root − 12, nb and approach as in 12.3, but approach = b + seventh when nb = b): s = 0 → b, length 1.5, gain 0.17; s = 3 → b + 12, 0.8, 0.11; s = 6 → b, 1.5, 0.15; s = 8 → b + 7, 1.5, 0.15; s = 10 → b + 12, 0.8, 0.11; s = 14 → approach, 1.4, 0.15.
+- **Bells** (if enabled) on even s: sine at [root, root + third, root + 7, root + seventh][(s / 2) mod 4] + 24, duration step × 1.6, gain 0.035.
+- **Drums**: the splash on a section's first step (gain 0.12) and the fill over its last bar's s ≥ 12 as in 12.3; otherwise kick (sine 160→45, 0.12 s, gain 0.42) on s = 0 and 8, s = 11 when I > 0.5, and s = 14 on odd bars; snare (band-pass 2200, 0.11 s, gain 0.2) on s = 4 and 12; hi-hat (high-pass 8000) on even s, or every s when the section's hats are sixteenths: open when s mod 4 = 2 (0.05 s, gain 0.09), else closed (0.025 s, gain 0.06), × 0.5 on odd s.
 
 ## 13. Interfaces with other subsystems
 
