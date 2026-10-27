@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { surfMat, cloudMat, TONE, boxGeo, cylGeo, sphereGeo, coneGeo, torusGeo } from '../render/index';
+import { surfMat, glowMat, cloudMat, TONE, boxGeo, cylGeo, sphereGeo, coneGeo, torusGeo } from '../render/index';
 import { hiddenMat } from '../render/materials';
 import { DEFAULT_MATERIAL, MATERIAL_SET, planarUVs, setInfo } from '../render/surfaces';
 import { OVERLAY_GAP, OVERLAY_SUNK, OVERLAY_THICK } from '../render/impacts';
@@ -53,6 +53,13 @@ export interface BuildOpts {
   /** A separate piece the level moves (the drones): left out of the baked lighting. */
   moving?: boolean;
   noCollide?: boolean;
+  /**
+   * It glows: neon, screens, lit windows. Unlit in its surface colour on Low;
+   * on the realistic tiers its material's colour is added as emission at this
+   * strength (the bloom picks it up). Visual only, and only on a `separate`
+   * piece, which keeps its own material.
+   */
+  glow?: number;
   noNav?: boolean;
   noShoot?: boolean;
   noGrapple?: boolean;
@@ -230,7 +237,8 @@ export class LevelBuilder {
     opts: BuildOpts = {}): THREE.Mesh {
     const key = opts.mat ?? opts.surface ?? surfaces[opts.tone ?? TONE.PRIMARY] ?? 'block';
     const material = opts.material ?? DEFAULT_MATERIAL[key], real = !!opts.realOnly;
-    const object = new THREE.Mesh(geometry, real ? hiddenMat() : surfMat(key));
+    if (opts.glow && !opts.separate) throw new Error('BuildOpts.glow needs a separate piece.');
+    const object = new THREE.Mesh(geometry, real ? hiddenMat() : opts.glow ? glowMat(key) : surfMat(key));
     if (Array.isArray(pos)) object.position.fromArray(pos);
     else object.position.copy(pos);
     if (opts.rotation) object.rotation.copy(opts.rotation);
@@ -240,7 +248,7 @@ export class LevelBuilder {
       const colours = object.geometry.userData.colours as Float32Array | null;
       delete object.geometry.userData.colours;
       this.level.surfaces.push({ mesh: object, surf: key, materials: [opts.flatOnly ? null : material], static: !opts.moving, moving: opts.moving,
-        ...(real ? { realOnly: true } : {}), ...(colours ? { colours } : {}) });
+        ...(real ? { realOnly: true } : {}), ...(opts.glow ? { glow: opts.glow } : {}), ...(colours ? { colours } : {}) });
       return this.addObject(object);
     }
     object.updateMatrix();

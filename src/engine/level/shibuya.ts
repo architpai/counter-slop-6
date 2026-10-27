@@ -60,6 +60,10 @@ const STEEL_DETAIL: Look = { mat: 'metal', noCollide: true, material: 'steel', u
 const PLASTIC = (mat: BuildOpts['mat'], collide = false): Look =>
   ({ mat, material: 'plastic', ...(collide ? {} : { noCollide: true, unbaked: true }) });
 const SIGN = (tone: number): Look => ({ tone, noCollide: true, material: 'plastic', unbaked: true });
+/** Glow strengths (`BuildOpts.glow`): neon, letters and screens; lamps and light boxes. */
+const NEON = 2.5, LAMP = 1.5;
+/** An unbaked look that glows. */
+const lit = (look: Look, glow = NEON): Look => ({ ...look, glow });
 const WATER: BuildOpts = { surface: 'water', noCollide: true, material: 'water' };
 const SPRAY: BuildOpts = { surface: 'water', noCollide: true, material: 'spray' };
 const FOLIAGE: BuildOpts = { mat: 'foliage', noCollide: true, material: 'foliage' };
@@ -180,7 +184,7 @@ function signal(b: LevelBuilder, x: number, z: number, armX: number, armZ: numbe
   b.box(hx, 4.75, hz, alongX ? 0.36 : 1.3, 0.42, alongX ? 1.3 : 0.36, DARK);
   [TONE.PRIMARY, TONE.ACCENT, TONE.HOSTILE].forEach((tone, i) => {
     const off = (i - 1) * 0.4;
-    b.sphere(hx + (alongX ? 0 : off), 4.96, hz + (alongX ? off : 0), 0.13, SIGN(tone));
+    b.sphere(hx + (alongX ? 0 : off), 4.96, hz + (alongX ? off : 0), 0.13, lit(SIGN(tone), LAMP));
   });
   // The pedestrian signal under it, the walking man's box.
   b.box(x, 2.6, z, 0.4, 0.8, 0.4, DARK);
@@ -242,7 +246,7 @@ function vending(b: LevelBuilder, x: number, z: number, face: 'n' | 's' | 'w' | 
   b.box(x, 0, z, w, 1.85, d, PLASTIC(colour, true));
   const fx = face === 'w' ? -1 : face === 'e' ? 1 : 0, fz = face === 'n' ? -1 : face === 's' ? 1 : 0;
   const px = x + fx * (d / 2 + 0.01), pz = z + fz * (d / 2 + 0.01);
-  b.box(px, 1.05, pz, alongX ? 0.85 : 0.04, 0.55, alongX ? 0.04 : 0.85, PLASTIC('metal'));
+  b.box(px, 1.05, pz, alongX ? 0.85 : 0.04, 0.55, alongX ? 0.04 : 0.85, lit(PLASTIC('metal'), LAMP));
   b.box(px, 0.25, pz, alongX ? 0.6 : 0.04, 0.2, alongX ? 0.04 : 0.6, DARK);
 }
 
@@ -252,10 +256,10 @@ function screen(b: LevelBuilder, face: 'n' | 's' | 'w' | 'e', plane: number, a1:
   const at = (depth: number, offset: number) => plane + out * (offset + depth / 2);
   if (alongX) {
     b.box(mid, y - 0.3, at(0.5, 0), len + 0.6, h + 0.6, 0.5, { ...DARK, noCollide: true });
-    b.box(mid, y, at(0.05, 0.5), len, h, 0.05, PLASTIC(panel));
+    b.box(mid, y, at(0.05, 0.5), len, h, 0.05, lit(PLASTIC(panel)));
   } else {
     b.box(at(0.5, 0), y - 0.3, mid, 0.5, h + 0.6, len + 0.6, { ...DARK, noCollide: true });
-    b.box(at(0.05, 0.5), y, mid, 0.05, h, len, PLASTIC(panel));
+    b.box(at(0.05, 0.5), y, mid, 0.05, h, len, lit(PLASTIC(panel)));
   }
 }
 
@@ -264,7 +268,7 @@ function verticalSigns(b: LevelBuilder, x: number, z: number, alongX: boolean, f
   const tones = [TONE.HOSTILE, TONE.ACCENT, TONE.PRIMARY, TONE.HEAL, TONE.BOSS];
   for (let i = 0; i < n; i++) {
     const tone = tones[(seed + i) % tones.length]!;
-    b.box(x, from + i * 2.6, z, alongX ? 0.7 : 0.25, 2.2, alongX ? 0.25 : 0.7, SIGN(tone));
+    b.box(x, from + i * 2.6, z, alongX ? 0.7 : 0.25, 2.2, alongX ? 0.25 : 0.7, lit(SIGN(tone)));
   }
 }
 
@@ -319,7 +323,7 @@ function unbakedDetail(b: LevelBuilder): { builder: LevelBuilder; flush(): void 
         if (rotation) moved.rotation.copy(rotation);
         moved.updateMatrix();
         geometry.applyMatrix4(moved.matrix);
-        const key = JSON.stringify([look.mat, look.surface, look.tone, look.material, look.tint]);
+        const key = JSON.stringify([look.mat, look.surface, look.tone, look.material, look.tint, look.glow]);
         let group = groups.get(key);
         if (!group) groups.set(key, group = { opts: look, parts: [] });
         group.parts.push(geometry);
@@ -468,7 +472,7 @@ function car(b: LevelBuilder, x: number, z: number, alongZ: boolean, tone: numbe
   b.collider(x, 0, z, w, 0.25, d);
   b.box(x, 1.05, z, alongZ ? 1.55 : 2.6, 0.6, alongZ ? 2.6 : 1.55, { tone: TONE.DARK, material: 'glass' });
   // The roof lamp of a Tokyo taxi.
-  b.box(x, 1.65, z, 0.5, 0.2, 0.2, PLASTIC('accent'));
+  b.box(x, 1.65, z, 0.5, 0.2, 0.2, lit(PLASTIC('accent'), LAMP));
 }
 
 // --------------------------------------------------------------- north row
@@ -489,7 +493,7 @@ function northRow(b: LevelBuilder) {
   // Center Gai: the gate over its mouth, signs hung out over the street, poles and their wires.
   for (const x of [-31.6, -26.4]) b.box(x, 0, -19.2, 0.4, 6.2, 0.4, { ...STEEL, noNav: true });
   b.box(-29, 6.2, -19.2, 6.6, 1.2, 0.5, { ...PLASTIC('hot', true), noNav: true });
-  lettering(b, 'CENTER GAI', 's', -18.95, -29, 6.5, 0.09, PLASTIC('block'));
+  lettering(b, 'CENTER GAI', 's', -18.95, -29, 6.5, 0.09, lit(PLASTIC('block')));
   for (let i = 0; i < 5; i++) {
     const z = -24 - 7.5 * i;
     verticalSigns(b, -31.6, z, false, 3.4, 2 + (i % 2), i);
@@ -590,8 +594,8 @@ function west(b: LevelBuilder) {
   b.mesh(new THREE.CylinderGeometry(r - 0.3, r - 0.3, 1, 20, 1, true), [x, h + 0.5, z], { ...SILVER, noCollide: true });
   b.cylinder(x + r - 0.8, 0, z, 1.9, h + 7, { ...SILVER, segments: 12, noNav: true });
   // The sign on the tower's face, standing clear of it (its radius reaches x + r + 1.1).
-  b.box(x + r + 1.25, h - 6, z, 0.2, 11, 2.2, PLASTIC('hot'));
-  lettering(b, '1O9', 'e', x + r + 1.35, z, h - 4.6, 0.3, PLASTIC('block'), true);
+  b.box(x + r + 1.25, h - 6, z, 0.2, 11, 2.2, lit(PLASTIC('hot'), LAMP));
+  lettering(b, '1O9', 'e', x + r + 1.35, z, h - 4.6, 0.3, lit(PLASTIC('block')), true);
   // The ring of shop fronts at its foot.
   b.mesh(new THREE.CylinderGeometry(r + 0.04, r + 0.04, 2.6, 20, 1, true), [x, 1.6, z], { ...GLASS });
 
@@ -662,8 +666,8 @@ function plaza(b: LevelBuilder) {
   b.box(kx, KERB + 3.6, kz, 5.8, 0.4, 4.8, DEEP);
   b.box(kx, KERB, kz - 2.01, 1.2, 2.3, 0.04, GLASS);
   b.box(kx - 1.7, KERB + 1, kz - 2.01, 1.1, 1.2, 0.04, GLASS);
-  b.sphere(kx, KERB + 4.3, kz - 2.2, 0.28, SIGN(TONE.HOSTILE));
-  b.box(kx, KERB + 2.7, kz - 2.03, 2.2, 0.5, 0.04, PLASTIC('block'));
+  b.sphere(kx, KERB + 4.3, kz - 2.2, 0.28, lit(SIGN(TONE.HOSTILE)));
+  b.box(kx, KERB + 2.7, kz - 2.03, 2.2, 0.5, 0.04, lit(PLASTIC('block'), LAMP));
   lettering(b, 'KOBAN', 'n', kz - 2.05, kx, KERB + 2.73, 0.062, PLASTIC('dark'));
 
   for (const [x, z] of [[-23, 16.5], [-9, 19.5], [8, 19.5], [26, 19.5]] as const) tree(b, x, z);
@@ -702,11 +706,11 @@ function station(b: LevelBuilder) {
   b.box(2, F2 + 0.9, z1 + 0.25, 52, 0.12, 0.5, STEEL_DETAIL);
   // Signs over the Hachikō exit and over the exit to the river walk, and the same over the south exit inside.
   b.box(-16, 4.7, z1 - 0.06, 7, 0.8, 0.1, PLASTIC('dark'));
-  lettering(b, 'HACHIKO', 'n', z1 - 0.11, -16, 4.8, 0.085, PLASTIC('block'));
-  b.box(2, 4.7, z1 - 0.06, 7.4, 0.8, 0.1, PLASTIC('water'));
-  lettering(b, 'SHIBUYA STREAM', 'n', z1 - 0.11, 2, 4.82, 0.08, PLASTIC('block'));
-  b.box(2, 4.7, z2 - t - 0.06, 7.4, 0.8, 0.1, PLASTIC('water'));
-  lettering(b, 'SHIBUYA STREAM', 'n', z2 - t - 0.11, 2, 4.82, 0.08, PLASTIC('block'));
+  lettering(b, 'HACHIKO', 'n', z1 - 0.11, -16, 4.8, 0.085, lit(PLASTIC('block')));
+  b.box(2, 4.7, z1 - 0.06, 7.4, 0.8, 0.1, lit(PLASTIC('water'), LAMP));
+  lettering(b, 'SHIBUYA STREAM', 'n', z1 - 0.11, 2, 4.82, 0.08, lit(PLASTIC('block')));
+  b.box(2, 4.7, z2 - t - 0.06, 7.4, 0.8, 0.1, lit(PLASTIC('water'), LAMP));
+  lettering(b, 'SHIBUYA STREAM', 'n', z2 - t - 0.11, 2, 4.82, 0.08, lit(PLASTIC('block')));
   windowBands(b, STATION, 14.5, 20, 3, ['n', 's']);
 
   // Floors: the concourse's tile, 2F with the two stair wells, 3F with the third, the roof.
@@ -728,7 +732,7 @@ function station(b: LevelBuilder) {
   for (let x = -21; x <= 25; x += 2.3) {
     if (Math.abs(x - 2) < 1.4) continue;
     b.box(x, KERB, 33, 0.32, 1.0, 1.6, { mat: 'metal', material: 'painted-metal', tint: 0xdfe3e6 });
-    b.box(x, KERB + 1.0, 32.3, 0.3, 0.05, 0.3, PLASTIC('foliage'));
+    b.box(x, KERB + 1.0, 32.3, 0.3, 0.05, 0.3, lit(PLASTIC('foliage'), LAMP));
   }
   for (const x of [-14, -4.5, 14]) for (const z of [27, 38]) {
     b.box(x, KERB, z, 1, F2 - 0.5 - KERB, 1, CONCRETE);
@@ -738,7 +742,7 @@ function station(b: LevelBuilder) {
     b.box(x, KERB, z, 3.2, 2.4, 2, { mat: 'hot', material: 'painted-metal' });
     b.box(x, KERB + 2.4, z, 3.6, 0.2, 2.4, DARK);
   }
-  for (const z of [27, 30]) b.box(x1 + 0.6, KERB + 1.4, z, 0.1, 1.4, 2.4, PLASTIC('water'));
+  for (const z of [27, 30]) b.box(x1 + 0.6, KERB + 1.4, z, 0.1, 1.4, 2.4, lit(PLASTIC('water'), LAMP));
 
   stationDetail(b, inner);
 
@@ -761,7 +765,7 @@ function station(b: LevelBuilder) {
   trainCar(b, 'x', -12, 4, GINZA_Z, F3, 2.6, [2.5, 7.3, 12.1], yellow, brown);
   trainCar(b, 'x', 4.6, 20.6, GINZA_Z, F3, 2.6, [2.5, 7.3, 12.1], yellow, brown);
   for (const x of [-8, 6, 24]) b.box(x, F3, 34, 2.6, 0.45, 0.6, { mat: 'boss', material: 'plastic' });
-  for (const x of [-10, 12]) b.box(x, F3 + 3.4, 36, 3, 0.7, 0.2, PLASTIC('accent'));
+  for (const x of [-10, 12]) b.box(x, F3 + 3.4, 36, 3, 0.7, 0.2, lit(PLASTIC('accent'), LAMP));
   b.box(38.75, F3 - 0.8, GINZA_Z, 18.5, 0.8, 4, CONCRETE);
   b.rail(30, GINZA_Z - 1.9, 48, GINZA_Z - 1.9, F3);
   b.rail(30, GINZA_Z + 1.9, 48, GINZA_Z + 1.9, F3);
@@ -770,7 +774,7 @@ function station(b: LevelBuilder) {
 
 /** Lights, signs and line colours inside the station, the platform screen doors and the exit's canopy. */
 function stationDetail(b: LevelBuilder, [x1, z1, x2, z2]: Rect) {
-  const light = PLASTIC('block'), sign = PLASTIC('accent');
+  const light = lit(PLASTIC('block'), LAMP), sign = lit(PLASTIC('accent'), LAMP);
   // Ceiling light strips under 2F, 3F and the roof.
   for (const [y, from, to] of [[F2 - 0.55, z1 + 1, z2 - 1], [F3 - 0.55, z1 + 1, MURAL_Z - 0.3], [F3 - 0.55, MURAL_Z + 0.3, z2 - 1], [19.95, 30, z2 - 1]] as const) {
     for (let x = x1 + 3; x < x2 - 1; x += 6) b.box(x, y, (from + to) / 2, 0.35, 0.05, to - from, light);
@@ -793,11 +797,11 @@ function stationDetail(b: LevelBuilder, [x1, z1, x2, z2]: Rect) {
   // Platform screen doors along the Ginza platform's edge, open where the train's doors are.
   const doors: Gap[] = [-12, 4.6].flatMap(a => [2.5, 7.3, 12.1].map((d): Gap => [a + d - 0.15, a + d + 1.45]));
   b.wall('x', -14, 22, GINZA_Z - 1.55, F3, 1.3, 0.16, doors, { mat: 'metal', material: 'painted-metal', tint: 0xeef1f3 });
-  b.box(4, F3 + 1.3, GINZA_Z - 1.55, 36, 0.06, 0.2, PLASTIC('accent'));
+  b.box(4, F3 + 1.3, GINZA_Z - 1.55, 36, 0.06, 0.2, lit(PLASTIC('accent'), LAMP));
   // The canopy over the Hachikō exit and the station's name over the corridor's glass.
   b.box(-16, 4.6, z1 - 1.2, 12, 0.3, 2.4, { ...DEEP, noNav: true });
   b.box(2, 20.6, z1 + 0.6, 30, 2.4, 0.4, PLASTIC('dark', true));
-  lettering(b, 'SHIBUYA', 'n', z1 + 0.4, 2, 20.85, 0.27, PLASTIC('block'));
+  lettering(b, 'SHIBUYA', 'n', z1 + 0.4, 2, 20.85, 0.27, lit(PLASTIC('block')));
 }
 
 /**
@@ -848,11 +852,11 @@ function markCity(b: LevelBuilder) {
   for (const z of [35, 40]) b.box(-28, F2, z, 0.6, 0.45, 3, { mat: 'wood', material: 'planks' });
   // Shop fronts round the hall's walls, and its ceiling lights.
   [-48, -40, -32].forEach((x, i) => {
-    b.box(x, F2 + 0.2, 43.47, 5, 2.8, 0.04, PLASTIC((['hot', 'water', 'boss'] as const)[i]));
-    b.box(x, F2 + 3.1, 43.45, 5, 0.6, 0.06, PLASTIC('block'));
+    b.box(x, F2 + 0.2, 43.47, 5, 2.8, 0.04, lit(PLASTIC((['hot', 'water', 'boss'] as const)[i]), LAMP));
+    b.box(x, F2 + 3.1, 43.45, 5, 0.6, 0.06, lit(PLASTIC('block')));
   });
-  for (const z of [30, 38]) b.box(-51.47, F2 + 0.2, z, 0.04, 2.8, 5, PLASTIC(z === 30 ? 'accent' : 'foliage'));
-  for (let x = -49; x < -27; x += 6) b.box(x, 12.95, 30, 0.35, 0.05, 26, PLASTIC('block'));
+  for (const z of [30, 38]) b.box(-51.47, F2 + 0.2, z, 0.04, 2.8, 5, lit(PLASTIC(z === 30 ? 'accent' : 'foliage'), LAMP));
+  for (let x = -49; x < -27; x += 6) b.box(x, 12.95, 30, 0.35, 0.05, 26, lit(PLASTIC('block'), LAMP));
 }
 
 // --------------------------------------------------------------- south: Shibuya Stream
@@ -884,7 +888,7 @@ function stream(b: LevelBuilder) {
     if (Math.abs(x + 40) < 6) continue;
     b.box(x, RIVER, 59.9, 0.6, 3.6, 0.6, CONCRETE);
     b.box(x + 6, RIVER + 0.2, 60.48, 5, 2.6, 0.04, GLASS);
-    b.box(x + 6, RIVER + 3, 60.5, 3, 0.5, 0.06, PLASTIC(x % 24 === 6 ? 'hot' : 'accent'));
+    b.box(x + 6, RIVER + 3, 60.5, 3, 0.5, 0.06, lit(PLASTIC(x % 24 === 6 ? 'hot' : 'accent')));
   }
   b.box(0, RIVER + 3.6, 60.1, 2 * P + 12, 0.25, 1.6, STEEL_DETAIL);
   for (const x of [-26, 26]) tree(b, x, 58.8, RIVER);

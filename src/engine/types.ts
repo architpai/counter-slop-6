@@ -344,6 +344,8 @@ export interface LevelSurface {
   static: boolean;
   /** A piece the level moves (the drones, `BuildOpts.moving`): it casts no shadow on the realistic tiers. */
   moving?: boolean;
+  /** It glows (`BuildOpts.glow`): unlit on Low, emissive at this strength on the realistic tiers. */
+  glow?: number;
   /**
    * Drawn on the realistic tiers only (`BuildOpts.realOnly`: bevelled trim,
    * kerbs, backdrops); Low hides the whole mesh, so it looks as it always did.

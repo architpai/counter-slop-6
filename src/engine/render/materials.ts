@@ -9,6 +9,7 @@ import type { SetMaps } from './textures';
 const surfaces = new Map<SurfKey, THREE.MeshLambertMaterial>();
 const characters = new Map<number, THREE.MeshToonMaterial>();
 const unlit = new Map<number, THREE.MeshBasicMaterial>();
+const glows = new Map<SurfKey, THREE.MeshBasicMaterial>();
 const labels = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
 const posts = new WeakMap<PostUniforms, THREE.ShaderMaterial>();
 const gradient = new THREE.DataTexture(new Uint8Array(TOON_STEPS), 3, 1, THREE.RedFormat);
@@ -22,6 +23,14 @@ export function surfMat(key: SurfKey): THREE.MeshLambertMaterial {
   if (!Object.hasOwn(SURF, key)) key = 'block';
   let material = surfaces.get(key);
   if (material === undefined) surfaces.set(key, material = new THREE.MeshLambertMaterial({ color: SURF[key], flatShading: true }));
+  return material;
+}
+
+/** A glowing level piece on the flat look (`BuildOpts.glow`): its surface colour, unlit. */
+export function glowMat(key: SurfKey): THREE.MeshBasicMaterial {
+  if (!Object.hasOwn(SURF, key)) key = 'block';
+  let material = glows.get(key);
+  if (material === undefined) glows.set(key, material = new THREE.MeshBasicMaterial({ color: SURF[key] }));
   return material;
 }
 
@@ -857,10 +866,11 @@ const OVERLAY_TAGS: ReadonlySet<MaterialTag> = new Set(['painted-wood']);
  * the renderer swaps the streamed ones in. Cached per (tag, colour) key, and
  * per kind: `baked` for the static level of a map with a bake (it wears a
  * lightmap, the stand-in until the bake is in, and reads `uv1`), else lit by
- * the probe grid.
+ * the probe grid. `glow` (`BuildOpts.glow`) adds the tag's colour as emission at
+ * that strength: neon, screens and lit windows, which the bloom picks up.
  */
-export function realMat(real: RealMaterial, info: SetInfo, baked = false): THREE.MeshStandardMaterial {
-  const key = baked ? `${real.key}|baked` : real.key;
+export function realMat(real: RealMaterial, info: SetInfo, baked = false, glow = 0): THREE.MeshStandardMaterial {
+  const key = `${real.key}${baked ? '|baked' : ''}${glow ? `|glow${glow}` : ''}`;
   let material = reals.get(key);
   if (material === undefined) {
     const color = new THREE.Color(real.color);
@@ -873,6 +883,7 @@ export function realMat(real: RealMaterial, info: SetInfo, baked = false): THREE
     material.userData.baked = baked;
     material.userData.shadeLift = { value: new THREE.Vector3(...(SHADE_LIFT[real.set] ?? [1, 1, 1])) };
     if (baked) material.lightMap = standInLightmap();
+    if (glow) Object.assign(material, { emissive: new THREE.Color(real.color), emissiveIntensity: glow });
     material.onBeforeCompile = macroVariation;
     material.customProgramCacheKey = macroKey;
     wearMaps(material, standInMaps(real.set, info));

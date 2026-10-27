@@ -7,7 +7,7 @@ import { GRADE, LIGHT, SURF } from './palette';
 import { Composite, RIG_DEPTH } from './postfx';
 import {
   BAKE_UNIFORMS, GRID_UNIFORMS, OPERATOR_AO, casterGroups, fixUv, hiddenMat, levelDepthMat, realMat, realMaterials, setAoAlpha, skyMat, standInGrid,
-  standInLightmap, standInMaps, surfMat, wearMaps,
+  standInLightmap, standInMaps, surfMat, glowMat, wearMaps,
 } from './materials';
 import { BAKE_FILE, bakeFor, bakedTriangles, wearLightmapUVs } from './lightmap';
 import { dropLayout, postLayout } from './lightmapJob';
@@ -35,7 +35,7 @@ import type { PropRequest } from './props';
 import type { Level, LevelSurface, Mood } from '../types';
 
 export { TONE, TONE_HEX, WHITE_HEX, SMOKE_HEX, SURF, BLOOD } from './palette';
-export { surfMat, charMat, bladeMaterial, toneMat, unlitMat, cloudMat } from './materials';
+export { surfMat, glowMat, charMat, bladeMaterial, toneMat, unlitMat, cloudMat } from './materials';
 export { boxGeo, cylGeo, sphereGeo, coneGeo, torusGeo, starGeo, ringGeo } from './prims';
 export { makeFigure, makeWeaponProp, makeNameTag } from './figure';
 export type { PostFX } from './postfx';
@@ -996,7 +996,7 @@ export class Renderer {
         const { mesh, surf, moving, realOnly } = surface;
         shedColours(surface);
         // Realistic-only trim and backdrops (R6) are not drawn on the flat look.
-        mesh.material = realOnly ? hiddenMat() : surfMat(surf);
+        mesh.material = realOnly ? hiddenMat() : surface.glow ? glowMat(surf) : surfMat(surf);
         mesh.customDepthMaterial = undefined;
         if (moving) mesh.castShadow = true;
       }
@@ -1025,7 +1025,7 @@ export class Renderer {
       const looks = materials.map(tag => {
         if (tag === null) return hiddenMat();
         const real = resolveMaterial(tag, surf);
-        return realMat(real, setInfo(real.set), fixed && baked);
+        return realMat(real, setInfo(real.set), fixed && baked, surface.glow);
       });
       mesh.material = looks.length === 1 ? looks[0]! : looks;
       mesh.customDepthMaterial = levelDepthMat();
