@@ -92,7 +92,7 @@ export interface PropManifest {
   pieces: Readonly<Record<string, PieceInfo>>;
 }
 
-const FAMILIES: readonly PropFamily[] = ['downtown', 'house', 'mexico'];
+const FAMILIES: readonly PropFamily[] = ['downtown', 'house', 'mexico', 'japan'];
 const isVec3 = (value: unknown): value is Vec3 =>
   Array.isArray(value) && value.length === 3 && value.every(n => typeof n === 'number' && Number.isFinite(n));
 
@@ -811,7 +811,7 @@ export class PropAssets {
   }
 
   #wear(atlases: Atlases): void {
-    signsMat().map = atlases.maps!.get('signs')!;
+    signsMat().map = signsMat().emissiveMap = atlases.maps!.get('signs')!;
     grimeMat().uniforms.map!.value = atlases.maps!.get('grime')!;
     if (this.#worn) this.#free(this.#worn);
     this.#atlases = this.#atlases.filter(set => set === atlases);
@@ -935,7 +935,7 @@ export class PropAssets {
     this.#kit = null;
     this.#kitFamily = null;
     this.#kitFailed = false;
-    signsMat().map = standInSigns;
+    signsMat().map = signsMat().emissiveMap = standInSigns;
     grimeMat().uniforms.map!.value = standInGrime;
   }
 

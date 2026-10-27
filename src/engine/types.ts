@@ -258,6 +258,8 @@ export interface Mood {
   realistic?: {
     /** Exposure in stops on top of the default (render/index.ts REAL_EXPOSURE), per map mood. */
     exposure?: number;
+    /** The kit's signs glow with their own atlas at this strength (lit shop signs at night); none without it. */
+    signGlow?: number;
     grade?: Grade;
     /** Aerial perspective and light shafts (R8, render/atmosphere.ts); none without it. */
     atmosphere?: Atmosphere;
@@ -365,7 +367,7 @@ export interface LevelSurface {
 type Vec3 = readonly [number, number, number];
 
 /** Which kit a map dresses with (tools/blender/props/, `public/props/<family>.glb`). */
-export type PropFamily = 'downtown' | 'house' | 'mexico';
+export type PropFamily = 'downtown' | 'house' | 'mexico' | 'japan';
 
 /**
  * One piece of the realistic tiers' detail kit on a map (docs/VISUALS.md,

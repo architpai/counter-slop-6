@@ -4,7 +4,7 @@
 //   node tools/props/build.mjs mexico atlas only these scripts (the others' last build is packed with them)
 //   node tools/props/build.mjs --pack       pack and encode the last build again (no Blender)
 //
-// 1. Blender runs tools/blender/props/<script>.py (common, downtown, house, mexico: the kit pieces;
+// 1. Blender runs tools/blender/props/<script>.py (common, downtown, house, mexico, japan: the kit pieces;
 //    atlas: the signs and grime atlases) into tools/props/.build/<script>/: pieces.json and mesh.bin
 //    (triangles per piece and texture set), or raw RGBA8 atlases at 256, 128 and 64 texels a cell.
 // 2. gltf-transform packs public/props/<family>.glb per map family: the common pieces and the family's
@@ -33,8 +33,8 @@ const build = path.join(root, 'tools/props/.build');
 const publicDir = path.join(root, 'public/props');
 const manifestPath = path.join(root, 'src/engine/render/prop-assets.json');
 const blender = process.env.BLENDER ?? '/opt/homebrew/bin/blender';
-const KITS = ['common', 'downtown', 'house', 'mexico'];
-const FAMILIES = ['downtown', 'house', 'mexico'];
+const KITS = ['common', 'downtown', 'house', 'mexico', 'japan'];
+const FAMILIES = ['downtown', 'house', 'mexico', 'japan'];
 const SCRIPTS = [...KITS, 'atlas'];
 const ATLASES = ['signs', 'grime'];
 /** Texels a cell for each Textures size, as the effect atlases (tools/effects/build.mjs). */

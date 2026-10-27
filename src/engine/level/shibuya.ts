@@ -361,7 +361,7 @@ export function buildShibuya(level: LevelBuilder) {
   // orange sun on the same bearing, 10 degrees up, so the faces turned to the sunset still read.
   b.level.mood = { horizon: 0xc08aa0, zenith: 0x1f2d5c, fog: 0x7d7396, sun: 0xff9259, sunIntensity: 0.7, hemiIntensity: 1,
     hemiSky: 0x6271a8, hemiGround: 0x3b3446, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
-    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -4.3, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
+    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -4.3, signGlow: 12, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
 
   ground(b);
   crossing(b);
@@ -372,6 +372,7 @@ export function buildShibuya(level: LevelBuilder) {
   station(b);
   markCity(b);
   stream(b);
+  stands(b);
   edges(b);
   skyline(b);
   detail.flush();
@@ -904,6 +905,73 @@ function stream(b: LevelBuilder) {
   // The street behind the station: a bus stop and its shelter.
   b.box(-18, 2.6, 46.5, 4, 0.12, 1.2, STEEL_DETAIL);
   b.box(-18, 0, 46.5, 0.12, 2.6, 1.2, GLASS);
+}
+
+// --------------------------------------------------------------- street things
+
+/**
+ * The street things where walkers go (bicycle bays, A-frame boards, potted plants, post boxes, roof tanks, a kei
+ * truck): a kit piece without a collider may only stand where nobody walks (level/dressing.ts `propIfClear`), so
+ * these are level geometry. Each is a collider with a plain stand-in drawn on Low only (`flatOnly`); the realistic
+ * tiers draw the Japan kit's piece in its place (shibuya-dressing.ts reads the same tables). Same colliders on
+ * every tier.
+ */
+/** A bay of `n` mamachari side by side, 0.65 m apart, each 1.8 m long: along X (the bikes pointing along Z) or Z. */
+export const BIKE_BAYS: readonly (readonly [x: number, y: number, z: number, n: number, alongX: boolean])[] = [
+  [15, KERB, 44.95, 6, true], [-13, KERB, 44.95, 6, true], [34.2, 0, -25, 5, false], [34.2, 0, 16, 5, false], [24, KERB, 15.2, 4, true],
+];
+/** A-frame shop boards: where, facing (yaw: 0 faces +Z), and the `signs` cell on the board. */
+export const BOARDS: readonly (readonly [x: number, y: number, z: number, yaw: number, cell: string])[] = [
+  [-31.5, KERB, -29, Math.PI / 2, 'kanban-menu'], [-26.5, KERB, -46, -Math.PI / 2, 'ramen'], [-17, 0, -39.4, 0, 'kanban-menu'],
+  [-9, 0, -39.4, 0, 'izakaya'], [-25.3, KERB, 20, Math.PI / 2, 'kanban-menu'], [-49, KERB, 15.4, Math.PI, 'gyudon'],
+];
+export const POTS: readonly (readonly [x: number, y: number, z: number])[] = [
+  [-31.3, KERB, -23.6], [-26.7, KERB, -58], [-21, 0, -39.4], [13, 0, -45.55], [-37.5, 0, -49.4],
+];
+export const POSTBOXES: readonly (readonly [x: number, y: number, z: number, yaw: number])[] = [
+  [14.6, KERB, 15.5, Math.PI], [-31.5, KERB, -21.8, Math.PI / 2], [-25, KERB, 46.6, 0],
+];
+/** FRP panel water tanks on the roofs (3 x 2 m, yaw 0 long along X). */
+export const TANKS: readonly (readonly [x: number, y: number, z: number, yaw: number])[] = [
+  [-52, 13, -50, 0], [52, 16, -40, Math.PI / 2], [-44, 16, 36, 0],
+];
+/** A kei truck under the JR deck, along Z. */
+export const TRUCK = [38, 0, 25.5] as const;
+
+function stands(b: LevelBuilder) {
+  const flat = (mat: BuildOpts['mat'], extra: BuildOpts = {}): BuildOpts => ({ mat, flatOnly: true, ...extra });
+  for (const [x, y, z, n, alongX] of BIKE_BAYS) {
+    const w = n * 0.65;
+    const [sx, sz] = alongX ? [w, 1.8] : [1.8, w];
+    // The bay's volume (no-nav: nobody routes over the bikes), and on Low a steel rack: a rail along the bay, posts.
+    b.collider(x, y, z, sx, 1.1, sz, { noNav: true });
+    b.box(x, y + 0.3, z, alongX ? w : 0.06, 0.06, alongX ? 0.06 : w, flat('metal', { noCollide: true }));
+    for (let i = 0; i <= n; i++) {
+      const a = -w / 2 + i * 0.65;
+      b.box(x + (alongX ? a : 0), y, z + (alongX ? 0 : a), 0.05, 0.75, 0.05, flat('metal', { noCollide: true }));
+    }
+  }
+  for (const [x, y, z, yaw] of BOARDS) {
+    const [sx, sz] = Math.abs(Math.sin(yaw)) > 0.5 ? [0.5, 0.62] : [0.62, 0.5];
+    b.box(x, y, z, sx, 0.92, sz, flat('dark'));
+  }
+  for (const [x, y, z] of POTS) {
+    b.box(x, y, z, 0.95, 0.35, 0.85, flat('roof', { noCollide: true }));
+    b.box(x, y + 0.35, z, 0.85, 0.4, 0.75, flat('foliage', { noCollide: true }));
+    b.collider(x, y, z, 0.95, 0.75, 0.85, { noNav: true });
+  }
+  for (const [x, y, z, yaw] of POSTBOXES) {
+    const [sx, sz] = Math.abs(Math.sin(yaw)) > 0.5 ? [0.38, 0.44] : [0.44, 0.38];
+    b.box(x, y, z, sx, 1.21, sz, flat('hot'));
+  }
+  for (const [x, y, z, yaw] of TANKS) {
+    const [sx, sz] = Math.abs(Math.sin(yaw)) > 0.5 ? [2.1, 3.0] : [3.0, 2.1];
+    b.box(x, y, z, sx, 1.7, sz, flat('siding'));
+  }
+  const [tx, ty, tz] = TRUCK;
+  b.box(tx, ty, tz - 0.6, 1.45, 0.8, 2.2, flat('block', { noNav: true }));
+  b.box(tx, ty, tz + 1.05, 1.45, 1.57, 1.25, flat('block', { noNav: true }));
+  b.box(tx, ty + 1.0, tz + 1.69, 1.3, 0.45, 0.04, flat('dark', { noCollide: true }));
 }
 
 // --------------------------------------------------------------- the edges and the skyline

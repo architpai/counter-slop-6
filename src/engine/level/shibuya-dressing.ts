@@ -1,5 +1,5 @@
 import { Dresser } from './dressing';
-import { EDGE, F2, RIVER } from './shibuya';
+import { BIKE_BAYS, BOARDS, EDGE, F2, F3, POSTBOXES, POTS, RIVER, TANKS, TRUCK } from './shibuya';
 import type { BuildOpts } from './build';
 import type { DressMap, FacadeStyle, Opening, Wall } from './dressing';
 
@@ -8,8 +8,11 @@ import type { DressMap, FacadeStyle, Opening, Wall } from './dressing';
  * the crossing, frames round the station's exits and its corridor glazing, AC units, pipes, meters and vents on the
  * alley walls (Center Gai, the two alleys, the north road), plant on the roofs nobody walks, ceiling lights under the
  * JR deck, bins and planters against the walls, and the streets' grime: drains and covers, gum, oil and tyre marks
- * round the crossing, worn tile in the station. Built from the Downtown kit (its pieces are a city's). Low draws none
- * of it (level/dressing.ts).
+ * round the crossing, worn tile in the station. Built from the Japan kit (tools/blender/props/japan.py and the common
+ * pieces): mamachari bicycles in rows, A-frame boards, red lanterns and noren at the izakaya, Japan Post boxes, a kei
+ * truck, potted plants by the doors, FRP panel tanks and TV aerials on the roofs, and the shop signs, the station's
+ * name boards and the street notices of the signs atlas's Shibuya rows, which glow at blue hour (`signGlow`). Low
+ * draws none of it (level/dressing.ts).
  */
 
 const TRIM: BuildOpts = { mat: 'plaster', material: 'cast-concrete', tint: 0xeceeef };
@@ -48,7 +51,7 @@ function clear(openings: readonly Opening[], a0: number, a1: number, y0: number,
 }
 
 export const dressShibuya: DressMap = (b, pass, world) => {
-  const d = new Dresser(b, 'downtown', 0x5b1a, pass, world);
+  const d = new Dresser(b, 'japan', 0x5b1a, pass, world);
   // Stringers down every flight: the fire stairs, the station's stairs, the river walk's.
   d.stairs();
 
@@ -84,7 +87,7 @@ export const dressShibuya: DressMap = (b, pass, world) => {
       const x = d.range(x0, x1), z = d.range(z0, z1);
       d.propIfClear(d.pick(['ac-roof', 'ac-roof', 'vent-roof']), x, top, z, { yaw: d.pick([0, Math.PI / 2]) });
     }
-    d.propIfClear(d.random() < 0.5 ? 'water-tank' : 'antenna', (x0 + x1) / 2, top, (z0 + z1) / 2, { yaw: d.range(0, Math.PI) });
+    d.propIfClear('aerial', (x0 + x1) / 2, top, (z0 + z1) / 2, { yaw: d.range(0, Math.PI) });
   }
 
   // Ceiling lights under the JR deck, between each pair of piers; under the canopy of the Hachikō exit.
@@ -97,6 +100,38 @@ export const dressShibuya: DressMap = (b, pass, world) => {
     d.propIfClear(piece, x, piece === 'bin-street' || piece === 'planter-box' ? 0.15 : 0, z);
   }
   for (const [x, z] of [[9.6, -9.6], [-1.6, -9.6], [-1.6, -6.4]] as const) d.propIfClear('cone', x, 0, z);
+
+  // Shop signs over the ground floors, the station's name boards, the street notices.
+  const WALL = (f: Wall['face'], plane: number): Wall => ({ face: f, plane });
+  for (const [name, wall, along, y, w, h] of [
+    ['ramen', WALL('+x', -32), -27, 3.2, 1.6, 1.0], ['karaoke', WALL('+x', -32), -38, 3.4, 1.8, 1.2], ['manga-cafe', WALL('+x', -32), -56, 3.4, 1.8, 1.2],
+    ['pachinko', WALL('-x', -26), -44, 3.4, 2.2, 1.2], ['drugstore', WALL('-x', -26), -53, 3.2, 1.8, 1.2],
+    ['game-center', WALL('+x', -6), -31, 3.2, 1.8, 1.2], ['family-slop', WALL('-x', 6), -21, 3.0, 2.4, 1.2],
+    ['izakaya', WALL('+z', -40), -18, 2.9, 1.6, 1.0], ['sushi', WALL('+z', -40), -8, 2.9, 1.6, 1.0],
+    ['gyudon', WALL('-z', 16), -49, 3.0, 2.0, 1.2], ['ramen', WALL('-z', 16), -47, 5.4, 1.6, 1.0],
+    ['station-name', WALL('+z', 22.5), 4, F3 + 2, 3.2, 1.5], ['station-name', WALL('-x', 29.5), 41.6, F2 + 2.4, 2.4, 1.1],
+    ['no-smoking', WALL('-z', 22), 12, 1.6, 0.6, 0.6], ['no-smoking', WALL('+x', -32), -31, 1.6, 0.5, 0.5],
+    ['no-bikes', WALL('+z', 44), 13, 1.6, 0.6, 0.6], ['no-bikes', WALL('+z', 44), -9, 1.6, 0.6, 0.6],
+  ] as const) d.sign(name, wall, along, y, w, h);
+  // The izakaya in the alley behind QFRONT and the one off Center Gai: noren over the doors, red lanterns either side.
+  for (const [wall, along, cell] of [[WALL('+z', -40), -18, 'noren-sake'], [WALL('+z', -40), -8, 'noren-ramen'],
+    [WALL('+z', -50), -35, 'noren-sake'], [WALL('-x', -26), -54.5, 'noren-ramen']] as const) {
+    d.onWall('noren', wall, along, 2.35, { sign: cell });
+    for (const side of [-1, 1]) d.prop('chochin', ...d.at(wall, along + side * 1.1, 2.95, 0.35));
+  }
+  // The street things (level/shibuya.ts `stands`: colliders and Low's stand-ins in the level, the kit pieces here).
+  for (const [x, y, z, n, alongX] of BIKE_BAYS) {
+    for (let i = 0; i < n; i++) {
+      const a = (i - (n - 1) / 2) * 0.65;
+      d.prop('bicycle', x + (alongX ? a : 0), y, z + (alongX ? 0 : a), { yaw: (alongX ? Math.PI / 2 : 0) + d.range(-0.06, 0.06),
+        tint: d.pick([0xffffff, 0xd9e4ee, 0xf0d8d8, 0x9aa0a6, 0x3a3f44]) });
+    }
+  }
+  for (const [x, y, z, yaw, cell] of BOARDS) d.prop('kanban', x, y, z, { yaw, sign: cell });
+  for (const [x, y, z] of POTS) d.prop('plant-pots', x, y, z);
+  for (const [x, y, z, yaw] of POSTBOXES) d.prop('postbox', x, y, z, { yaw });
+  for (const [x, y, z, yaw] of TANKS) d.prop('panel-tank', x, y, z, { yaw });
+  d.prop('kei-truck', TRUCK[0], TRUCK[1], TRUCK[2], { yaw: -Math.PI / 2 });
 
   // The streets' grime: drains and covers along the kerbs, gum and stains on the pavements, oil and tyre marks where
   // the traffic stops, worn tile and scuffs in the station, leaves round the trees, the river walk's water line.

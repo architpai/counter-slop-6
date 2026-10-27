@@ -3,12 +3,13 @@
  "glbs": {
   "downtown": 577912,
   "house": 631172,
-  "mexico": 883004
+  "mexico": 883004,
+  "japan": 584508
  },
  "atlases": {
   "signs": {
    "cols": 8,
-   "rows": 4,
+   "rows": 6,
    "cells": [
     "slop-mart",
     "counter-slop",
@@ -41,11 +42,27 @@
     "landscape",
     "watch",
     "drawing",
-    "drive-slow"
+    "drive-slow",
+    "ramen",
+    "karaoke",
+    "pachinko",
+    "izakaya",
+    "sushi",
+    "drugstore",
+    "manga-cafe",
+    "family-slop",
+    "gyudon",
+    "game-center",
+    "noren-ramen",
+    "noren-sake",
+    "kanban-menu",
+    "station-name",
+    "no-smoking",
+    "no-bikes"
    ],
    "bytes": {
-    "1024": 61196,
-    "2048": 143480
+    "1024": 90998,
+    "2048": 208688
    }
   },
   "grime": {
@@ -1544,6 +1561,195 @@
    "triangles": 2934,
    "sets": [
     "sandstone"
+   ]
+  },
+  "bicycle": {
+   "kit": "japan",
+   "small": true,
+   "backdrop": false,
+   "min": [
+    -0.9,
+    -0.0047,
+    -0.2825
+   ],
+   "max": [
+    0.9144,
+    1.0714,
+    0.2825
+   ],
+   "triangles": 1154,
+   "sets": [
+    "fabric",
+    "painted-metal",
+    "steel"
+   ]
+  },
+  "kanban": {
+   "kit": "japan",
+   "small": false,
+   "backdrop": false,
+   "min": [
+    -0.31,
+    0.0015,
+    -0.251
+   ],
+   "max": [
+    0.31,
+    0.92,
+    0.251
+   ],
+   "triangles": 36,
+   "sets": [
+    "painted-metal",
+    "planks",
+    "signs"
+   ]
+  },
+  "chochin": {
+   "kit": "japan",
+   "small": true,
+   "backdrop": false,
+   "min": [
+    -0.24,
+    -0.68,
+    -0.234
+   ],
+   "max": [
+    0.24,
+    0,
+    0.234
+   ],
+   "triangles": 460,
+   "sets": [
+    "fabric",
+    "painted-metal",
+    "steel"
+   ]
+  },
+  "noren": {
+   "kit": "japan",
+   "small": false,
+   "backdrop": false,
+   "min": [
+    -0.75,
+    -0.78,
+    0
+   ],
+   "max": [
+    0.75,
+    -0.005,
+    0.113
+   ],
+   "triangles": 56,
+   "sets": [
+    "painted-metal",
+    "signs",
+    "steel",
+    "wood"
+   ]
+  },
+  "postbox": {
+   "kit": "japan",
+   "small": false,
+   "backdrop": false,
+   "min": [
+    -0.22,
+    0,
+    -0.19
+   ],
+   "max": [
+    0.22,
+    1.21,
+    0.192
+   ],
+   "triangles": 212,
+   "sets": [
+    "paint",
+    "painted-metal",
+    "steel"
+   ]
+  },
+  "panel-tank": {
+   "kit": "japan",
+   "small": false,
+   "backdrop": false,
+   "min": [
+    -1.5,
+    0,
+    -1.05
+   ],
+   "max": [
+    1.5,
+    1.76,
+    1.0825
+   ],
+   "triangles": 360,
+   "sets": [
+    "paint",
+    "steel"
+   ]
+  },
+  "aerial": {
+   "kit": "japan",
+   "small": false,
+   "backdrop": false,
+   "min": [
+    -0.9601,
+    0,
+    -1.1943
+   ],
+   "max": [
+    1.1085,
+    3,
+    0.7267
+   ],
+   "triangles": 176,
+   "sets": [
+    "steel"
+   ]
+  },
+  "kei-truck": {
+   "kit": "japan",
+   "small": false,
+   "backdrop": false,
+   "min": [
+    -1.75,
+    0,
+    -0.735
+   ],
+   "max": [
+    1.68,
+    1.575,
+    0.735
+   ],
+   "triangles": 404,
+   "sets": [
+    "glass",
+    "paint",
+    "painted-metal",
+    "rust",
+    "steel"
+   ]
+  },
+  "plant-pots": {
+   "kit": "japan",
+   "small": true,
+   "backdrop": false,
+   "min": [
+    -0.5296,
+    0,
+    -0.431
+   ],
+   "max": [
+    0.4771,
+    0.6926,
+    0.51
+   ],
+   "triangles": 336,
+   "sets": [
+    "foliage",
+    "paint",
+    "terracotta"
    ]
   }
  }

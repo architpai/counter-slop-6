@@ -163,8 +163,18 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
   small faces, each a lightmap chart with its own padding, took a third of the atlas: the lightmap is 4.5 texels a
   metre (22 cm) with them out (Downtown 5.0, its arena 4.1, Mexico 5.3); at the first, bigger build it was 2.7 with
   them in.
-- The realistic tiers' dressing uses the Downtown kit (AC units, pipes, meters, vents, bins, roof plant, lights
-  under the JR deck) and the shared grime atlas. Health pickups are onigiri.
+- The realistic tiers' dressing uses the **Japan kit** (`tools/blender/props/japan.py`, family `japan`: the common
+  pieces and Japan's own) and the shared grime atlas: mamachari in bays along the station's south wall, under the
+  JR deck and by the kōban; A-frame shop boards, potted plants and Japan Post boxes on the pavements; noren and
+  red lanterns at the two izakaya; FRP panel water tanks and TV aerials on the roofs; a kei truck under the deck;
+  AC units, pipes, meters and vents up the alleys. Health pickups are onigiri.
+- The pieces that stand where people walk (the bike bays, boards, plants, post boxes, roof tanks, the truck) are
+  level geometry (level/shibuya.ts `stands`): a collider and a plain stand-in on Low (`flatOnly`), the kit piece on
+  the realistic tiers in its place, so every tier collides alike.
+- **Shop signs** from the signs atlas's Shibuya rows (`atlas.py`): RAMEN, KARAOKE, PACHINKO, IZAKAYA, SUSHI, DRUG
+  SLOPPY, MANGA CAFE, FAMILY SLOP, GYUDON, GAME CENTER, the noren prints, a menu board, the JR name board (SHIBUYA,
+  HARAJUKU, EBISU) and the ward's no-smoking and no-bicycle-parking notices. At blue hour the kit's signs glow with
+  their own atlas (`mood.realistic.signGlow` 12; 0 on every other map).
 - Music: a city-pop tune in D major at 144 BPM on the J-pop "royal road" and "Just the Two of Us" progressions
   (docs/spec/hud-audio-ui.md 12.5).
 
@@ -178,8 +188,6 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
 - Neon that lights its surroundings: the glowing pieces as light sources in the bake (the screens' colour on the
   crossing, the signs' on Center Gai's walls). Today the bake sees only the sky.
 - The view model is dark at blue hour (no sun lights it); a fill light for the gun if it reads badly in play.
-- A Japan prop kit (bicycles, cones, signboards) in Blender.
-- Sign text in the realistic tiers' atlas (shop names), beyond the pixel-font lettering.
 - Dōtonbori as map 5, reusing this map's street detail.
 
 ## Names

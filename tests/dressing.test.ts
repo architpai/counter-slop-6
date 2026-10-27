@@ -73,8 +73,8 @@ const BEFORE_DRESSING: Record<string, Record<string, string>> = {
   mexico: { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
   'mexico-arena': { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
   // Shibuya: taken with its dressing switched off, at the geometry its bake was made from (the same solo and arena).
-  shibuya: { colliders: 'a521f6ed597b78a30b224a07ad7f6fa9', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: 'f675c5b80454f3dbe97ba017b3ed54ef', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
-  'shibuya-arena': { colliders: 'a521f6ed597b78a30b224a07ad7f6fa9', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: 'f675c5b80454f3dbe97ba017b3ed54ef', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
+  shibuya: { colliders: '7cc4cb5d0e84c3e6cee3cca8088c9f8c', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: '1be13d43dcc273f46a96acc81a515c51', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
+  'shibuya-arena': { colliders: '7cc4cb5d0e84c3e6cee3cca8088c9f8c', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: '1be13d43dcc273f46a96acc81a515c51', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
   training: { colliders: '776280a0ea42e0f309bd5529f2da0724', markers: '68e64bde1c513d1c0af37fc1194821eb', nav: 'ade642af778281ab675aba97e179684d', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
 };
 
@@ -124,10 +124,14 @@ test('the dressing is deterministic: the same props, cables, decals and trim eve
     expect(dressing.decals.length, family).toBeGreaterThan(60);
     expect(level.surfaces.some(s => s.realOnly && s.static), `${family} has baked trim`).toBe(true);
   }
-  // Shibuya dresses from the Downtown kit: a city's pieces.
-  const shibuya = build('shibuya').level, downtownKit = await kit('downtown');
-  expect(shibuya.dressing!.family).toBe('downtown');
-  for (const p of shibuya.dressing!.props) expect(downtownKit.has(p.piece), `shibuya: ${p.piece}`).toBe(true);
+  // Shibuya dresses from the Japan kit (the common pieces and Japan's own), its bicycles, boards, plants, post boxes,
+  // tanks and truck on the level's colliders (level/shibuya.ts `stands`).
+  const shibuya = build('shibuya').level, japanKit = await kit('japan');
+  expect(shibuya.dressing!.family).toBe('japan');
+  for (const p of shibuya.dressing!.props) expect(japanKit.has(p.piece), `shibuya: ${p.piece}`).toBe(true);
+  for (const piece of ['bicycle', 'kanban', 'plant-pots', 'postbox', 'panel-tank', 'kei-truck', 'noren', 'chochin']) {
+    expect(shibuya.dressing!.props.some(p => p.piece === piece), `shibuya: ${piece}`).toBe(true);
+  }
   expect(shibuya.dressing!.props.length).toBeGreaterThan(100);
   expect(shibuya.dressing!.decals.length).toBeGreaterThan(60);
   expect(shibuya.surfaces.some(s => s.realOnly && s.static), 'shibuya has baked trim').toBe(true);

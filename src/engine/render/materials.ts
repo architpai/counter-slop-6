@@ -926,11 +926,14 @@ export function kitMat(set: TextureSet, info: SetInfo, far = false): THREE.MeshS
 let signs: THREE.MeshStandardMaterial | undefined;
 /**
  * The signs and posters (R6): the kit's `signs` atlas (render/props.ts puts
- * it on, a grey texel until then), matte paint, lit by the probe grid.
+ * it on, a grey texel until then), matte paint, lit by the probe grid. The
+ * atlas is its emission map too, at the map's `signGlow` (0 but at Shibuya's
+ * blue hour, render/index.ts `_applyLook`): lit shop signs.
  */
 export function signsMat(): THREE.MeshStandardMaterial {
   if (signs === undefined) {
-    signs = gridLit(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, map: pixel(0.7, 0.7, 0.7, THREE.SRGBColorSpace) }));
+    const map = pixel(0.7, 0.7, 0.7, THREE.SRGBColorSpace);
+    signs = gridLit(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0 }));
     signs.name = 'signs';
   }
   return signs;

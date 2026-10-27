@@ -999,7 +999,7 @@ interface LevelSurface {
 }
 
 // R6: visual only. Nothing here is a collider, a nav surface or a target.
-type PropFamily = 'downtown' | 'house' | 'mexico';      // which kit glb the map dresses with
+type PropFamily = 'downtown' | 'house' | 'mexico' | 'japan';// which kit glb the map dresses with
 interface PropPlacement { piece: string; x: number; y: number; z: number; yaw: number;
   scale: [number, number, number]; tint: number /* sRGB over the piece's colours */; cell: number /* signs atlas cell */ }
 interface CablePlacement { from: Vec3; to: Vec3; sag: number; radius: number }

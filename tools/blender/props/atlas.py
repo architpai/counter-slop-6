@@ -2,9 +2,9 @@
 The detail kit's two atlases (docs/VISUALS.md, R6 and V16), 256 texels a cell
 at the top tier:
 
-  signs  (8 x 4, RGB)  shop signs, street signs, posters, tiles and pictures with
+  signs  (8 x 6, RGB)  shop signs, street signs, posters, tiles and pictures with
                        original text and art (Downtown's row 0-1, Mexico's row 2, the
-                       House's row 3). Each cell is a Cycles render of flat emission
+                       House's row 3, Shibuya's rows 4-5). Each cell is a Cycles render of flat emission
                        shapes and Blender's built-in font, seen from above.
   grime  (8 x 4, RGB)  multipliers laid over the level (white leaves a face as it is):
                        wall grime and leaks, rust runs, damp, oil, cracks, skid marks,
@@ -241,6 +241,50 @@ def signs():
     cell('drawing', 0xf6f4ee, drawing)
     cell('drive-slow', 0xf2c230, lambda c: (c.text('DRIVE SLOW', 0.5, 0.68, 0.14, 0x1f2328, bold=0.05), c.text('CLOWNS AT PLAY', 0.5, 0.42, 0.09, 0x1f2328, bold=0.03),
                                            c.circle(0.5, 0.2, 0.07, 0xd8261e)))
+    # ---- Shibuya (rows 4-5): shop signs, noren prints, a menu board, the station's name board, street notices
+    def bowl(c, x, y, r):
+        c.circle(x, y, r, 0xf4f2ec, ry=r * 0.45)
+        c.poly([(x - r, y), (x + r, y), (x + r * 0.6, y - r * 0.8), (x - r * 0.6, y - r * 0.8)], 0xf4f2ec)
+        for k in range(3):
+            c.rect(x - r * 0.3 + k * r * 0.3, y + r * 0.55, 0.012, r * 0.9, 0xf4f2ec, turn=0.2)
+    cell('ramen', 0xb8241f, lambda c: (bowl(c, 0.5, 0.66, 0.16), c.text('RAMEN', 0.5, 0.36, 0.2, 0xf4f2ec, bold=0.05),
+                                      c.text('SLOP NOODLE  TONKOTSU', 0.5, 0.14, 0.06, 0xf2c230)))
+    cell('karaoke', 0x3a1f6b, lambda c: (c.circle(0.5, 0.7, 0.12, 0xf04fa8), c.rect(0.5, 0.52, 0.05, 0.16, 0xf04fa8),
+                                        c.text('KARAOKE', 0.5, 0.34, 0.17, 0x7ff0f2, bold=0.05), c.text('24H  FREE DRINK BAR', 0.5, 0.14, 0.06, 0xf4f2ec)))
+    cell('pachinko', 0xf2c230, lambda c: ([c.circle(x, 0.86, 0.04, 0xd8261e) for x in np.linspace(0.12, 0.88, 7)],
+                                         c.text('PACHINKO', 0.5, 0.56, 0.17, 0xd8261e, bold=0.06), c.text('NEW MACHINES  JACKPOT', 0.5, 0.3, 0.06, 0x1f2328),
+                                         [c.circle(x, 0.12, 0.04, 0xd8261e) for x in np.linspace(0.12, 0.88, 7)]))
+    cell('izakaya', 0x2e2219, lambda c: (c.circle(0.5, 0.68, 0.16, 0xc8262a, ry=0.2), c.rect(0.5, 0.68, 0.34, 0.03, 0x1c1c1e),
+                                        c.text('IZAKAYA', 0.5, 0.34, 0.16, 0xf4f2ec, bold=0.04), c.text('TORI-SLOP  YAKITORI  SAKE', 0.5, 0.15, 0.055, 0xf2c230)))
+    cell('sushi', 0xf4f2ec, lambda c: (c.rect(0.5, 0.88, 1, 0.12, 0x1f4a8a), c.circle(0.36, 0.6, 0.1, 0xf08a5a, ry=0.06), c.circle(0.64, 0.6, 0.1, 0xd8261e, ry=0.06),
+                                      c.text('SUSHI', 0.5, 0.36, 0.2, 0x1f2328, bold=0.05), c.text('KAITEN  100 YEN A PLATE', 0.5, 0.14, 0.06, 0x1f4a8a)))
+    cell('drugstore', 0xf2d21b, lambda c: (c.text('DRUG', 0.5, 0.7, 0.2, 0x1f4a8a, bold=0.06), c.text('SLOPPY', 0.5, 0.44, 0.17, 0x1f4a8a, bold=0.06),
+                                          c.text('COSMETICS  MEDICINE  SNACKS', 0.5, 0.18, 0.05, 0x1f2328)))
+    cell('manga-cafe', 0x1f2328, lambda c: (c.rect(0.5, 0.5, 0.9, 0.9, 0xf4f2ec), c.rect(0.5, 0.5, 0.86, 0.86, 0x1f2328),
+                                           c.text('MANGA', 0.5, 0.64, 0.18, 0xf2c230, bold=0.05), c.text('CAFE', 0.5, 0.42, 0.14, 0xf4f2ec, bold=0.04),
+                                           c.text('SHOWER  DARTS  NAP POD', 0.5, 0.2, 0.055, 0x7ff0f2)))
+    cell('family-slop', 0xf4f2ec, lambda c: (c.rect(0.5, 0.86, 1, 0.1, 0x1d8a4e), c.rect(0.5, 0.76, 1, 0.1, 0xf4f2ec), c.rect(0.5, 0.66, 1, 0.1, 0x2f58a8),
+                                            c.text('FAMILY SLOP', 0.5, 0.4, 0.13, 0x1d8a4e, bold=0.05), c.text('OPEN 24H  ONIGIRI  COFFEE', 0.5, 0.18, 0.055, 0x2f58a8)))
+    cell('gyudon', 0xe86a1e, lambda c: (bowl(c, 0.5, 0.68, 0.14), c.text('GYUDON', 0.5, 0.38, 0.17, 0xf4f2ec, bold=0.05),
+                                       c.text('BEEF BOWL  24H  390 YEN', 0.5, 0.16, 0.06, 0x2e1a0c)))
+    cell('game-center', 0x101828, lambda c: (c.text('GAME', 0.5, 0.72, 0.17, 0xf04fa8, bold=0.05), c.text('CENTER', 0.5, 0.5, 0.15, 0x7ff0f2, bold=0.05),
+                                            c.circle(0.5, 0.24, 0.08, 0xf2c230), c.rect(0.5, 0.12, 0.3, 0.04, 0xf2c230), c.text('UFO CATCHER', 0.5, 0.05, 0.05, 0xf4f2ec)))
+    cell('noren-ramen', 0x24324f, lambda c: (c.ring(0.5, 0.62, 0.2, 0.04, 0xf4f2ec), c.text('NOODLE', 0.5, 0.62, 0.08, 0xf4f2ec, bold=0.03),
+                                            c.text('RAMEN', 0.5, 0.26, 0.16, 0xf4f2ec, bold=0.05), c.rect(0.335, 0.5, 0.012, 1, 0x1a2338), c.rect(0.665, 0.5, 0.012, 1, 0x1a2338)))
+    cell('noren-sake', 0x8a1c1c, lambda c: (c.circle(0.5, 0.62, 0.18, 0xf4f2ec), c.text('SAKE', 0.5, 0.62, 0.12, 0x8a1c1c, bold=0.05),
+                                           c.text('IZAKAYA', 0.5, 0.26, 0.13, 0xf4f2ec, bold=0.04), c.rect(0.335, 0.5, 0.012, 1, 0x5e1212), c.rect(0.665, 0.5, 0.012, 1, 0x5e1212)))
+    cell('kanban-menu', 0x24382c, lambda c: (c.rect(0.5, 0.5, 0.92, 0.92, 0x6b4a32), c.rect(0.5, 0.5, 0.86, 0.86, 0x24382c),
+                                            c.text('TODAY', 0.5, 0.76, 0.1, 0xf2efe6, bold=0.03), c.text('CURRY RICE  680', 0.5, 0.54, 0.075, 0xf2efe6),
+                                            c.text('TONKATSU  920', 0.5, 0.4, 0.075, 0xf2efe6), c.text('LUNCH SET  SLOP', 0.5, 0.26, 0.075, 0xf2c230)))
+    cell('station-name', 0xf4f2ec, lambda c: (c.rect(0.5, 0.36, 1, 0.08, 0x6fb43c), c.text('SHIBUYA', 0.5, 0.64, 0.18, 0x1f2328, bold=0.05),
+                                             c.text('<  HARAJUKU', 0.24, 0.2, 0.06, 0x1f2328, width=0.4), c.text('EBISU  >', 0.78, 0.2, 0.06, 0x1f2328, width=0.36)))
+    cell('no-smoking', 0x1d8a4e, lambda c: (c.circle(0.5, 0.64, 0.2, 0xf4f2ec), c.rect(0.5, 0.64, 0.24, 0.05, 0x8a8f94), c.rect(0.62, 0.64, 0.03, 0.05, 0xd8261e),
+                                           c.ring(0.5, 0.64, 0.2, 0.035, 0xd8261e), c.rect(0.5, 0.64, 0.035, 0.38, 0xd8261e, turn=-0.78),
+                                           c.text('NO SMOKING ON THE STREET', 0.5, 0.28, 0.055, 0xf4f2ec), c.text('SHIBUYA WARD', 0.5, 0.14, 0.07, 0xf4f2ec, bold=0.03)))
+    cell('no-bikes', 0xf2d21b, lambda c: (c.ring(0.36, 0.62, 0.1, 0.025, 0x1f2328), c.ring(0.64, 0.62, 0.1, 0.025, 0x1f2328),
+                                         c.poly([(0.36, 0.62), (0.5, 0.74), (0.64, 0.62), (0.48, 0.62)], 0x1f2328),
+                                         c.ring(0.5, 0.64, 0.26, 0.04, 0xd8261e), c.rect(0.5, 0.64, 0.04, 0.5, 0xd8261e, turn=-0.78),
+                                         c.text('NO BICYCLE PARKING', 0.5, 0.26, 0.07, 0x1f2328, bold=0.03), c.text('BIKES WILL BE REMOVED', 0.5, 0.12, 0.05, 0x1f2328)))
     return cells
 
 
@@ -519,6 +563,6 @@ scene.cycles.pixel_filter_type = 'GAUSSIAN'
 scene.cycles.filter_width = 1.2
 fx.camera((0.5, 0.5, 5.0), (0.5, 0.5, 0.0), 1.0)
 sign_cells = signs()
-fx.write_atlas(out, 'signs', 8, 4, [c for _, c in sign_cells], {name: [i, 1] for i, (name, _) in enumerate(sign_cells)}, alpha=False)
+fx.write_atlas(out, 'signs', 8, 6, [c for _, c in sign_cells], {name: [i, 1] for i, (name, _) in enumerate(sign_cells)}, alpha=False)
 grime = grime_cells()
 fx.write_atlas(out, 'grime', 8, 4, [to_cell(m) for _, m in grime], {name: [i, 1] for i, (name, _) in enumerate(grime)}, alpha=False)
