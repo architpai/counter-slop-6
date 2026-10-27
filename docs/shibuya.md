@@ -5,7 +5,7 @@ round it) and one indoor area (the station), with the real landmarks in their re
 built from boxes in the CounterSlop style. Distances are squeezed to fit the play space; nothing is invented
 that the real place does not have.
 
-Key `shibuya`, name **SHIBUYA**, blurb "scramble crossing · station · river walk". The code is
+Key `shibuya`, name **SHIBUYA**, blurb "the scramble crossing". The code is
 `src/engine/level/shibuya.ts` (geometry and markers) and `shibuya-dressing.ts` (the realistic tiers' detail); the
 spec is `docs/spec/levels.md` section 11.
 

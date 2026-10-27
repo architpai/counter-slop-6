@@ -29,7 +29,7 @@ export const LEVELS: LevelEntry[] = [
   { key: 'downtown', name: 'DOWNTOWN', blurb: 'streets, rooftops and fire escapes' },
   { key: 'house', name: 'THE HOUSE', blurb: 'a suburban home · basement to rooftop' },
   { key: 'mexico', name: 'MEXICO', blurb: 'a sun-baked plaza · piñatas, tacos and mariachi' },
-  { key: 'shibuya', name: 'SHIBUYA', blurb: 'scramble crossing · station · river walk' },
+  { key: 'shibuya', name: 'SHIBUYA', blurb: 'the scramble crossing' },
 ];
 
 export function validKey(key: unknown): LevelKey {

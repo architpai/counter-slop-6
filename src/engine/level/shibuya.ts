@@ -319,7 +319,7 @@ function unbakedDetail(b: LevelBuilder): { builder: LevelBuilder; flush(): void 
         const key = JSON.stringify([look.mat, look.surface, look.tone, look.material, look.tint]);
         let group = groups.get(key);
         if (!group) groups.set(key, group = { opts: look, parts: [] });
-        group.parts.push(geometry.index ? geometry : geometry);
+        group.parts.push(geometry);
         return new THREE.Mesh(geometry);
       };
     },

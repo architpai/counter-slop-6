@@ -35,7 +35,7 @@ There are two maps. Each map is built by one shared builder into:
 | `downtown` | DOWNTOWN | "streets, rooftops and fire escapes" | Always |
 | `house` | THE HOUSE | "a suburban home · basement to rooftop" | Always |
 | `mexico` | MEXICO | "a sun-baked plaza · piñatas, tacos and mariachi" | Always |
-| `shibuya` | SHIBUYA | "scramble crossing · station · river walk" | Always (section 11) |
+| `shibuya` | SHIBUYA | "the scramble crossing" | Always (section 11) |
 
 Rules that use the list:
 
