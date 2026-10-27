@@ -40,7 +40,7 @@ function walk(world: World, start: Vector3, route: Vector3[]) {
 }
 
 for (const [key, coordinates, eligible] of [
-  ['downtown', [0, 16, -3], true], ['house', [0, 13.52, 1.3], false], ['mexico', [-40, 6.35, -20], true],
+  ['downtown', [0, 16, -3], true], ['house', [0, 13.52, 1.3], false], ['mexico', [-40, 6.35, -20], true], ['shibuya', [-20, 7, 28], true],
 ] as const) test(`${key}: authored roof marker and actual walking eligibility`, () => withMap(key, ctx => {
   const marker = ctx.level.bossPerch!;
   expect(marker.position.toArray()).toEqual(coordinates);

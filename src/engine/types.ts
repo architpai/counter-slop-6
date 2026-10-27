@@ -222,7 +222,7 @@ export type BoxFilter = (box: Box) => boolean;
 
 // ------------------------------------------------------------------ 5.6 level
 
-export type LevelKey = 'downtown' | 'mexico' | 'house' | 'training';
+export type LevelKey = 'downtown' | 'mexico' | 'house' | 'shibuya' | 'training';
 
 /** Sky and light colours a level asks the renderer for. Missing fields keep the default. */
 export interface Mood {

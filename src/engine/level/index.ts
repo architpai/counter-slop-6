@@ -6,6 +6,7 @@ import { LevelBuilder } from './build';
 import { buildDowntown } from './downtown';
 import { buildMexico } from './mexico';
 import { buildHouse } from './house';
+import { buildShibuya } from './shibuya';
 import { buildTraining } from './training';
 import { assignBossPerch } from './boss-perch';
 import { dressDowntown } from './downtown-dressing';
@@ -27,6 +28,7 @@ export const LEVELS: LevelEntry[] = [
   { key: 'downtown', name: 'DOWNTOWN', blurb: 'streets, rooftops and fire escapes' },
   { key: 'house', name: 'THE HOUSE', blurb: 'a suburban home · basement to rooftop' },
   { key: 'mexico', name: 'MEXICO', blurb: 'a sun-baked plaza · piñatas, tacos and mariachi' },
+  { key: 'shibuya', name: 'SHIBUYA', blurb: 'scramble crossing · station · river walk' },
 ];
 
 export function validKey(key: unknown): LevelKey {
@@ -40,6 +42,7 @@ export function buildLevel(scene: THREE.Scene, world: World, key: unknown = 'dow
   if (builder.level.key === 'training') buildTraining(builder);
   else if (builder.level.key === 'house') buildHouse(builder);
   else if (builder.level.key === 'mexico') buildMexico(builder);
+  else if (builder.level.key === 'shibuya') buildShibuya(builder);
   else buildDowntown(builder);
   // The realistic tiers' detail (R6): visual only, built after the colliders it reads. Its trim is level geometry and
   // baked, so every tier builds it (a match may switch to a realistic tier without a rebuild; Low never draws it); its

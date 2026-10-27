@@ -18,6 +18,11 @@ export function assignBossPerch(level: Level): void {
     position = [-40, 6.35, -20];
     route = [[-26, 0, 16], [-30.5, 0, 16], [-30.5, 0, -11], [-47, 0, -11],
       [-47, 0, -14.3], [-46.4, 0, -14.3], [-37.2, 6.35, -14.3], [-37.2, 6.35, -17], position];
+  } else if (level.key === 'shibuya') {
+    // The station's 2F corridor, over the plaza: in at the Hachikō exit, up the west stair, back along the mural wall.
+    position = [-20, 7, 28];
+    route = [[-4, 0.15, 24], [-17, 0.15, 24], [-17, 0.15, 30], [-24, 0.15, 30], [-24, 0.15, 36.5], [-24, 7, 48.6],
+      [-27.5, 7, 48.6], [-27.5, 7, 30], position];
   } else if (level.key === 'house') {
     position = [0, 13.52, 1.3];
     // The interior stairs stop at 2F. The sealed roof has no walking entrance;

@@ -71,6 +71,8 @@ export const GRADE = Object.freeze({
   house: { lift: [0.02, 0.01, 0], gain: [1.02, 0.99, 0.95], saturation: 1.03, contrast: 1.04 },
   /** Sun-baked: warmer and a touch more saturated. */
   mexico: { lift: [0.016, 0.008, 0], gain: [1.02, 1, 0.95], saturation: 1.08, contrast: 1.05 },
+  /** Clear winter afternoon: cool shade, the low sun warm on the facades. */
+  shibuya: { lift: [0.004, 0.01, 0.024], gain: [1.02, 1, 0.97], saturation: 1.05, contrast: 1.06 },
   training: { lift: [0, 0.004, 0.012], gain: [1, 1, 1], saturation: 1, contrast: 1.03 },
 } as const satisfies Record<string, Grade>);
 
@@ -92,6 +94,7 @@ export const REAL_GRADE = Object.freeze({
   downtown: { lift: [0.004, 0.008, 0.016], gain: [1, 1, 1], saturation: 1.04, contrast: 1.08 },
   house: { lift: [0.02, 0.01, 0], gain: [1.06, 1, 0.9], saturation: 1.05, contrast: 1.06 },
   mexico: { lift: [0.018, 0.008, 0], gain: [1.08, 1.01, 0.87], saturation: 1.04, contrast: 1.06 },
+  shibuya: { lift: [0.004, 0.008, 0.014], gain: [1.03, 1, 0.95], saturation: 1.04, contrast: 1.07 },
   training: { lift: [0, 0, 0], gain: [1, 1, 1], saturation: 1.03, contrast: 1.06 },
 } as const satisfies Record<string, Grade>);
 
@@ -108,12 +111,14 @@ export const REAL_GRADE = Object.freeze({
  * 60 m grunt; its arena, wider, from further out), House a warm late
  * afternoon (a warm glow, the strongest shafts through the trees), Mexico a
  * hot haze (the densest, slowest to thin with height, the widest glow),
- * Training neutral.
+ * Shibuya a cool winter haze from just past its 144 m width (at the long
+ * view distance it still reaches the 200 m skyline), Training neutral.
  */
 export const ATMOSPHERE = Object.freeze({
   downtown: { haze: 0.006, falloff: 0.04, start: 110, glow: 0, shafts: 0.5 },
   arena: { haze: 0.006, falloff: 0.04, start: 140, glow: 0, shafts: 0.5 },
   house: { haze: 0.009, falloff: 0.045, start: 80, glow: 0.35, shafts: 0.7 },
   mexico: { haze: 0.014, falloff: 0.025, start: 125, glow: 0.45, shafts: 0.45 },
+  shibuya: { haze: 0.009, falloff: 0.03, start: 146, glow: 0.3, shafts: 0.55 },
   training: { haze: 0.005, falloff: 0.05, start: 80, glow: 0.1, shafts: 0.3 },
 } as const satisfies Record<string, Atmosphere>);
