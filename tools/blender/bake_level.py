@@ -93,10 +93,13 @@ def reset(gpu):
     device = 'CPU'
     if gpu:
         prefs = bpy.context.preferences.addons['cycles'].preferences
-        for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
+        # CYCLES_DEVICE picks one (CUDA on the MSI: tools/blender/msi.sh), as tools/blender/effects/lib.py does.
+        wanted = os.environ.get('CYCLES_DEVICE', '').upper()
+        kinds = [] if wanted == 'CPU' else [wanted] if wanted else ['METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI']
+        for kind in kinds:
             try:
                 prefs.compute_device_type = kind
-            except TypeError:
+            except (TypeError, ValueError):
                 continue
             prefs.get_devices()
             gpus = [d for d in prefs.devices if d.type == kind]
@@ -572,6 +575,10 @@ def run(name, quick, gpu):
 
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    # `--out DIR` is for tools/blender/msi.sh, which copies that folder back; the bake writes to .build/<name> as ever.
+    if '--out' in argv:
+        at = argv.index('--out')
+        argv = argv[:at] + argv[at + 2:]
     names = [a for a in argv if not a.startswith('--')]
     if not names:
         names = sorted(d for d in os.listdir(BUILD) if os.path.exists(os.path.join(BUILD, d, 'mesh.json')))

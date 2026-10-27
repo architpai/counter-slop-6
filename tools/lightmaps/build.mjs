@@ -13,7 +13,7 @@
 //    the bake's own box-filtered level (the encoder's mip filter is wider than a chart's padding),
 //    and probes.bin (the probe grid, gzip).
 // 4. src/engine/render/lightmaps.json gets each bake's hash, layout, scales, file sizes and time.
-// Environment: BLENDER=/path/to/blender (default /opt/homebrew/bin/blender).
+// Environment: BLENDER=/path/to/blender (default /opt/homebrew/bin/blender; tools/blender/msi.sh bakes on the MSI).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -37,8 +37,8 @@ const args = process.argv.slice(2);
 const names = args.filter(a => !a.startsWith('--'));
 const encodeOnly = args.includes('--encode');
 
-function run(command, argv) {
-  const result = spawnSync(command, argv, { cwd: root, encoding: 'utf8', maxBuffer: 256 << 20 });
+function run(command, argv, env = {}) {
+  const result = spawnSync(command, argv, { cwd: root, encoding: 'utf8', maxBuffer: 256 << 20, env: { ...process.env, ...env } });
   if (result.status !== 0) {
     process.stderr.write(result.stdout + result.stderr);
     throw new Error(`${path.basename(command)} failed`);
@@ -52,8 +52,12 @@ if (!encodeOnly) {
   process.stdout.write(exported);
   const bakes = names.length > 0 ? names : [...exported.matchAll(/^EXPORT ([\w-]+):/gm)].map(m => m[1]);
   for (const name of bakes) {
+    // `--out` and MSI_INPUTS let BLENDER=tools/blender/msi.sh bake on the MSI build machine (AGENTS.md): it ships the
+    // export and the map's sky, and copies the bake folder back. A local Blender ignores both.
+    const { sky } = JSON.parse(await readFile(path.join(build, name, 'mesh.json'), 'utf8'));
+    const inputs = [`tools/lightmaps/.build/${name}/mesh.bin`, `tools/lightmaps/.build/${name}/mesh.json`, `public/sky/${sky}`];
     const baked = run(blender, ['--background', '--factory-startup', '--python', 'tools/blender/bake_level.py', '--', name,
-      ...(args.includes('--quick') ? ['--quick'] : [])]);
+      ...(args.includes('--quick') ? ['--quick'] : []), '--out', `tools/lightmaps/.build/${name}`], { MSI_INPUTS: inputs.join(' ') });
     process.stdout.write(baked.split('\n').filter(line => line.startsWith('BAKE')).join('\n') + '\n');
   }
 }

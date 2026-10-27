@@ -17,7 +17,7 @@ import { LIGHTMAP_SIZE, PADDING, ALIGN, bakeAlbedo, bakeName, drawnRanges, fitDe
 import type { Level } from '../../src/engine/types';
 
 /** Every map and variant with its own static geometry. Arenas of the other maps reuse the map's bake. */
-export const BAKES = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['training', false]] as const;
+export const BAKES = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['shibuya', false], ['training', false]] as const;
 /** Probe grid: the cell edge is the smallest of these that keeps the grid within `MAX_CELLS`. */
 const CELL_SIZES = [1.5, 2, 2.5, 3, 4, 6];
 const MAX_CELLS = 32000;

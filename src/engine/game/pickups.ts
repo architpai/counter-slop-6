@@ -12,7 +12,7 @@ export interface PickupsApi {
   clear(): void;
 }
 
-/** A pickup's model: an ammo can, a med cross, or on Mexico a taco. */
+/** A pickup's model: an ammo can, a med cross, on Mexico a taco, on Shibuya an onigiri. */
 function pickupModel(kind: 'ammo' | 'health', levelKey: string): THREE.Group {
   const mesh = new THREE.Group();
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): void => {
@@ -29,6 +29,10 @@ function pickupModel(kind: 'ammo' | 'health', levelKey: string): THREE.Group {
     add(shell, surfMat('accent'));
     add(new THREE.BoxGeometry(0.65, 0.12, 0.16), surfMat('foliage'), 0, 0.08);
     add(new THREE.BoxGeometry(0.55, 0.08, 0.19), surfMat('hot'), 0, 0.13);
+  } else if (levelKey === 'shibuya') {
+    // A rice triangle (a three-sided prism, point up) in its band of nori.
+    add(new THREE.CylinderGeometry(0.36, 0.36, 0.2, 3).rotateX(Math.PI / 2).rotateZ(Math.PI), surfMat('cloud'));
+    add(new THREE.BoxGeometry(0.28, 0.26, 0.21), surfMat('dark'), 0, -0.12);
   } else {
     const mat = unlitMat(TONE_HEX[TONE.HEAL]);
     add(new THREE.BoxGeometry(0.6, 0.2, 0.2), mat);
@@ -40,8 +44,8 @@ function pickupModel(kind: 'ammo' | 'health', levelKey: string): THREE.Group {
 export function createPickups(ctx: Ctx): PickupsApi {
   const items: Pickup[] = [];
   let nextId = 1, arenaClock = 0;
-  // A wave's first drops link no programs: every pickup's (the ammo can, the med cross, Mexico's taco) compile at the menu.
-  ctx.renderer.prewarm?.(new THREE.Group().add(pickupModel('ammo', 'downtown'), pickupModel('health', 'downtown'), pickupModel('health', 'mexico')));
+  // A wave's first drops link no programs: every pickup's (the ammo can, the med cross, Mexico's taco, Shibuya's onigiri) compile at the menu.
+  ctx.renderer.prewarm?.(new THREE.Group().add(pickupModel('ammo', 'downtown'), pickupModel('health', 'downtown'), pickupModel('health', 'mexico'), pickupModel('health', 'shibuya')));
   function spawn(kind: string, pos: THREE.Vector3, id?: number): Pickup | null {
     if (!['ammo', 'health'].includes(kind) || (id != null && items.some(p => p.id === id))) return null;
     const pickupKind = kind === 'health' ? 'health' : 'ammo';
@@ -70,7 +74,7 @@ export function createPickups(ctx: Ctx): PickupsApi {
       player.addAmmoAll(0.4); player.grenades = Math.min(player.maxGrenades, player.grenades + 1);
       ctx.hud.kill('+AMMO · +GRENADE');
     } else {
-      player.heal(35); ctx.hud.kill(ctx.level.key === 'mexico' ? 'TACO · +35 HP' : '+35 HP');
+      player.heal(35); ctx.hud.kill(ctx.level.key === 'mexico' ? 'TACO · +35 HP' : ctx.level.key === 'shibuya' ? 'ONIGIRI · +35 HP' : '+35 HP');
     }
     ctx.audio.pickup(); ctx.effects.strokeBurst(p.mesh.position, p.kind === 'ammo' ? TONE.PRIMARY : TONE.HEAL, 12, 4, { life: 0.3 });
   }

@@ -12,6 +12,7 @@ import { assignBossPerch } from './boss-perch';
 import { dressDowntown } from './downtown-dressing';
 import { dressHouse } from './house-dressing';
 import { dressMexico } from './mexico-dressing';
+import { dressShibuya } from './shibuya-dressing';
 
 /** One row of the map picker. */
 export interface LevelEntry {
@@ -69,7 +70,7 @@ export function buildLevel(scene: THREE.Scene, world: World, key: unknown = 'dow
   return level;
 }
 
-const DRESS: Partial<Record<LevelKey, DressMap>> = { downtown: dressDowntown, house: dressHouse, mexico: dressMexico };
+const DRESS: Partial<Record<LevelKey, DressMap>> = { downtown: dressDowntown, house: dressHouse, mexico: dressMexico, shibuya: dressShibuya };
 
 /** A world of these colliders alone, for the dressing's scans. */
 function collidersOf(boxes: World['boxes']): World {

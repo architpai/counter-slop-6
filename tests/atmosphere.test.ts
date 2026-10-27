@@ -60,7 +60,7 @@ test('the haze starts at its distance, thickens with it and thins with height', 
 
 test('every map keeps its 60 and 70 m grunts, and anyone straight across its play space, as clear as the linear fog left them', () => {
   for (const [key, arena, entry] of [['downtown', false, 'downtown'], ['downtown', true, 'arena'], ['house', false, 'house'],
-    ['mexico', false, 'mexico'], ['training', false, 'training']] as const) {
+    ['mexico', false, 'mexico'], ['shibuya', false, 'shibuya'], ['training', false, 'training']] as const) {
     const level = buildLevel(new THREE.Scene(), new World(), key, { arena });
     const atmosphere = level.mood?.realistic?.atmosphere;
     expect(atmosphere, entry).toBe(ATMOSPHERE[entry]);

@@ -6,7 +6,7 @@ import { World } from '@/engine/physics';
 import { SUN_DIR } from '@/engine/render/index';
 import { disposeSky, loadSky, parseSkyData, skyUrl } from '@/engine/render/sky';
 
-const MAPS = ['downtown', 'house', 'mexico', 'training'] as const;
+const MAPS = ['downtown', 'house', 'mexico', 'shibuya', 'training'] as const;
 
 test('every map mood names its Blender sky, rendered for the same sun', async () => {
   for (const key of MAPS) {

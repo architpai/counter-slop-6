@@ -5,7 +5,12 @@ round it) and one indoor area (the station), with the real landmarks in their re
 built from boxes in the CounterSlop style. Distances are squeezed to fit the play space; nothing is invented
 that the real place does not have.
 
-Key `shibuya`, name **SHIBUYA**, blurb "scramble crossing · station · river walk".
+Key `shibuya`, name **SHIBUYA**, blurb "scramble crossing · station · river walk". The code is
+`src/engine/level/shibuya.ts` (geometry and markers) and `shibuya-dressing.ts` (the realistic tiers' detail); the
+spec is `docs/spec/levels.md` section 11.
+
+![The crossing from over the Hachikō plaza (Ultra)](shibuya/crossing.webp)
+![The 1O9 fork, QFRONT and the NE block's screen (Ultra)](shibuya/fork.webp)
 
 ## Size and limits
 
@@ -74,7 +79,7 @@ z  72 └── Inari bridge (Y 0, west) ─────────────
 - An alley (Z −44..−40) joins Center Gai to the north road behind QFRONT.
 - **NE block** (X 6..32, Z −44..−18, 14 m): a second screen; a steel switchback fire stair in the alley behind it
   climbs to a roof deck (Y 14) over the crossing.
-- **Center Gai west block** (X −46..−32): an alley off Center Gai ends at a steel stair to its roof (Y 11), which
+- **Center Gai west block** (X −46..−32): an alley off Center Gai has a steel switchback stair to its roof (Y 11), which
   looks down on Center Gai and Bunkamura-dori.
 
 ### West: the 109 fork
@@ -137,9 +142,29 @@ The station (X −30..34, Z 26..50, 20 m) has three floors and opens to every si
 - Palette: grey and white concrete and tile, silver glass, black asphalt with white paint, signal colours, the
   green JR band, the Ginza yellow, the crossing's screens in bright colours.
 - Japanese street detail as level geometry, so every tier has it: vending machines, horizontal signals, tactile
-  paving, utility poles and wires, vertical signs, the kōban's red lamp.
+  paving, utility poles and wires, vertical signs, the kōban's red lamp, platform screen doors on the Ginza line.
+- Lettering in a 5 × 7 pixel font, built from boxes (LED-style): "1O9" down the tower's sign, "SHIBUYA" over the
+  station, "HACHIKO" over the exit, "CENTER GAI" on the arch, "KOBAN" on the police box.
 - Skyline beyond the edge: **Shibuya Scramble Square** over the station, Shibuya Stream's tower, Hikarie in the
-  east (outside the bake, drawn on every tier).
+  east, Cerulean Tower in the south-west.
+- **Left out of the bake**: the skyline and the small detail (window bands, glass, signs, screens, lamps, wires, the
+  mural, the Ginza arches) are a few merged meshes lit by the probe grid. As level geometry their hundreds of
+  small faces, each a lightmap chart with its own padding, took a third of the atlas: the lightmap is 4.0 texels a
+  metre (25 cm) with them out, 2.7 with them in (Downtown 5.0, its arena 4.1, Mexico 5.3).
+- The realistic tiers' dressing uses the Downtown kit (AC units, pipes, meters, vents, bins, roof plant, lights
+  under the JR deck) and the shared grime atlas. Health pickups are onigiri.
+
+![The mural corridor](shibuya/corridor.webp)
+![The Ginza Line platform](shibuya/platform.webp)
+![Center Gai](shibuya/center-gai.webp)
+![The river walk under Inari bridge](shibuya/river-walk.webp)
+
+## Not yet (ideas for the next pass)
+
+- Dusk with lit screens and neon: needs a new time of day (sky, bake) and an emissive material for the screens.
+- Shibuya's own music (it plays the Downtown tune), and a Japan prop kit (bicycles, cones, signboards) in Blender.
+- Sign text in the realistic tiers' atlas (shop names), beyond the pixel-font lettering.
+- Dōtonbori as map 5, reusing this map's street detail.
 
 ## Names
 

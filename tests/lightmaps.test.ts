@@ -16,7 +16,7 @@ import type { BakeInfo } from '@/engine/render/lightmap';
 import type { Level } from '@/engine/types';
 
 /** Every map and variant with its own geometry: each must have a bake (tools/lightmaps/export.ts `BAKES`). */
-const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['training', false]] as const;
+const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['shibuya', false], ['training', false]] as const;
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const done of cleanup.splice(0)) done(); });
 
@@ -39,7 +39,7 @@ test('every bake matches its map as built today: edit a map and this fails until
     expect([layout.triangles, layout.charts.length, layout.rows], bake!.name).toEqual([bake!.info.triangles, bake!.info.charts, bake!.info.rows]);
   }
   // The other maps' arenas are the same geometry, so they share the map's bake.
-  for (const key of ['house', 'mexico'] as const) {
+  for (const key of ['house', 'mexico', 'shibuya'] as const) {
     const level = build(key, true), bake = bakeFor(level);
     expect(bake?.name).toBe(key);
     expect(lightmapCharts(level.surfaces, level.bounds).hash).toBe(bake!.info.hash);

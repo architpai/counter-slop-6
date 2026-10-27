@@ -12,7 +12,12 @@ npm run lightmaps                     # export, bake and encode every map (about
 npm run lightmaps -- house mexico     # only these bakes
 npm run lightmaps -- --encode         # encode the last bake again, without Blender
 npm run lightmaps -- --quick house    # a few samples per texel, to check the pipeline
+BLENDER=tools/blender/msi.sh npm run lightmaps -- shibuya   # bake on the MSI build machine (AGENTS.md)
 ```
+
+On the MSI the wrapper ships the export and the map's sky, bakes on CUDA (`CYCLES_DEVICE`, which the bake honours
+as the other Blender scripts do) and copies the bake folder back; the encode runs here. Shibuya's bake took 270 s
+there on CUDA, with the GPU shared.
 
 Re-bake after any change to a map's static geometry or materials (`tests/lightmaps.test.ts` fails until
 you do: it compares each map's geometry hash with its bake's), and after re-rendering a sky
@@ -22,7 +27,7 @@ when Blender finds one) and the `ktx2-encoder` and `ktx-parse` dev dependencies.
 
 1. **Export** (`export.ts`, through `register.mjs`/`hooks.mjs` so Node resolves the game's imports):
    builds every map and variant with the game's own `LevelBuilder` (downtown, downtown's arena, house,
-   mexico, training; the other arenas share their map's geometry and bake), lays out the lightmap charts
+   mexico, shibuya, training; the other arenas share their map's geometry and bake), lays out the lightmap charts
    with the game's own packer (`src/engine/render/lightmap.ts`) at the highest density that fits a
    2048² atlas, and writes `tools/lightmaps/.build/<name>/mesh.bin` and `mesh.json` (git-ignored):
    world-space triangles, their `uv1`, each material's linear albedo, which pieces are decals (thinner

@@ -58,6 +58,8 @@ MAPS = {
     'house': {'sun': (150, 153, 160), 'air': 1.0, 'aerosol': 1.6, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.18},
     # Sun-baked and dusty: more aerosol whitens the horizon; sand underfoot.
     'mexico': {'sun': (70, 105, -150), 'air': 1.0, 'aerosol': 2.4, 'ozone': 1.0, 'ground': 0.4, 'floor': 0.37},
+    # A clear winter afternoon over a city: a little urban aerosol, grey asphalt and paving underfoot.
+    'shibuya': {'sun': (-110, 95, 105), 'air': 1.0, 'aerosol': 1.2, 'ozone': 1.0, 'ground': 0.25, 'floor': 0.27},
     'training': {'sun': (0.38, 0.82, 0.42), 'air': 1.0, 'aerosol': 1.0, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.32},
 }
 
@@ -289,6 +291,10 @@ def build(key):
 
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    # `--out DIR` is for tools/blender/msi.sh, which copies that folder back: the sky goes to public/sky/<map> as ever.
+    if '--out' in argv:
+        at = argv.index('--out')
+        argv = argv[:at] + argv[at + 2:]
     for key in argv or list(MAPS):
         if key not in MAPS:
             raise SystemExit(f'unknown map {key}; one of {", ".join(MAPS)}')

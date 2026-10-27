@@ -27,7 +27,7 @@ import type { Kit } from '@/engine/render/props';
 import type { TextureSize } from '@/engine/render/surfaces';
 import type { Level, PropFamily } from '@/engine/types';
 
-const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['house', true], ['mexico', false], ['mexico', true], ['training', false]] as const;
+const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['house', true], ['mexico', false], ['mexico', true], ['shibuya', false], ['shibuya', true], ['training', false]] as const;
 const FAMILIES: readonly PropFamily[] = ['downtown', 'house', 'mexico'];
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const done of cleanup.splice(0)) done(); });
@@ -72,6 +72,9 @@ const BEFORE_DRESSING: Record<string, Record<string, string>> = {
   'house-arena': { colliders: '474723e9ea8d7fec3730b72c32f0fcab', markers: '43e45feb5c36d1a528d353ccf1a79f33', nav: '37da430e570d7e5bc9817c615c753ec4', movers: 'b4008202b79d82752e92aab65b40b6d0' },
   mexico: { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
   'mexico-arena': { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
+  // Shibuya: taken with its dressing switched off, at the geometry its bake was made from (the same solo and arena).
+  shibuya: { colliders: '4a3d430e09e38ebbb322d0ead362f6d8', markers: '5bf49b4aa5e97025df1b6dd552255634', nav: '84816040df4b6a82f5b2ccf655882614', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
+  'shibuya-arena': { colliders: '4a3d430e09e38ebbb322d0ead362f6d8', markers: '5bf49b4aa5e97025df1b6dd552255634', nav: '84816040df4b6a82f5b2ccf655882614', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
   training: { colliders: '776280a0ea42e0f309bd5529f2da0724', markers: '68e64bde1c513d1c0af37fc1194821eb', nav: 'ade642af778281ab675aba97e179684d', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
 };
 
@@ -121,6 +124,13 @@ test('the dressing is deterministic: the same props, cables, decals and trim eve
     expect(dressing.decals.length, family).toBeGreaterThan(60);
     expect(level.surfaces.some(s => s.realOnly && s.static), `${family} has baked trim`).toBe(true);
   }
+  // Shibuya dresses from the Downtown kit: a city's pieces.
+  const shibuya = build('shibuya').level, downtownKit = await kit('downtown');
+  expect(shibuya.dressing!.family).toBe('downtown');
+  for (const p of shibuya.dressing!.props) expect(downtownKit.has(p.piece), `shibuya: ${p.piece}`).toBe(true);
+  expect(shibuya.dressing!.props.length).toBeGreaterThan(100);
+  expect(shibuya.dressing!.decals.length).toBeGreaterThan(60);
+  expect(shibuya.surfaces.some(s => s.realOnly && s.static), 'shibuya has baked trim').toBe(true);
   expect(atlasCell('signs', 'tacos')).toBe(PROP_MANIFEST.atlases.signs.cells.indexOf('tacos'));
   expect(() => atlasCell('grime', 'nope')).toThrow();
   expect(() => pieceInfo('nope')).toThrow();
