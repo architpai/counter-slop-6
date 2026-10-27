@@ -23,23 +23,23 @@ const face = (f: Wall['face'], plane: number, a0: number, a1: number, y0: number
 
 /** The solid blocks' street faces, as level/shibuya.ts builds them. */
 const FACES: readonly Face[] = [
-  face('+z', -24, -72, -46, 0, 13),
-  face('+x', -32, -72, -54, 0, 11, true), face('+z', -54, -46, -32, 0, 11, true),
-  face('+x', -32, -48, -24, 0, 11, true), face('-z', -48, -46, -32, 0, 11), face('+z', -24, -46, -32, 0, 11),
-  face('-x', -26, -72, -44, 0, 10, true), face('+x', -6, -72, -44, 0, 10, true), face('+z', -44, -26, -6, 0, 10, true),
-  face('-x', -26, -40, -18, 9.9, 18), face('+x', -6, -40, -18, 9.9, 18), face('+z', -18, -26, -6, 9.9, 18),
-  face('-x', 6, -44, -18, 0, 14), face('-z', -44, 6, 32, 0, 14), face('+x', 32, -44, -18, 0, 14, true), face('+z', -18, 6, 32, 0, 14),
-  face('-x', 6, -72, -50, 0, 9, true), face('+z', -50, 6, 32, 0, 9, true), face('+x', 32, -72, -50, 0, 9, true),
-  face('+x', -60, -16, 6, 0, 14),
-  face('-x', 48, -72, -8, 0, 16), face('+z', -8, 48, 72, 0, 16),
-  face('-x', 48, 4, 44.5, 0, 20), face('-z', 4, 48, 72, 0, 20),
-  face('-z', 16, -60, -30, 0, 16), face('-z', 14, -72, -60, 0, 16),
-  face('-z', 72, -72, 72, RIVER, 4),
+  face('+z', -24, -60, -44, 0, 13),
+  face('+x', -32, -60, -50, 0, 11, true), face('+z', -50, -44, -32, 0, 11, true),
+  face('+x', -32, -44, -24, 0, 11, true), face('-z', -44, -44, -32, 0, 11), face('+z', -24, -44, -32, 0, 11),
+  face('-x', -26, -60, -40, 0, 10, true), face('+x', -6, -60, -40, 0, 10, true), face('+z', -40, -26, -6, 0, 10, true),
+  face('-x', -26, -36, -18, 9.9, 18), face('+x', -6, -36, -18, 9.9, 18), face('+z', -18, -26, -6, 9.9, 18),
+  face('-x', 6, -40, -18, 0, 14), face('-z', -40, 6, 28, 0, 14), face('+x', 28, -40, -18, 0, 14, true), face('+z', -18, 6, 28, 0, 14),
+  face('-x', 6, -60, -46, 0, 9, true), face('+z', -46, 6, 28, 0, 9, true), face('+x', 28, -60, -46, 0, 9, true),
+  face('+x', -52, -16, 6, 0, 14),
+  face('-x', 44, -60, -8, 0, 16), face('+z', -8, 44, 60, 0, 16),
+  face('-x', 44, 4, 38.6, 0, 20), face('-z', 4, 44, 60, 0, 20),
+  face('-z', 16, -52, -26, 0, 16), face('-z', 14, -60, -52, 0, 16),
+  face('-z', 60.5, -60, 60, RIVER, 4),
 ];
 
 /** The station's outer walls: frames round the exits and the corridor's glazing. */
 const STATION_FACES: readonly Face[] = [
-  face('-z', 26, -30, 34, 0, 20), face('+z', 50, -30, 34, 0, 20), face('+x', 34, 26, 50, 0, 20),
+  face('-z', 22, -26, 30, 0, 20), face('+z', 44, -26, 30, 0, 20), face('+x', 30, 22, 44, 0, 20),
 ];
 
 /** Is a rectangle on a facade clear of every opening (by `margin`)? */
@@ -78,8 +78,8 @@ export const dressShibuya: DressMap = (b, pass, world) => {
   }
 
   // Plant on the roofs nobody walks: AC units, vents, a water tank, an antenna.
-  for (const [x0, z0, x1, z1, top] of [[-70, -70, -48, -27, 13], [-24, -70, -8, -46, 10], [8, -70, 30, -52, 9], [-70, -14, -62, 4, 14],
-    [50, -70, 70, -10, 16], [-58, 18, -32, 48, 16], [50, 6, 70, 42, 20]] as const) {
+  for (const [x0, z0, x1, z1, top] of [[-58, -58, -46, -27, 13], [-24, -58, -8, -42, 10], [8, -58, 26, -48, 9], [-58, -14, -54, 4, 14],
+    [46, -58, 58, -10, 16], [-50, 18, -28, 42, 16], [46, 6, 58, 36, 20]] as const) {
     for (let k = 0; k < 4; k++) {
       const x = d.range(x0, x1), z = d.range(z0, z1);
       d.propIfClear(d.pick(['ac-roof', 'ac-roof', 'vent-roof']), x, top, z, { yaw: d.pick([0, Math.PI / 2]) });
@@ -88,12 +88,12 @@ export const dressShibuya: DressMap = (b, pass, world) => {
   }
 
   // Ceiling lights under the JR deck, between each pair of piers; under the canopy of the Hachikō exit.
-  for (let z = -60; z <= 48; z += 12) d.prop('light-ceiling', 41, F2 - 1.02, z, { yaw: Math.PI / 2 });
-  for (const x of [-20, -14]) d.prop('light-ceiling', x, 4.58, 24.8);
+  for (let z = -48; z <= 48; z += 12) d.prop('light-ceiling', 37, F2 - 1.02, z, { yaw: Math.PI / 2 });
+  for (const x of [-19, -13]) d.prop('light-ceiling', x, 4.58, 20.8);
 
   // Bins and planters along the plaza and the crossing's corners, where nobody walks.
-  for (const [x, z, piece] of [[-29, 24.5, 'bin-street'], [32.5, 24.5, 'bin-street'], [-23, -15, 'bin-street'], [23, -15, 'bin-street'],
-    [33, -15, 'planter-box'], [-31, -15, 'planter-box'], [-29, 51, 'bin-street'], [32, 51, 'planter-box']] as const) {
+  for (const [x, z, piece] of [[-25, 21.2, 'bin-street'], [28.5, 21.2, 'bin-street'], [-23, -15, 'bin-street'], [23, -15, 'bin-street'],
+    [29, -15, 'planter-box'], [-31, -15, 'planter-box'], [-24, 46.5, 'bin-street'], [28, 46.5, 'planter-box']] as const) {
     d.propIfClear(piece, x, piece === 'bin-street' || piece === 'planter-box' ? 0.15 : 0, z);
   }
   for (const [x, z] of [[9.6, -9.6], [-1.6, -9.6], [-1.6, -6.4]] as const) d.propIfClear('cone', x, 0, z);
@@ -101,16 +101,16 @@ export const dressShibuya: DressMap = (b, pass, world) => {
   // The streets' grime: drains and covers along the kerbs, gum and stains on the pavements, oil and tyre marks where
   // the traffic stops, worn tile and scuffs in the station, leaves round the trees, the river walk's water line.
   if (pass === 'props') {
-    for (const [x, z] of [[-13, -16.5], [13, -16.5], [-20, 7.5], [20, 7.5], [-29, -50], [0, -60], [41, -20], [-40, 9]] as const) {
+    for (const [x, z] of [[-13, -16.5], [13, -16.5], [-20, 7.5], [20, 7.5], [-29, -44], [0, -50], [37, -20], [-40, 9]] as const) {
       d.groundDecal(d.pick(['drain', 'cover']), x, 0, z, 0.9, 0.9);
     }
     d.scatter(0, 0, -2, 14, 14, ['oil', 'tyres', 'patch', 'stain'], 0.55);
-    d.scatter(-29, 0.15, -45, 8, 10, ['gum', 'stain', 'leaf-litter'], 0.5);
-    d.scatter(0, 0.15, 19, 12, 12, ['gum', 'worn', 'stain'], 0.45);
-    d.scatter(2, 0.15, 38, 14, 12, ['worn', 'scuffs', 'footprints'], 0.4);
-    d.scatter(41, 0, -30, 10, 8, ['oil', 'stain', 'dirt'], 0.5);
-    d.scatter(-16, RIVER, 66, 18, 10, ['puddle', 'moss', 'stain'], 0.45);
-    for (const x of [-67, -35, -29, 30, 41, 52, 63]) d.wallDecal('water-line', { face: '+z', plane: EDGE + 0.4 }, x, RIVER + 0.5, 6, 1, 0.5);
+    d.scatter(-29, 0.15, -40, 8, 10, ['gum', 'stain', 'leaf-litter'], 0.5);
+    d.scatter(0, 0.15, 17, 12, 8, ['gum', 'worn', 'stain'], 0.45);
+    d.scatter(2, 0.15, 35, 14, 10, ['worn', 'scuffs', 'footprints'], 0.4);
+    d.scatter(37, 0, -30, 8, 8, ['oil', 'stain', 'dirt'], 0.5);
+    d.scatter(-20, RIVER, 50.5, 18, 5, ['puddle', 'moss', 'stain'], 0.45);
+    for (const x of [-57, -30, -18, 50, 56]) d.wallDecal('water-line', { face: '+z', plane: EDGE + 0.4 }, x, RIVER + 0.5, 6, 1, 0.5);
   }
   return d.dressing;
 };

@@ -15,7 +15,7 @@ type Point = readonly [number, number, number];
 /** x1, z1, x2, z2 */
 type Rect = readonly [number, number, number, number];
 
-export const P = 72;
+export const P = 60;
 /** Station 2F, the JR deck and platform walkways, the JR train's floor. */
 export const F2 = 7;
 /** The Ginza Line platform and its viaduct. */
@@ -27,7 +27,9 @@ export const RIVER = -3;
 /** Pavements, the plaza and the station's ground floor. */
 const KERB = 0.15;
 /** The south street's edge, where the river walk drops away. */
-export const EDGE = 55.6;
+export const EDGE = 47.5;
+/** The river channel's north edge (3 m wide), a metre past the terrace's foot. */
+const CHANNEL = 53.9;
 
 const ASPHALT: BuildOpts = { mat: 'road', material: 'asphalt' };
 const PAVE: BuildOpts = { mat: 'paving', material: 'paving' };
@@ -197,6 +199,7 @@ const FONT: Readonly<Record<string, readonly string[]>> = {
   H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
   I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
   K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
   N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
   O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
   R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
@@ -340,7 +343,7 @@ function unbakedDetail(b: LevelBuilder): { builder: LevelBuilder; flush(): void 
 export function buildShibuya(level: LevelBuilder) {
   const detail = unbakedDetail(level), b = detail.builder;
   b.level.key = 'shibuya';
-  b.level.playerStart.set(-4, KERB, 20);
+  b.level.playerStart.set(-4, KERB, 19);
   b.level.bounds = { minX: -P, maxX: P, minZ: -P, maxZ: P };
   // A clear winter afternoon: the sun low in the south-west, cool shade down the streets, warm light on the north
   // row's facades and screens (docs/shibuya.md).
@@ -362,44 +365,44 @@ export function buildShibuya(level: LevelBuilder) {
   detail.flush();
 
   markers(b, 'spawns', [
-    [0, 0, -69], [-29, 0, -69], [-69, 0, -20], [-69, 0, 10], [69, 0, -2], [41, F2, -69], [41, F2, 69],
-    [-69, RIVER, 59], [69, RIVER, 68], [-48, 0, 69], [50, F3, 46.5], [-50, F2, 40], [10, KERB, 46],
-    [24, 0, -48.8], [-41, 0, -52.5],
+    [0, 0, -57], [-29, 0, -57], [-57, 0, -20], [-57, 0, 10], [57, 0, -2], [37, F2, -57], [37, F2, 57],
+    [-57, RIVER, 50.5], [57, RIVER, 58.5], [-40, 0, 58], [46, F3, 40.5], [-42, F2, 40], [6, KERB, 37],
+    [24, 0, -44.6], [-36, 0, -48.3],
   ]);
-  markers(b, 'snipers', [[-16, 18, -22], [20, 14, -21], [-52, 24, -4], [-4, F2, 28.5], [41, F2 + 3.2, -20], [40, F3, 46.5], [-38, 11, -30]]);
+  markers(b, 'snipers', [[-16, 18, -22], [20, 14, -21], [-44, 24, -4], [-4, F2, 24.5], [37, F2 + 3.2, -20], [36, F3, 40.5], [-38, 11, -30]]);
   markers(b, 'pickups', [
-    [-12, 0, 10], [-29, 0, -36], [-16, CAFE, -26], [-10, 0, -42], [20, 14, -30], [-50, 0, -14], [16, KERB, 44],
-    [6, F2, 30], [10, F3, 40], [41, F2, 12], [-40, RIVER, 58], [0, RIVER, 68], [-50, F2, 30], [41, 0, -30],
-    [22, F2, 44], [14, 0, -4],
+    [-12, 0, 10], [-29, 0, -32], [-16, CAFE, -26], [-10, 0, -38], [20, 14, -30], [-46, 0, -14], [16, KERB, 36],
+    [8, F2, 24.5], [10, F3, 36.5], [34.5, F2, 12], [-30, RIVER, 50.5], [-10, RIVER, 58.5], [-49, F2, 40], [37, 0, -30],
+    [22, F2, 36], [14, 0, -4],
   ]);
   markers(b, 'arenaSpawns', [
-    [-29, 0, -60], [0, 0, -60], [24, 0, -48.8], [-60, 0, -20], [-60, 0, 10], [60, 0, -2], [41, F2, -55],
-    [41, F2, 50], [-16, CAFE, -30], [-50, F2, 36], [10, KERB, 44], [-4, F2, 30], [12, F3, 38], [-60, RIVER, 60],
-    [33, RIVER, 68], [-48, 0, 66],
+    [-29, 0, -52], [0, 0, -52], [24, 0, -44.6], [-54, 0, -20], [-54, 0, 10], [54, 0, -2], [37, F2, -50],
+    [37, F2, 48], [-16, CAFE, -30], [-44, F2, 41], [-4, KERB, 36], [-12, F2, 24.5], [14, F3, 36.5], [-50, RIVER, 50.5],
+    [30, RIVER, 58.5], [-40, 0, 56],
   ]);
   b.level.teamSpawns = ([
-    [[-66, 0, 8], [-66, 0, 11.5], [-63, 0, 8], [-63, 0, 11.5], [-50, F2, 36]],
-    [[41, 0, -14], [41, 0, -11], [41, 0, 8], [41, 0, 11], [22, F2, 44]],
+    [[-56, 0, 8], [-56, 0, 11.5], [-53, 0, 8], [-53, 0, 11.5], [-42, F2, 40]],
+    [[37, 0, -14], [37, 0, -11], [37, 0, 8], [37, 0, 11], [22, F2, 36]],
   ] as const).map(team => team.map(point => new THREE.Vector3(...point)));
 }
 
 // --------------------------------------------------------------- ground and streets
 
 function ground(b: LevelBuilder) {
-  // The street level, which ends at the river walk's retaining wall; the walk and the channel below it.
-  b.box(0, -4, (-77 + EDGE) / 2, 154, 4, EDGE + 77, ASPHALT);
-  b.box(0, -4, (EDGE + 62) / 2, 154, 1, 62 - EDGE, PAVE);
-  b.box(0, -4, 63.5, 154, 0.5, 3, { mat: 'blockAlt', material: 'cast-concrete' });
-  b.box(0, -4, (65 + 77) / 2, 154, 1, 12, PAVE);
+  // The street level, which ends at the river walk's retaining wall; the walk, the channel and the south walk below.
+  b.box(0, -4, (-65 + EDGE) / 2, 2 * P + 12, 4, EDGE + 65, ASPHALT);
+  b.box(0, -4, (EDGE + CHANNEL) / 2, 2 * P + 12, 1, CHANNEL - EDGE, PAVE);
+  b.box(0, -4, CHANNEL + 1.5, 2 * P + 12, 0.5, 3, { mat: 'blockAlt', material: 'cast-concrete' });
+  b.box(0, -4, (CHANNEL + 3 + 66) / 2, 2 * P + 12, 1, 66 - CHANNEL - 3, PAVE);
   // Pavements: kerbed slabs in front of each row.
   for (const r of [
-    [-32, -18, -6, -16], [6, -18, 34, -16], [-32, -16, -22, -14], [22, -16, 34, -14], [-32, -72, -26, -18],
-    [-6, -72, -4.5, -18], [4.5, -72, 6, -18], [-44, -16, -22, -12], [-44, 4, -22, 6], [-30, 6, -22, 12],
-    [-72, -24, -46, -22], [-72, 14, -30, 16], [-30, 50, 34, 52],
+    [-32, -18, -6, -16], [6, -18, 30, -16], [-32, -16, -22, -14], [22, -16, 30, -14], [-32, -60, -26, -18],
+    [-6, -60, -4.5, -18], [4.5, -60, 6, -18], [-44, -16, -22, -12], [-44, 4, -22, 6], [-26, 6, -22, 12],
+    [-60, -24, -44, -22], [-60, 14, -26, 16], [-60, 44, 32, EDGE],
   ] as const satisfies readonly Rect[]) b.slab(r[0], r[1], r[2], r[3], KERB, KERB, PAVE);
   // Yellow tactile paving along the main pavements.
-  for (const [x1, z1, x2, z2] of [[-31.6, -60, -31.3, -18.5], [-29, -15.8, -22.5, -15.5], [-40, 5.2, -22.5, 5.5],
-    [-28, 13, 30, 13.3], [-6, 14, -5.7, 25]] as const) paint(b, (x1 + x2) / 2, KERB, (z1 + z2) / 2, x2 - x1, z2 - z1, YELLOW_PAINT);
+  for (const [x1, z1, x2, z2] of [[-31.6, -54, -31.3, -18.5], [-29, -15.8, -22.5, -15.5], [-40, 5.2, -22.5, 5.5],
+    [-24, 13, 28, 13.3], [-6, 14, -5.7, 21.5], [-3, 45.6, 7, 45.9]] as const) paint(b, (x1 + x2) / 2, KERB, (z1 + z2) / 2, x2 - x1, z2 - z1, YELLOW_PAINT);
 }
 
 function crossing(b: LevelBuilder) {
@@ -472,112 +475,112 @@ function car(b: LevelBuilder, x: number, z: number, alongZ: boolean, tone: numbe
 
 function northRow(b: LevelBuilder) {
   // Behind and beside Center Gai.
-  b.box(-59, 0, -48, 26, 13, 48, GREY_TILE);
-  windowBands(b, [-72, -72, -46, -24], 2, 13, 3.4, ['n', 'w']);
-  b.box(-39, 0, -63, 14, 11, 18, { ...CAST, tint: 0xf3efe8 });
-  b.box(-39, 0, -36, 14, 11, 24, { ...RENDER, tint: 0xeef2f6 });
-  windowBands(b, [-46, -48, -32, -24], 2.4, 11, 3, ['n', 'w']);
-  parapet(b, [-46, -48, -32, -24], 11, CAST, { n: [[-36, -32]] });
+  b.box(-52, 0, -42, 16, 13, 36, GREY_TILE);
+  windowBands(b, [-60, -60, -44, -24], 2, 13, 3.4, ['n', 'w']);
+  b.box(-38, 0, -55, 12, 11, 10, { ...CAST, tint: 0xf3efe8 });
+  b.box(-38, 0, -34, 12, 11, 20, { ...RENDER, tint: 0xeef2f6 });
+  windowBands(b, [-44, -44, -32, -24], 2.4, 11, 3, ['n', 'w']);
+  parapet(b, [-44, -44, -32, -24], 11, CAST, { n: [[-36, -32]] });
   // The alley off Center Gai and its fire stair to the roof over Center Gai and Bunkamura-dori.
-  fireStair(b, -33.6, -1, -50.4, -48.8, 11, 19);
-  vending(b, -44.6, -51, 'e', 'hot');
-  vending(b, -44.6, -52.4, 'e', 'block');
+  fireStair(b, -33.4, -1, -46.4, -44.8, 11, 19);
+  vending(b, -40, -49.6, 's', 'hot');
+  vending(b, -38.8, -49.6, 's', 'block');
 
   // Center Gai: the gate over its mouth, signs hung out over the street, poles and their wires.
   for (const x of [-31.6, -26.4]) b.box(x, 0, -19.2, 0.4, 6.2, 0.4, { ...STEEL, noNav: true });
   b.box(-29, 6.2, -19.2, 6.6, 1.2, 0.5, { ...PLASTIC('hot', true), noNav: true });
   lettering(b, 'CENTER GAI', 's', -18.95, -29, 6.5, 0.09, PLASTIC('block'));
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const z = -24 - 7.5 * i;
     verticalSigns(b, -31.6, z, false, 3.4, 2 + (i % 2), i);
-    if (z > -40 || z < -44) verticalSigns(b, -26.4, z - 3.5, false, 3.4, 2, i + 2);
+    if (z - 3.5 > -36 || z - 3.5 < -40) verticalSigns(b, -26.4, z - 3.5, false, 3.4, 2, i + 2);
   }
   pole(b, -31.4, -30);
-  pole(b, -31.4, -58);
-  pole(b, -26.6, -44.5);
-  wires(b, [-31.4, 8.2, -30], [-31.4, 8.2, -58], 0.9, 12);
-  wires(b, [-31.4, 7.9, -30], [-26.6, 8.0, -44.5], 0.6);
-  wires(b, [-26.6, 8.2, -44.5], [-31.4, 8.0, -58], 0.7);
+  pole(b, -31.4, -53);
+  pole(b, -26.6, -38);
+  wires(b, [-31.4, 8.2, -30], [-31.4, 8.2, -53], 0.9, 12);
+  wires(b, [-31.4, 7.9, -30], [-26.6, 8.0, -38], 0.6);
+  wires(b, [-26.6, 8.2, -38], [-31.4, 8.0, -53], 0.7);
   wires(b, [-31.4, 7.6, -30], [-26.6, 7.2, -21], 0.4, 4);
-  vending(b, -31.1, -40.5, 'e', 'water');
-  vending(b, -31.1, -64, 'e', 'block');
-  vending(b, -26.9, -56, 'w', 'hot');
+  vending(b, -31.1, -34, 'e', 'water');
+  vending(b, -31.1, -56, 'e', 'block');
+  vending(b, -26.9, -50, 'w', 'hot');
   // Center Gai's east side, beyond the alley; its shop fronts.
-  b.box(-16, 0, -58, 20, 10, 28, { ...CREAM_TILE, tint: 0xf6ece2 });
-  windowBands(b, [-26, -72, -6, -44], 2.6, 10, 3.2, ['n']);
-  for (const z of [-50, -60, -68]) b.box(-26.03, 0.2, z, 0.06, 2.6, 5, GLASS);
+  b.box(-16, 0, -50, 20, 10, 20, { ...CREAM_TILE, tint: 0xf6ece2 });
+  windowBands(b, [-26, -60, -6, -40], 2.6, 10, 3.2, ['n']);
+  for (const z of [-45, -54]) b.box(-26.03, 0.2, z, 0.06, 2.6, 5, GLASS);
 
   // The alley behind QFRONT, from Center Gai to the north road.
-  vending(b, -24, -43.4, 's', 'block');
-  vending(b, -22.8, -43.4, 's', 'water');
-  b.box(-12, 0, -43.3, 1.6, 1.2, 1.2, { mat: 'dark', material: 'plastic' });
+  vending(b, -24, -39.4, 's', 'block');
+  vending(b, -22.8, -39.4, 's', 'water');
+  b.box(-12, 0, -39.3, 1.6, 1.2, 1.2, { mat: 'dark', material: 'plastic' });
   qfront(b);
 
   // Signs up the north road's facades.
-  for (let i = 0; i < 4; i++) {
-    verticalSigns(b, -5.6, -26 - 6 * i, false, 3.2, 3, i + 1);
-    verticalSigns(b, 6.4, -50 - 6 * i, false, 3.2, 2, i + 3);
-    verticalSigns(b, -5.6, -50 - 6 * i, false, 3.2, 2, i);
+  for (let i = 0; i < 3; i++) {
+    verticalSigns(b, -5.6, -24 - 5 * i, false, 3.2, 3, i + 1);
+    verticalSigns(b, 6.4, -47 - 5 * i, false, 3.2, 2, i + 3);
+    verticalSigns(b, -5.6, -44 - 5 * i, false, 3.2, 2, i);
   }
   // The north road: a utility pole and its wires.
-  pole(b, 6.6, -40);
-  wires(b, [6.6, 8.2, -40], [6.6, 8.2, -70], 1, 10);
+  pole(b, 6.6, -36);
+  wires(b, [6.6, 8.2, -36], [6.6, 8.2, -59], 1, 10);
 
   neBlock(b);
 }
 
 function qfront(b: LevelBuilder) {
-  const outer: Rect = [-26, -40, -6, -18];
+  const outer: Rect = [-26, -36, -6, -18];
   // Ground floor shop and the café above, open to the crossing and Center Gai; the screen floors above them are solid.
   shell(b, outer, 0, 9.9, 0.4, { ...SILVER_TILE, tint: 0xf1f4f6 }, {
     s: [[-22, -10, 0, 4.2], [-25, -7, CAFE + 1, CAFE + 3.8]],
-    w: [[-30, -22, 0, 4.2], [-38, -20, CAFE + 1, CAFE + 3.8]],
-    e: [[-26, -20, 0, 4.2]],
+    w: [[-28, -22, 0, 4.2], [-34, -20, CAFE + 1, CAFE + 3.8]],
+    e: [[-24, -20, 0, 4.2]],
     n: [[-12, -9.6, 0, 2.6]],
   });
-  b.slab(-26, -40, -6, -18, 0.08, 0.08, TILE);
-  slab(b, [-25.6, -39.6, -6.4, -18.4], CAFE, 0.4, { mat: 'wood', material: 'planks' }, [[-24.2, -39.6, -16.3, -37.2]]);
-  b.stairs(-24, 0.08, -38.4, '+x', 17, 1.8, { ...STEEL, rise: (CAFE - 0.08) / 17, run: 0.45 });
-  b.box(-16, 9.9, -29, 20, 8.1, 22, { ...SILVER_TILE, tint: 0xf1f4f6 });
+  b.slab(-26, -36, -6, -18, 0.08, 0.08, TILE);
+  slab(b, [-25.6, -35.6, -6.4, -18.4], CAFE, 0.4, { mat: 'wood', material: 'planks' }, [[-24.2, -35.6, -16.3, -33.2]]);
+  b.stairs(-24, 0.08, -34.4, '+x', 17, 1.8, { ...STEEL, rise: (CAFE - 0.08) / 17, run: 0.45 });
+  b.box(-16, 9.9, -27, 20, 8.1, 18, { ...SILVER_TILE, tint: 0xf1f4f6 });
   windowBands(b, outer, 10.6, 18, 3.2, ['s']);
   parapet(b, outer, 18, CAST);
   // The giant screen over the crossing, and a smaller one on the corner.
   screen(b, 's', -18, -24, -8, 10.6, 6.8, 'water');
-  screen(b, 'w', -26, -36, -24, 11, 5, 'boss');
+  screen(b, 'w', -26, -32, -22, 11, 5, 'boss');
   // The café: a counter along the north wall and its tables at the glazing.
-  b.box(-11, CAFE, -38.6, 8, 1.1, 0.8, { mat: 'dark', material: 'painted-wood' });
-  for (const [x, z] of [[-22, -20.6], [-17, -20.6], [-12, -20.6], [-24.4, -26], [-24.4, -32], [-13, -27], [-18, -32]] as const) {
+  b.box(-11, CAFE, -34.6, 8, 1.1, 0.8, { mat: 'dark', material: 'painted-wood' });
+  for (const [x, z] of [[-22, -20.6], [-17, -20.6], [-12, -20.6], [-24.4, -25], [-24.4, -30], [-13, -26], [-18, -30]] as const) {
     b.box(x, CAFE, z, 0.9, 0.75, 0.9, { mat: 'wood', material: 'painted-wood' });
   }
   // The shop below: shelves and a till.
-  for (const x of [-20, -14]) b.box(x, 0.08, -30, 4, 1.6, 1, { mat: 'blockAlt', material: 'painted-metal' });
+  for (const x of [-20, -14]) b.box(x, 0.08, -28, 4, 1.6, 1, { mat: 'blockAlt', material: 'painted-metal' });
   b.box(-10, 0.08, -24, 2.4, 1.05, 1, { mat: 'dark', material: 'painted-wood' });
 }
 
 function neBlock(b: LevelBuilder) {
-  const rect: Rect = [6, -44, 32, -18];
-  b.box(19, 0, -31, 26, 14, 26, { ...TILED_FACADE, tint: 0xf4f1ea });
+  const rect: Rect = [6, -40, 28, -18];
+  b.box(17, 0, -29, 22, 14, 22, { ...TILED_FACADE, tint: 0xf4f1ea });
   windowBands(b, rect, 2.2, 14, 3.4, ['s']);
-  b.box(19, 0.3, -17.96, 22, 2.8, 0.06, GLASS);
-  screen(b, 's', -18, 9, 29, 5.6, 7, 'hot');
-  screen(b, 'w', 6, -40, -30, 6, 6, 'accent');
-  parapet(b, rect, 14, CAST, { n: [[28.4, 30.2]] });
+  b.box(17, 0.3, -17.96, 18, 2.8, 0.06, GLASS);
+  screen(b, 's', -18, 9, 25, 5.6, 7, 'hot');
+  screen(b, 'w', 6, -36, -26, 6, 6, 'accent');
+  parapet(b, rect, 14, CAST, { n: [[24.4, 26.2]] });
   // The roof deck: benches and a water tank for cover.
-  b.box(13, 14, -40, 3, 2.6, 3, STEEL);
-  b.box(24, 14, -26, 4, 0.5, 1, { mat: 'wood', material: 'planks' });
+  b.box(12, 14, -36, 3, 2.6, 3, STEEL);
+  b.box(22, 14, -24, 4, 0.5, 1, { mat: 'wood', material: 'planks' });
   // The fire stair in the alley behind, against the block's north wall, and the block beyond.
-  fireStair(b, 30, -1, -46.4, -44.8, 14, 24);
-  b.box(19, 0, -61, 26, 9, 22, { ...RENDER, tint: 0xe9edf0 });
-  windowBands(b, [6, -72, 32, -50], 2.4, 9, 3.2, ['n']);
-  vending(b, 8, -49.4, 's', 'block');
-  vending(b, 9.2, -49.4, 's', 'hot');
+  fireStair(b, 26, -1, -42.4, -40.8, 14, 24);
+  b.box(17, 0, -53, 22, 9, 14, { ...RENDER, tint: 0xe9edf0 });
+  windowBands(b, [6, -60, 28, -46], 2.4, 9, 3.2, ['n']);
+  vending(b, 8, -45.4, 's', 'block');
+  vending(b, 9.2, -45.4, 's', 'hot');
 }
 
 // --------------------------------------------------------------- west: the 109 fork
 
 function west(b: LevelBuilder) {
   // The 1O9 tower at the fork: a silver drum with its sign tower at the prow; two crossed boxes make its collider.
-  const [x, z, r, h] = [-52, -4, 7.5, 24];
+  const [x, z, r, h] = [-44, -4, 7.5, 24];
   b.mesh(new THREE.CylinderGeometry(r, r, h, 20), [x, h / 2, z], { ...SILVER, noCollide: true, tint: 0xf2f4f7 });
   b.collider(x, 0, z, 2 * r, h, 1.38 * r);
   b.collider(x, 0, z, 1.38 * r, h, 2 * r);
@@ -593,53 +596,53 @@ function west(b: LevelBuilder) {
   b.mesh(new THREE.CylinderGeometry(r + 0.04, r + 0.04, 2.6, 20, 1, true), [x, 1.6, z], { ...GLASS });
 
   // West of it to the edge, and the buildings either side of the two roads.
-  b.box(-66, 0, -5, 12, 14, 22, { ...CREAM_TILE, tint: 0xe7ebee });
-  windowBands(b, [-72, -16, -60, 6], 2.4, 14, 3.2, ['w']);
-  verticalSigns(b, -59.7, -12, false, 4, 3, 3);
-  verticalSigns(b, -59.7, 2, false, 4, 3, 1);
-  vending(b, -59.4, -8, 'e', 'water');
-  pole(b, -44.5, 5.5);
-  pole(b, -44.5, -15.5);
-  wires(b, [-44.5, 8.2, 5.5], [-30, 8, 13], 0.8);
-  wires(b, [-44.5, 8.2, -15.5], [-31.5, 8, -24], 0.8);
-  tree(b, -36, -14);
+  b.box(-56, 0, -5, 8, 14, 22, { ...CREAM_TILE, tint: 0xe7ebee });
+  windowBands(b, [-60, -16, -52, 6], 2.4, 14, 3.2, ['w']);
+  verticalSigns(b, -51.7, -14, false, 4, 3, 3);
+  verticalSigns(b, -51.7, 4, false, 4, 3, 1);
+  vending(b, -51.4, -14.5, 'e', 'water');
+  pole(b, -36.5, 5.5);
+  pole(b, -36.5, -15.5);
+  wires(b, [-36.5, 8.2, 5.5], [-26.5, 8, 15.8], 0.8);
+  wires(b, [-36.5, 8.2, -15.5], [-32, 8, -24], 0.8);
+  tree(b, -30, -14);
 }
 
 // --------------------------------------------------------------- east: the JR viaduct
 
 function tracks(b: LevelBuilder) {
   // The Yamanote Line's deck, north to south along the whole east side, on piers you can walk between.
-  b.box(41, F2 - 1, 0, 10, 1, 2 * P + 4, { ...CAST, tint: 0xd9dcdf });
-  for (let z = -66; z <= 66; z += 12) {
+  b.box(37, F2 - 1, 0, 10, 1, 2 * P + 4, { ...CAST, tint: 0xd9dcdf });
+  for (let z = -54; z <= 54; z += 12) {
     const foot = z > EDGE ? RIVER : 0;
-    for (const x of [36.6, 45.4]) b.box(x, foot, z, 1.2, F2 - 1 - foot, 1.2, CONCRETE);
+    for (const x of [32.6, 41.4]) b.box(x, foot, z, 1.2, F2 - 1 - foot, 1.2, CONCRETE);
   }
   // The deck's railings, open where the stair, the station and the train's doors meet it.
-  b.wall('z', -P - 2, P + 2, 45.92, F2, 1.1, 0.16, [], { ...STEEL, noNav: true });
-  b.wall('z', -P - 2, P + 2, 36.08, F2, 1.1, 0.16, [[-64.6, -61.2], [26, 50]], { ...STEEL, noNav: true });
+  b.wall('z', -P - 2, P + 2, 41.92, F2, 1.1, 0.16, [], { ...STEEL, noNav: true });
+  b.wall('z', -P - 2, P + 2, 32.08, F2, 1.1, 0.16, [[-52.6, -49.2], [28, 44]], { ...STEEL, noNav: true });
   // The track bed, visual.
-  for (const x of [40.3, 41.7]) for (const [a, c] of [[-P - 2, -48], [-7.4, P + 2]] as const) {
+  for (const x of [36.3, 37.7]) for (const [a, c] of [[-P - 2, -42], [-1.4, P + 2]] as const) {
     b.box(x, F2, (a + c) / 2, 0.1, 0.12, c - a, { ...DARK, material: 'steel' });
   }
   // The stair up from the street at the north end, and its landing.
-  b.stairs(35, 0, -52, '-z', 24, 2, { ...TREADS, rise: F2 / 24, run: 0.45 });
-  b.slab(34, -64.8, 36, -62.8, F2, 0.3, TREADS);
+  b.stairs(31, 0, -40, '-z', 24, 2, { ...TREADS, rise: F2 / 24, run: 0.45 });
+  b.slab(30, -52.8, 32, -50.8, F2, 0.3, TREADS);
   // A Yamanote train in the platform: silver cars with the green band.
   const body: BuildOpts = { mat: 'metal', material: 'painted-metal', tint: 0xf3f5f7 };
   const green: Look = { tone: TONE.HEAL, noCollide: true, material: 'painted-metal', unbaked: true };
-  trainCar(b, 'z', -48, -28, 41, F2, 3, [2.5, 7.2, 11.9, 16.6], body, green);
-  trainCar(b, 'z', -27.4, -7.4, 41, F2, 3, [2.5, 7.2, 11.9, 16.6], body, green);
+  trainCar(b, 'z', -42, -22, 37, F2, 3, [2.5, 7.2, 11.9, 16.6], body, green);
+  trainCar(b, 'z', -21.4, -1.4, 37, F2, 3, [2.5, 7.2, 11.9, 16.6], body, green);
   // Platform furniture on the walkways: a bench and a sign post.
-  for (const z of [-58, 12]) b.box(44.6, F2, z, 0.6, 0.45, 2.4, { mat: 'boss', material: 'plastic' });
-  for (const z of [-56, 14, -2]) b.box(37.4, F2, z, 0.25, 2.6, 0.25, { ...STEEL, noNav: true });
+  for (const z of [-50, 12]) b.box(40.6, F2, z, 0.6, 0.45, 2.4, { mat: 'boss', material: 'plastic' });
+  for (const z of [-48, 14, -4]) b.box(33.4, F2, z, 0.25, 2.6, 0.25, { ...STEEL, noNav: true });
 }
 
 // --------------------------------------------------------------- Hachikō plaza
 
 function plaza(b: LevelBuilder) {
-  b.slab(-30, 12, 34, 26, KERB, KERB, PAVE);
+  b.slab(-26, 12, 30, 22, KERB, KERB, PAVE);
   // Hachikō on his plinth, sitting, looking towards the station.
-  const [hx, hz] = [-18, 21];
+  const [hx, hz] = [-16, 17.5];
   b.box(hx, KERB, hz, 2.2, 1.5, 1.5, { mat: 'blockAlt', material: 'concrete', tint: 0xb8b4ae });
   const top = KERB + 1.5;
   b.box(hx, top, hz - 0.15, 0.62, 0.55, 0.85, { ...BRONZE, noCollide: true });
@@ -654,7 +657,7 @@ function plaza(b: LevelBuilder) {
   b.collider(hx, top, hz, 0.7, 1.6, 1.1);
 
   // The kōban: a small white police box with its red lamp.
-  const [kx, kz] = [18, 18.5];
+  const [kx, kz] = [18, 17];
   b.box(kx, KERB, kz, 5, 3.6, 4, { ...RENDER, tint: 0xfafafa });
   b.box(kx, KERB + 3.6, kz, 5.8, 0.4, 4.8, DEEP);
   b.box(kx, KERB, kz - 2.01, 1.2, 2.3, 0.04, GLASS);
@@ -663,104 +666,117 @@ function plaza(b: LevelBuilder) {
   b.box(kx, KERB + 2.7, kz - 2.03, 2.2, 0.5, 0.04, PLASTIC('block'));
   lettering(b, 'KOBAN', 'n', kz - 2.05, kx, KERB + 2.73, 0.062, PLASTIC('dark'));
 
-  for (const [x, z] of [[-26, 18], [-9, 23], [5, 23], [28, 23]] as const) tree(b, x, z);
+  for (const [x, z] of [[-23, 16.5], [-9, 19.5], [8, 19.5], [26, 19.5]] as const) tree(b, x, z);
   // Benches round the planters and a bus shelter on the west edge.
-  for (const x of [-13, 0]) b.box(x, KERB, 18, 3, 0.45, 0.6, { mat: 'wood', material: 'planks' });
-  b.box(-28.5, KERB, 15, 0.12, 2.5, 3.6, { ...GLASS, noCollide: false });
-  b.box(-27.5, KERB + 2.5, 15, 2.2, 0.15, 4, STEEL_DETAIL);
+  for (const x of [-12, 3]) b.box(x, KERB, 16, 3, 0.45, 0.6, { mat: 'wood', material: 'planks' });
+  b.box(-24.5, KERB, 13.8, 0.12, 2.5, 3.2, { ...GLASS, noCollide: false });
+  b.box(-23.5, KERB + 2.5, 13.8, 2.2, 0.15, 3.6, STEEL_DETAIL);
 }
 
 // --------------------------------------------------------------- the station
 
 /** The station's footprint; walls 0.5 inside it. */
-const STATION: Rect = [-30, 26, 34, 50];
-/** The stairs from the concourse to 2F, and from 2F to 3F (`x` the flight's centre, along +Z or +X). */
-const S1 = { x: -24, z: 37 }, S2 = { x: 28, z: 37 }, S3 = { x: -26, z: 35 };
+const STATION: Rect = [-26, 22, 30, 44];
+/**
+ * The two stairs from the concourse to 2F run along the south wall towards the side walls (`x` the foot, `z` the
+ * flight's centre); the third, from 2F to 3F, runs east behind the mural wall.
+ */
+const S1 = { x: -13, z: 42.3 }, S2 = { x: 17, z: 42.3 }, S3 = { x: -20, z: 30.5 };
 const UP2 = 24, UP3 = 23, RUN = 0.45;
+/** The mural wall on 2F, between the corridor and the JR concourse. */
+const MURAL_Z = 28.75;
+/** The Ginza Line's track, its train and its viaduct over the JR tracks. */
+const GINZA_Z = 40.6;
 
 function station(b: LevelBuilder) {
   const [x1, z1, x2, z2] = STATION, t = 0.5;
   const walls: BuildOpts = { ...CAST, tint: 0xeef0f1 };
   // Outer walls, all the way up: the exits on the ground floor, the corridor's glass wall, the JR and Ginza openings.
-  b.wall('x', x1, x2, z1 + t / 2, 0, 20, t, [[-22, -12, 0, 4.5], [2, 10, 0, 4.5], [-28, 32, F2 + 1, F2 + 5.2]], walls);
-  b.wall('x', x1, x2, z2 - t / 2, 0, 20, t, [[-8, 2, 0, 4.5]], walls);
-  b.wall('z', z1 + t, z2 - t, x1 + t / 2, 0, 20, t, [[z1 + t, 33, F2, F2 + 5.5]], walls);
-  b.wall('z', z1 + t, z2 - t, x2 - t / 2, 0, 20, t, [[28, 34, 0, 4.5], [36, 48, F2, F2 + 4], [44.5, 48.5, F3, F3 + 3.6]], walls);
+  // The plaza's second exit, the gates' gap and the south exit line up, so the river terrace shows from the plaza.
+  b.wall('x', x1, x2, z1 + t / 2, 0, 20, t, [[-20, -12, 0, 4.5], [-2, 6, 0, 4.5], [-24, 28, F2 + 1, F2 + 5.2]], walls);
+  b.wall('x', x1, x2, z2 - t / 2, 0, 20, t, [[-3, 7, 0, 4.5]], walls);
+  b.wall('z', z1 + t, z2 - t, x1 + t / 2, 0, 20, t, [[z1 + t, MURAL_Z - 0.25, F2, F2 + 5.5]], walls);
+  b.wall('z', z1 + t, z2 - t, x2 - t / 2, 0, 20, t, [[30, 36, 0, 4.5], [30, 40, F2, F2 + 4], [GINZA_Z - 2, GINZA_Z + 2, F3, F3 + 3.6]], walls);
   // The corridor's glazing: mullions only, the panes are open (the view down onto the plaza and the crossing).
-  for (let x = -28; x <= 32; x += 3) b.box(x, F2 + 1, z1 + 0.25, 0.14, 4.2, 0.3, STEEL_DETAIL);
-  b.box((x1 + x2) / 2 + 2, F2 + 0.9, z1 + 0.25, 60, 0.12, 0.5, STEEL_DETAIL);
-  // A sign over the Hachikō exit.
-  b.box(-17, 4.7, z1 - 0.06, 7, 0.8, 0.1, PLASTIC('dark'));
-  lettering(b, 'HACHIKO', 'n', z1 - 0.11, -17, 4.8, 0.085, PLASTIC('block'));
+  for (let x = -24; x <= 28; x += 3) b.box(x, F2 + 1, z1 + 0.25, 0.14, 4.2, 0.3, STEEL_DETAIL);
+  b.box(2, F2 + 0.9, z1 + 0.25, 52, 0.12, 0.5, STEEL_DETAIL);
+  // Signs over the Hachikō exit and over the exit to the river walk, and the same over the south exit inside.
+  b.box(-16, 4.7, z1 - 0.06, 7, 0.8, 0.1, PLASTIC('dark'));
+  lettering(b, 'HACHIKO', 'n', z1 - 0.11, -16, 4.8, 0.085, PLASTIC('block'));
+  b.box(2, 4.7, z1 - 0.06, 7.4, 0.8, 0.1, PLASTIC('water'));
+  lettering(b, 'SHIBUYA STREAM', 'n', z1 - 0.11, 2, 4.82, 0.08, PLASTIC('block'));
+  b.box(2, 4.7, z2 - t - 0.06, 7.4, 0.8, 0.1, PLASTIC('water'));
+  lettering(b, 'SHIBUYA STREAM', 'n', z2 - t - 0.11, 2, 4.82, 0.08, PLASTIC('block'));
   windowBands(b, STATION, 14.5, 20, 3, ['n', 's']);
 
   // Floors: the concourse's tile, 2F with the two stair wells, 3F with the third, the roof.
   const inner: Rect = [x1 + t, z1 + t, x2 - t, z2 - t];
   b.slab(inner[0], inner[1], inner[2], inner[3], KERB, KERB, TILE);
-  const well2 = (s: { x: number; z: number }): Rect => [s.x - 1.2, s.z, s.x + 1.2, s.z + UP2 * RUN];
-  slab(b, inner, F2, 0.5, TILE, [well2(S1), well2(S2)]);
-  slab(b, inner, F3, 0.5, TILE, [[inner[0], 33.6, S3.x + UP3 * RUN, 36.4]]);
+  const top1 = S1.x - UP2 * RUN, top2 = S2.x + UP2 * RUN, top3 = S3.x + UP3 * RUN;
+  slab(b, inner, F2, 0.5, TILE, [[top1, S1.z - 1.2, S1.x, inner[3]], [S2.x, S2.z - 1.2, top2, inner[3]]]);
+  slab(b, inner, F3, 0.5, TILE, [[S3.x, S3.z - 1.1, top3, S3.z + 1.1]]);
   b.box((x1 + x2) / 2, 20, (z1 + z2) / 2, x2 - x1 + 0.6, 0.6, z2 - z1 + 0.6, { ...CAST, noNav: true });
-  b.stairs(S1.x, KERB, S1.z, '+z', UP2, 2.4, { ...STEEL, rise: (F2 - KERB) / UP2, run: RUN });
-  b.stairs(S2.x, KERB, S2.z, '+z', UP2, 2.4, { ...STEEL, rise: (F2 - KERB) / UP2, run: RUN });
+  b.stairs(S1.x, KERB, S1.z, '-x', UP2, 2.4, { ...STEEL, rise: (F2 - KERB) / UP2, run: RUN });
+  b.stairs(S2.x, KERB, S2.z, '+x', UP2, 2.4, { ...STEEL, rise: (F2 - KERB) / UP2, run: RUN });
   b.stairs(S3.x, F2, S3.z, '+x', UP3, 2.2, { ...STEEL, rise: (F3 - F2) / UP3, run: RUN });
   // The stair wells' balustrades on 2F and 3F.
-  for (const s of [S1, S2]) for (const side of [-1, 1]) b.rail(s.x + side * 1.3, s.z, s.x + side * 1.3, s.z + 9.5, F2);
-  b.rail(S3.x, 33.55, S3.x + UP3 * RUN - 1, 33.55, F3);
+  b.rail(top1 + 1, S1.z - 1.25, S1.x, S1.z - 1.25, F2);
+  b.rail(S2.x, S2.z - 1.25, top2 - 1, S2.z - 1.25, F2);
+  b.rail(S3.x, S3.z - 1.15, top3 - 1, S3.z - 1.15, F3);
 
   // Ground floor: ticket gates across the middle, pillars, two kiosks.
   for (let x = -21; x <= 25; x += 2.3) {
     if (Math.abs(x - 2) < 1.4) continue;
-    b.box(x, KERB, 38.4, 0.32, 1.0, 1.6, { mat: 'metal', material: 'painted-metal', tint: 0xdfe3e6 });
-    b.box(x, KERB + 1.0, 37.7, 0.3, 0.05, 0.3, PLASTIC('foliage'));
+    b.box(x, KERB, 33, 0.32, 1.0, 1.6, { mat: 'metal', material: 'painted-metal', tint: 0xdfe3e6 });
+    b.box(x, KERB + 1.0, 32.3, 0.3, 0.05, 0.3, PLASTIC('foliage'));
   }
-  for (const x of [-14, 0, 14]) for (const z of [31, 44.5]) {
+  for (const x of [-14, -4.5, 14]) for (const z of [27, 38]) {
     b.box(x, KERB, z, 1, F2 - 0.5 - KERB, 1, CONCRETE);
     b.box(x, F2, z, 1, F3 - 0.5 - F2, 1, CONCRETE);
   }
-  for (const [x, z] of [[-6, 45], [18, 45]] as const) {
+  for (const [x, z] of [[-8, 38.5], [12, 38.5]] as const) {
     b.box(x, KERB, z, 3.2, 2.4, 2, { mat: 'hot', material: 'painted-metal' });
     b.box(x, KERB + 2.4, z, 3.6, 0.2, 2.4, DARK);
   }
-  for (const z of [32, 35]) b.box(-28.9, KERB + 1.4, z, 0.1, 1.4, 2.4, PLASTIC('water'));
+  for (const z of [27, 30]) b.box(x1 + 0.6, KERB + 1.4, z, 0.1, 1.4, 2.4, PLASTIC('water'));
 
   stationDetail(b, inner);
 
   // 2F: the mural wall between the corridor and the JR concourse, the mural on its north face.
-  b.wall('x', inner[0], inner[2], 33.25, F2, F3 - 0.5 - F2, 0.5, [[inner[0], -25.5], [20, inner[2]]], walls);
-  mural(b, -18, 16, 33);
-  for (let x = -20; x <= 12; x += 8) b.box(x, F2, 29.5, 2.4, 0.45, 0.6, { mat: 'wood', material: 'planks' });
+  b.wall('x', inner[0], inner[2], MURAL_Z, F2, F3 - 0.5 - F2, 0.5, [[inner[0], -21.5], [20, inner[2]]], walls);
+  mural(b, -18, 16, MURAL_Z - 0.25);
+  for (let x = -20; x <= 12; x += 8) b.box(x, F2, 26, 2.4, 0.45, 0.6, { mat: 'wood', material: 'planks' });
   // The JR concourse: gates to the deck, a departures board.
-  for (let z = 37; z <= 47; z += 2.4) b.box(31.6, F2, z, 1.6, 1, 0.32, { mat: 'metal', material: 'painted-metal', tint: 0xdfe3e6 });
-  b.box(33.1, F2 + 3, 42, 0.3, 1.2, 6, PLASTIC('dark'));
-  b.slab(33.5, 36, 36.1, 48, F2, 0.5, TILE);
+  for (let z = 31; z <= 39; z += 2.4) b.box(27.6, F2, z, 1.6, 1, 0.32, { mat: 'metal', material: 'painted-metal', tint: 0xdfe3e6 });
+  b.box(29.1, F2 + 3, 35, 0.3, 1.2, 6, PLASTIC('dark'));
+  b.slab(29.5, 30, 32.1, 40, F2, 0.5, TILE);
 
   // 3F: the Ginza Line platform under its arched roof, a lemon-yellow train in it, the viaduct over the JR tracks.
   const RIBS: Look = { mat: 'block', noCollide: true, material: 'painted-metal', unbaked: true };
-  for (let x = -14; x <= 32; x += 4) {
-    b.mesh(new THREE.TorusGeometry(6.6, 0.18, 5, 18, Math.PI).rotateY(Math.PI / 2), [x, F3 - 0.2, 43], RIBS);
+  for (let x = -14; x <= 28; x += 4) {
+    b.mesh(new THREE.TorusGeometry(6.6, 0.18, 5, 18, Math.PI).rotateY(Math.PI / 2), [x, F3 - 0.2, GINZA_Z - 3.7], RIBS);
   }
   const yellow: BuildOpts = { mat: 'accent', material: 'painted-metal' };
   const brown: Look = { mat: 'wood', noCollide: true, material: 'painted-metal', unbaked: true };
-  trainCar(b, 'x', -12, 4, 46.7, F3, 2.6, [2.5, 7.3, 12.1], yellow, brown);
-  trainCar(b, 'x', 4.6, 20.6, 46.7, F3, 2.6, [2.5, 7.3, 12.1], yellow, brown);
-  for (const x of [-8, 6, 24]) b.box(x, F3, 38, 2.6, 0.45, 0.6, { mat: 'boss', material: 'plastic' });
-  for (const x of [-10, 12]) b.box(x, F3 + 3.4, 40, 3, 0.7, 0.2, PLASTIC('accent'));
-  b.box(42.75, F3 - 0.8, 46.5, 18.5, 0.8, 4, CONCRETE);
-  b.rail(34, 44.6, 48, 44.6, F3);
-  b.rail(34, 48.4, 48, 48.4, F3);
-  b.box(41, F2, 46.5, 1, F3 - 0.8 - F2, 1, CONCRETE);
+  trainCar(b, 'x', -12, 4, GINZA_Z, F3, 2.6, [2.5, 7.3, 12.1], yellow, brown);
+  trainCar(b, 'x', 4.6, 20.6, GINZA_Z, F3, 2.6, [2.5, 7.3, 12.1], yellow, brown);
+  for (const x of [-8, 6, 24]) b.box(x, F3, 34, 2.6, 0.45, 0.6, { mat: 'boss', material: 'plastic' });
+  for (const x of [-10, 12]) b.box(x, F3 + 3.4, 36, 3, 0.7, 0.2, PLASTIC('accent'));
+  b.box(38.75, F3 - 0.8, GINZA_Z, 18.5, 0.8, 4, CONCRETE);
+  b.rail(30, GINZA_Z - 1.9, 48, GINZA_Z - 1.9, F3);
+  b.rail(30, GINZA_Z + 1.9, 48, GINZA_Z + 1.9, F3);
+  b.box(37, F2, GINZA_Z, 1, F3 - 0.8 - F2, 1, CONCRETE);
 }
 
 /** Lights, signs and line colours inside the station, the platform screen doors and the exit's canopy. */
 function stationDetail(b: LevelBuilder, [x1, z1, x2, z2]: Rect) {
   const light = PLASTIC('block'), sign = PLASTIC('accent');
   // Ceiling light strips under 2F, 3F and the roof.
-  for (const [y, from, to] of [[F2 - 0.55, z1 + 1, z2 - 1], [F3 - 0.55, z1 + 1, 33], [F3 - 0.55, 34, z2 - 1], [19.95, 36, z2 - 1]] as const) {
+  for (const [y, from, to] of [[F2 - 0.55, z1 + 1, z2 - 1], [F3 - 0.55, z1 + 1, MURAL_Z - 0.3], [F3 - 0.55, MURAL_Z + 0.3, z2 - 1], [19.95, 30, z2 - 1]] as const) {
     for (let x = x1 + 3; x < x2 - 1; x += 6) b.box(x, y, (from + to) / 2, 0.35, 0.05, to - from, light);
   }
   // Hanging wayfinding signs over the concourse: yellow panels with a dark band.
-  for (const [x, z] of [[-17, 30], [6, 30], [-2, 36.5], [20, 36.5], [24, 44]] as const) {
+  for (const [x, z] of [[-16, 26], [6, 26], [-6, 35.5], [20, 35.5]] as const) {
     b.box(x, 4.7, z, 3.2, 0.55, 0.08, sign);
     b.box(x, 4.8, z - 0.05, 2.6, 0.3, 0.02, PLASTIC('dark'));
     for (const s of [-1, 1]) b.box(x + s * 1.3, 5.25, z, 0.04, 1.2, 0.04, DARK);
@@ -768,19 +784,20 @@ function stationDetail(b: LevelBuilder, [x1, z1, x2, z2]: Rect) {
   // The JR line's green band round the 2F concourse, the Ginza line's orange round 3F.
   for (const [y, opts] of [[F2 + 2.6, { tone: TONE.HEAL, noCollide: true, material: 'painted-metal' }], [F3 + 2.4, { mat: 'accent', noCollide: true, material: 'painted-metal' }]] as const) {
     b.box((x1 + x2) / 2, y, z2 - 0.03, x2 - x1, 0.3, 0.04, opts);
-    b.box(x1 + 0.03, y, (34 + z2) / 2, 0.04, 0.3, z2 - 34, opts);
+    b.box(x1 + 0.03, y, (MURAL_Z + 0.3 + z2) / 2, 0.04, 0.3, z2 - MURAL_Z - 0.3, opts);
   }
-  // Tactile paving from the Hachikō exit to the gates.
-  paint(b, -17, KERB, (z1 + 37.4) / 2, 0.3, 37.4 - z1, YELLOW_PAINT);
-  paint(b, -6, KERB, 37.2, 22, 0.3, YELLOW_PAINT);
+  // Tactile paving from the Hachikō exit to the gates, and from the plaza's second exit straight to the south exit.
+  paint(b, -16, KERB, (z1 + 32) / 2, 0.3, 32 - z1, YELLOW_PAINT);
+  paint(b, 2, KERB, (z1 + z2) / 2, 0.3, z2 - z1, YELLOW_PAINT);
+  paint(b, -7, KERB, 31.8, 18, 0.3, YELLOW_PAINT);
   // Platform screen doors along the Ginza platform's edge, open where the train's doors are.
   const doors: Gap[] = [-12, 4.6].flatMap(a => [2.5, 7.3, 12.1].map((d): Gap => [a + d - 0.15, a + d + 1.45]));
-  b.wall('x', -14, 22, 45.15, F3, 1.3, 0.16, doors, { mat: 'metal', material: 'painted-metal', tint: 0xeef1f3 });
-  b.box(4, F3 + 1.3, 45.15, 36, 0.06, 0.2, PLASTIC('accent'));
+  b.wall('x', -14, 22, GINZA_Z - 1.55, F3, 1.3, 0.16, doors, { mat: 'metal', material: 'painted-metal', tint: 0xeef1f3 });
+  b.box(4, F3 + 1.3, GINZA_Z - 1.55, 36, 0.06, 0.2, PLASTIC('accent'));
   // The canopy over the Hachikō exit and the station's name over the corridor's glass.
-  b.box(-17, 4.6, z1 - 1.2, 12, 0.3, 2.4, { ...DEEP, noNav: true });
-  b.box(-1, 20.6, z1 + 0.6, 30, 2.4, 0.4, PLASTIC('dark', true));
-  lettering(b, 'SHIBUYA', 'n', z1 + 0.4, -1, 20.85, 0.27, PLASTIC('block'));
+  b.box(-16, 4.6, z1 - 1.2, 12, 0.3, 2.4, { ...DEEP, noNav: true });
+  b.box(2, 20.6, z1 + 0.6, 30, 2.4, 0.4, PLASTIC('dark', true));
+  lettering(b, 'SHIBUYA', 'n', z1 + 0.4, 2, 20.85, 0.27, PLASTIC('block'));
 }
 
 /**
@@ -814,66 +831,67 @@ function mural(b: LevelBuilder, xa: number, xb: number, z: number) {
 function markCity(b: LevelBuilder) {
   // Mark City: a solid ground floor along Dōgenzaka, its 2F hall joined to the station's corridor, and an outside
   // stair up from the Dōgenzaka pavement into the hall.
-  const rect: Rect = [-60, 16, -30, 50], walls: BuildOpts = { ...SILVER_TILE, tint: 0xe9ecef };
-  b.box(-45, 0, 33, 30, F2 - 0.4, 34, { ...CAST, tint: 0xe4e6e8 });
-  b.slab(-60, 16, -30, 50, F2, 0.4, TILE);
-  shell(b, rect, F2, 6, 0.5, walls, { n: [[-48.6, -44.8, 0, 3]], e: [[26.5, 33]] });
-  b.slab(-60, 16, -30, 50, 16, 3, { ...walls, noNav: true });
+  const rect: Rect = [-52, 16, -26, 44], walls: BuildOpts = { ...SILVER_TILE, tint: 0xe9ecef };
+  b.box(-39, 0, 30, 26, F2 - 0.4, 28, { ...CAST, tint: 0xe4e6e8 });
+  b.slab(-52, 16, -26, 44, F2, 0.4, TILE);
+  shell(b, rect, F2, 6, 0.5, walls, { n: [[-44.6, -40.8, 0, 3]], e: [[22.5, MURAL_Z - 0.25]] });
+  b.slab(-52, 16, -26, 44, 16, 3, { ...walls, noNav: true });
   windowBands(b, rect, 1.2, 5.2, 3, ['e']);
   windowBands(b, rect, F2 + 1.2, 16, 3.2, ['e']);
-  b.stairs(-34, KERB, 15, '-x', UP2, 1.8, { ...STEEL, rise: (F2 - KERB) / UP2, run: RUN });
-  b.slab(-46.8 - 2, 14.1, -44.8, 16, F2, 0.4, TREADS);
+  b.stairs(-30, KERB, 15, '-x', UP2, 1.8, { ...STEEL, rise: (F2 - KERB) / UP2, run: RUN });
+  b.slab(-44.8, 14.1, -40.8, 16, F2, 0.4, TREADS);
   // The hall: shop kiosks, pillars, a bench row.
-  for (const [x, z] of [[-52, 24], [-38, 24], [-52, 42], [-38, 42]] as const) b.box(x, F2, z, 1, 5.5, 1, CONCRETE);
-  for (const [x, z, w, d] of [[-45, 38, 4, 2.4], [-55, 33, 2.4, 4], [-45, 22, 3.4, 1.2]] as const) {
+  for (const [x, z] of [[-46, 24], [-32, 24], [-46, 36], [-32, 36]] as const) b.box(x, F2, z, 1, 5.5, 1, CONCRETE);
+  for (const [x, z, w, d] of [[-39, 33, 4, 2.4], [-48, 29, 2.4, 4], [-39, 22, 3.4, 1.2]] as const) {
     b.box(x, F2, z, w, 2.2, d, { mat: 'boss', material: 'painted-metal' });
   }
-  for (const z of [30, 45]) b.box(-34, F2, z, 0.6, 0.45, 3, { mat: 'wood', material: 'planks' });
+  for (const z of [35, 40]) b.box(-28, F2, z, 0.6, 0.45, 3, { mat: 'wood', material: 'planks' });
   // Shop fronts round the hall's walls, and its ceiling lights.
-  [-56, -48, -40].forEach((x, i) => {
-    b.box(x, F2 + 0.2, 49.47, 5, 2.8, 0.04, PLASTIC((['hot', 'water', 'boss'] as const)[i]));
-    b.box(x, F2 + 3.1, 49.45, 5, 0.6, 0.06, PLASTIC('block'));
+  [-48, -40, -32].forEach((x, i) => {
+    b.box(x, F2 + 0.2, 43.47, 5, 2.8, 0.04, PLASTIC((['hot', 'water', 'boss'] as const)[i]));
+    b.box(x, F2 + 3.1, 43.45, 5, 0.6, 0.06, PLASTIC('block'));
   });
-  for (const z of [36, 44]) b.box(-59.47, F2 + 0.2, z, 0.04, 2.8, 5, PLASTIC(z === 36 ? 'accent' : 'foliage'));
-  for (let x = -57; x < -31; x += 6) b.box(x, 12.95, 33, 0.35, 0.05, 32, PLASTIC('block'));
+  for (const z of [30, 38]) b.box(-51.47, F2 + 0.2, z, 0.04, 2.8, 5, PLASTIC(z === 30 ? 'accent' : 'foliage'));
+  for (let x = -49; x < -27; x += 6) b.box(x, 12.95, 30, 0.35, 0.05, 26, PLASTIC('block'));
 }
 
 // --------------------------------------------------------------- south: Shibuya Stream
 
 function stream(b: LevelBuilder) {
   // The retaining wall's face, open where the terrace, the stairs and the bridge meet it, and its railing.
-  for (const [a, c] of [[-72, -62.5], [-58, -52], [-44, -26], [-6, 20], [24.5, 72]] as const) {
+  for (const [a, c] of [[-P, -54.5], [-50, -44], [-36, -6], [10, 34], [38.5, P]] as const) {
     b.box((a + c) / 2, RIVER - 1, EDGE + 0.2, c - a, 4, 0.4, CONCRETE);
   }
-  for (const [a, c] of [[-72, -62.5], [-58, -52], [-44, -26], [-6, 23], [26, 72]] as const) b.rail(a, EDGE + 0.2, c, EDGE + 0.2, 0, STEEL);
-  // The stepped terrace down towards the water (a metre of walk at its foot, so the channel's 0.5 m edge is a step
-  // and the terrace's first one too), two narrow stairs along the wall.
-  b.stairs(-16, RIVER, 61, '-z', 10, 20, { ...PAVE, rise: 0.3, run: 0.54 });
-  b.stairs(20, RIVER, EDGE + 1, '+x', 10, 2, { ...PAVE, rise: 0.3, run: 0.45 });
-  b.stairs(-58, RIVER, EDGE + 1, '-x', 10, 2, { ...PAVE, rise: 0.3, run: 0.45 });
+  for (const [a, c] of [[-P, -54.5], [-50, -44], [-36, -6], [10, 37], [40, P]] as const) b.rail(a, EDGE + 0.2, c, EDGE + 0.2, 0, STEEL);
+  // The stepped terrace down towards the water, straight out of the station's south exit (a metre of walk at its
+  // foot, so the channel's 0.5 m edge is a step and the terrace's first one too); two narrow stairs along the wall,
+  // the east one under the JR tracks.
+  b.stairs(2, RIVER, CHANNEL - 1, '-z', 10, 16, { ...PAVE, rise: 0.3, run: 0.54 });
+  b.stairs(34, RIVER, EDGE + 1, '+x', 10, 2, { ...PAVE, rise: 0.3, run: 0.45 });
+  b.stairs(-50, RIVER, EDGE + 1, '-x', 10, 2, { ...PAVE, rise: 0.3, run: 0.45 });
   // The river in its channel, shallow enough to wade.
-  paint(b, 0, RIVER - 0.25, 63.5, 154, 3, WATER);
+  paint(b, 0, RIVER - 0.25, CHANNEL + 1.5, 2 * P + 12, 3, WATER);
   // The waterfall wall beside the terrace.
-  for (let x = -4; x <= 18; x += 1.1) b.box(x, RIVER, EDGE + 0.45, 0.7, 2.8, 0.05, SPRAY);
-  b.box(7, RIVER, 56.9, 22, 0.35, 1.4, { mat: 'blockAlt', material: 'cast-concrete' });
+  for (let x = 12; x <= 30; x += 1.1) b.box(x, RIVER, EDGE + 0.45, 0.7, 2.8, 0.05, SPRAY);
+  b.box(21, RIVER, EDGE + 1.3, 18, 0.35, 1.4, { mat: 'blockAlt', material: 'cast-concrete' });
   // Inari bridge: the street over the river walk in the west, its parapets.
-  b.box(-48, -0.8, (EDGE + P + 4) / 2, 8, 0.8, P + 4 - EDGE, CONCRETE);
-  for (const x of [-51.85, -44.15]) b.box(x, 0, (EDGE + P) / 2, 0.3, 1.1, P - EDGE, { ...CAST, noNav: true });
-  for (const z of [60, 68]) for (const x of [-51.4, -44.6]) b.box(x, RIVER, z, 0.8, 2.2, 0.8, CONCRETE);
+  b.box(-40, -0.8, (EDGE + P + 4) / 2, 8, 0.8, P + 4 - EDGE, CONCRETE);
+  for (const x of [-43.85, -36.15]) b.box(x, 0, (EDGE + P) / 2, 0.3, 1.1, P - EDGE, { ...CAST, noNav: true });
+  for (const z of [51.5, 58.5]) for (const x of [-43.4, -36.6]) b.box(x, RIVER, z, 0.8, 2.2, 0.8, CONCRETE);
   // Shibuya Stream's restaurant arcade along the south side, open fronts under a canopy.
-  b.box(0, RIVER - 1, 75, 154, 8, 6, { ...TILED_FACADE, tint: 0xd9d4cc });
-  for (let x = -66; x <= 66; x += 12) {
-    if (Math.abs(x + 48) < 6) continue;
-    b.box(x, RIVER, 71.4, 0.6, 3.6, 0.6, CONCRETE);
-    b.box(x + 6, RIVER + 0.2, 71.98, 5, 2.6, 0.04, GLASS);
-    b.box(x + 6, RIVER + 3, 72, 3, 0.5, 0.06, PLASTIC(x % 24 === 6 ? 'hot' : 'accent'));
+  b.box(0, RIVER - 1, 63.5, 2 * P + 12, 8, 6, { ...TILED_FACADE, tint: 0xd9d4cc });
+  for (let x = -54; x <= 54; x += 12) {
+    if (Math.abs(x + 40) < 6) continue;
+    b.box(x, RIVER, 59.9, 0.6, 3.6, 0.6, CONCRETE);
+    b.box(x + 6, RIVER + 0.2, 60.48, 5, 2.6, 0.04, GLASS);
+    b.box(x + 6, RIVER + 3, 60.5, 3, 0.5, 0.06, PLASTIC(x % 24 === 6 ? 'hot' : 'accent'));
   }
-  b.box(0, RIVER + 3.6, 71.6, 154, 0.25, 1.6, STEEL_DETAIL);
-  for (const x of [-30, 30]) tree(b, x, 68.5, RIVER);
-  for (const x of [-38, 2, 52]) b.box(x, RIVER, 58.6, 3, 0.45, 0.7, { mat: 'wood', material: 'planks' });
+  b.box(0, RIVER + 3.6, 60.1, 2 * P + 12, 0.25, 1.6, STEEL_DETAIL);
+  for (const x of [-26, 26]) tree(b, x, 58.8, RIVER);
+  for (const x of [-28, -14, 22]) b.box(x, RIVER, EDGE + 3, 3, 0.45, 0.7, { mat: 'wood', material: 'planks' });
   // The street behind the station: a bus stop and its shelter.
-  b.box(-20, 2.6, 54.6, 4, 0.12, 1.2, STEEL_DETAIL);
-  b.box(-20, 0, 54.6, 0.12, 2.6, 1.2, GLASS);
+  b.box(-18, 2.6, 46.5, 4, 0.12, 1.2, STEEL_DETAIL);
+  b.box(-18, 0, 46.5, 0.12, 2.6, 1.2, GLASS);
 }
 
 // --------------------------------------------------------------- the edges and the skyline
@@ -891,31 +909,31 @@ function billboard(b: LevelBuilder, face: 'n' | 's' | 'w' | 'e', plane: number, 
 function edges(b: LevelBuilder) {
   // The blocks that close the street ends, the east side's buildings and the invisible shell.
   for (const [x, z, w, d, h] of [
-    [0, -74.5, 12, 5, 12], [-29, -74.5, 6, 5, 11], [-74.5, -20, 5, 8, 13], [-74.5, 10, 5, 8, 14], [74.5, -2, 5, 12, 16],
-    [40, -75, 16, 6, 14], [41, 75.5, 10, 3, 14], [-74.5, 52.8, 5, 5.6, 12],
+    [0, -62.5, 12, 5, 12], [-29, -62.5, 6, 5, 11], [-62.5, -20, 5, 8, 13], [-62.5, 10, 5, 8, 14], [62.5, -2, 5, 12, 16],
+    [37, -63, 16, 6, 14], [37, 63.5, 10, 3, 14], [-62.5, (44 + EDGE) / 2, 5, EDGE - 44, 12],
   ] as const) b.box(x, 0, z, w, h, d, { ...CAST, tint: 0xe8eaec });
   // The blocks west of Mark City, to the edge.
-  b.box(-66, 0, 32, 12, 16, 36, { ...GREY_TILE, tint: 0xe2e5e8 });
-  windowBands(b, [-72, 14, -60, 50], 2.4, 16, 3.2, ['w']);
-  b.box(-74.5, RIVER - 1, 64, 5, 8, 16, CONCRETE);
-  b.box(74.5, RIVER - 1, 64, 5, 8, 16, CONCRETE);
-  b.box(60, 0, -40, 24, 16, 64, { ...CREAM_TILE, tint: 0xeceae6 });
-  windowBands(b, [48, -72, 72, -8], 2.4, 16, 3.2, ['e']);
+  b.box(-56, 0, 29, 8, 16, 30, { ...GREY_TILE, tint: 0xe2e5e8 });
+  windowBands(b, [-60, 14, -52, 44], 2.4, 16, 3.2, ['w']);
+  b.box(-62.5, RIVER - 1, (EDGE + 62) / 2, 5, 8, 62 - EDGE, CONCRETE);
+  b.box(62.5, RIVER - 1, (EDGE + 62) / 2, 5, 8, 62 - EDGE, CONCRETE);
+  b.box(52, 0, -34, 16, 16, 52, { ...CREAM_TILE, tint: 0xeceae6 });
+  windowBands(b, [44, -60, 60, -8], 2.4, 16, 3.2, ['e']);
   // Scramble Square's base beside the station; the Ginza viaduct runs into its west face.
   const base: BuildOpts = { mat: 'blockAlt', material: 'concrete', tint: 0xdfe3e6 };
-  b.box(60, 0, 24.25, 24, 20, 40.5, base);
-  b.box(60, 0, 52, 24, 20, 7, base);
-  b.box(62, 0, 46.5, 20, 20, 4, base);
-  b.box(50, 0, 46.5, 4, F3 - 0.8, 4, base);
-  b.box(50, F3 + 3.6, 46.5, 4, 20 - F3 - 3.6, 4, base);
-  windowBands(b, [48, 4, 72, 55.6], 2.4, 20, 3.4, ['e']);
-  screen(b, 'w', 48, 10, 30, 8, 7, 'boss');
-  screen(b, 'w', 48, -40, -22, 6, 6, 'water');
+  b.box(52, 0, (4 + GINZA_Z - 2) / 2, 16, 20, GINZA_Z - 2 - 4, base);
+  b.box(52, 0, (GINZA_Z + 2 + EDGE) / 2, 16, 20, EDGE - GINZA_Z - 2, base);
+  b.box(54, 0, GINZA_Z, 12, 20, 4, base);
+  b.box(46, 0, GINZA_Z, 4, F3 - 0.8, 4, base);
+  b.box(46, F3 + 3.6, GINZA_Z, 4, 20 - F3 - 3.6, 4, base);
+  windowBands(b, [44, 4, 60, EDGE], 2.4, 20, 3.4, ['e']);
+  screen(b, 'w', 44, 10, 28, 8, 7, 'boss');
+  screen(b, 'w', 44, -40, -22, 6, 6, 'water');
   // The billboards that look down on the crossing from the roofs round it.
-  billboard(b, 'w', 48.5, -66, -46, 16, 6, 'hot');
-  billboard(b, 'n', 16.5, -58, -40, 16, 5.5, 'accent');
-  billboard(b, 'e', -60.5, -14, 2, 14, 6, 'foliage');
-  billboard(b, 's', -24.5, -70, -50, 13, 5, 'boss');
+  billboard(b, 'w', 44.5, -56, -40, 16, 6, 'hot');
+  billboard(b, 'n', 16.5, -50, -36, 16, 5.5, 'accent');
+  billboard(b, 'e', -52.5, -12, 0, 14, 6, 'foliage');
+  billboard(b, 's', -24.5, -58, -46, 13, 5, 'boss');
   for (const sign of [-1, 1]) b.collider(sign * (P + 1.5), -4, 0, 1, 64, 2 * P + 10, { noNav: true, noShoot: true, noGrapple: true });
   for (const sign of [-1, 1]) b.collider(0, -4, sign * (P + 1.5), 2 * P + 10, 64, 1, { noNav: true, noShoot: true, noGrapple: true });
   b.collider(0, 60, 0, 2 * P + 20, 6, 2 * P + 20, { noNav: true, noGrapple: true });
@@ -935,13 +953,13 @@ function skyline(b: LevelBuilder) {
     }
   };
   // Scramble Square: the tower over the east of the station, its crown stepped back.
-  tower(62, 30, 22, 26, 150, 20, 4.4);
-  tower(62, 30, 16, 20, 18, 170, 6);
-  tower(102, -2, 26, 30, 170, 0, 4.2);
-  tower(32, 100, 30, 22, 105, 0, 4);
-  tower(-80, 96, 18, 18, 160, 0, 4.4);
-  for (const [x, z, w, h] of [[-110, -110, 30, 70], [-60, -118, 26, 52], [-12, -112, 34, 64], [38, -120, 28, 82],
-    [90, -100, 30, 58], [-120, -40, 28, 60], [-118, 30, 24, 46], [120, 60, 30, 66], [80, 120, 26, 54]] as const) {
+  tower(54, 24, 18, 24, 150, 20, 4.4);
+  tower(54, 24, 13, 18, 18, 170, 6);
+  tower(90, -2, 26, 30, 170, 0, 4.2);
+  tower(32, 88, 30, 22, 105, 0, 4);
+  tower(-70, 84, 18, 18, 160, 0, 4.4);
+  for (const [x, z, w, h] of [[-100, -100, 30, 70], [-54, -106, 26, 52], [-12, -100, 34, 64], [34, -108, 28, 82],
+    [80, -90, 30, 58], [-108, -40, 28, 60], [-106, 28, 24, 46], [108, 56, 30, 66], [72, 108, 26, 54]] as const) {
     tower(x, z, w, w * 0.8, h, 0, 4.6);
   }
   const merge = (parts: THREE.BufferGeometry[]) => {

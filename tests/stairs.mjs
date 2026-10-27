@@ -26,16 +26,16 @@ const houseCases = [
 // Shibuya: the station's three flights, QFRONT's, the JR and Mark City stairs, each fire stair's first flight, the
 // river walk's terrace and its east stair.
 const shibuyaCases = [
-  ['station W', [-24, 0.15, 36.4], Math.PI, 7],
-  ['station E', [28, 0.15, 36.4], Math.PI, 7],
-  ['station 3F', [-26.6, 7, 35], -Math.PI / 2, 13.5],
-  ['qfront cafe', [-24.6, 0.08, -38.4], -Math.PI / 2, 5],
-  ['jr north', [35, 0, -51.4], 0, 7],
-  ['mark city', [-33.4, 0.15, 15], Math.PI / 2, 7],
-  ['center gai', [-33, 0, -50.4], Math.PI / 2, 5.5],
-  ['ne block', [30.6, 0, -46.4], Math.PI / 2, 7],
-  ['terrace', [-16, -3.5, 63.5], 0, 0],
-  ['river east', [19.4, -3, 56.6], -Math.PI / 2, 0],
+  ['station W', [-12.4, 0.15, 42.3], Math.PI / 2, 7],
+  ['station E', [16.4, 0.15, 42.3], -Math.PI / 2, 7],
+  ['station 3F', [-20.6, 7, 30.5], -Math.PI / 2, 13.5],
+  ['qfront cafe', [-24.6, 0.08, -34.4], -Math.PI / 2, 5],
+  ['jr north', [31, 0, -39.4], 0, 7],
+  ['mark city', [-29.4, 0.15, 15], Math.PI / 2, 7],
+  ['center gai', [-32.8, 0, -46.4], Math.PI / 2, 5.5],
+  ['ne block', [26.6, 0, -42.4], Math.PI / 2, 7],
+  ['terrace', [2, -3.5, 55.4], 0, 0],
+  ['river east', [33.4, -3, 48.5], -Math.PI / 2, 0],
 ];
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

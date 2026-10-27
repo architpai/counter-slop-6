@@ -207,9 +207,9 @@ export class LevelBuilder {
     this.realParts = new Map();
     this.pieces = [];
     this.flights = [];
-    const p = key === 'shibuya' ? 72 : key === 'mexico' ? 62 : key === 'house' ? 39 : arena ? 68 : 55;
+    const p = key === 'shibuya' ? 60 : key === 'mexico' ? 62 : key === 'house' ? 39 : arena ? 68 : 55;
     this.level = {
-      key, arena, playerStart: key === 'shibuya' ? new THREE.Vector3(-4, 0.15, 20) : new THREE.Vector3(0, 0, key === 'mexico' ? 16 : key === 'house' ? 21 : 42),
+      key, arena, playerStart: key === 'shibuya' ? new THREE.Vector3(-4, 0.15, 19) : new THREE.Vector3(0, 0, key === 'mexico' ? 16 : key === 'house' ? 21 : 42),
       bounds: { minX: -p, maxX: p, minZ: -p, maxZ: p },
       spawns: [], snipers: [], pickups: [], rings: [], arenaSpawns: [], teamSpawns: [],
       movers: [], animated: [], breakables: [], meshes: [], surfaces: [], dressing: null,

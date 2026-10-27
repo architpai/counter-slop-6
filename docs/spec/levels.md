@@ -1090,7 +1090,7 @@ Notes:
   ground ends at ±67 and mesas at ±66.
 - The physics world's own default bounds (±60 horizontal, −20..80 vertical) are not read by any
   module and have no effect.
-- Shibuya ±72 trips at ±80; the ground ends at ±77, an invisible shell (walls at ±73.5, lid at Y 60) closes it, and its
+- Shibuya ±60 trips at ±68; the ground ends at ±66, an invisible shell (walls at ±61.5, lid at Y 60) closes it, and its
   lowest floor, the river walk at Y −3, is inside the fall limit (−12), the enemy fall limit (−6) and the nav window (−5).
 - Both maps have a solid ground plane, so the only way below y 0 is to leave the ground's extent
   horizontally (Downtown: beyond ±58/±71; Mexico: beyond ±67).
@@ -1221,7 +1221,7 @@ builds the arena variant, returning to the main menu or starting solo builds the
 
 ## 11. Map 4: Shibuya
 
-Bounds ±72 (P = 72). Player start (−4, 0.15, 20), on the Hachikō plaza facing north. Key `shibuya`. Same geometry
+Bounds ±60 (P = 60). Player start (−4, 0.15, 19), on the Hachikō plaza facing north. Key `shibuya`. Same geometry
 in solo and arena. North is −Z. The layout, its routes and its landmarks are in `docs/shibuya.md`; the boxes are in
 `src/engine/level/shibuya.ts`, built from fixed tables (no randomness), so every peer builds the same colliders.
 
@@ -1229,55 +1229,55 @@ in solo and arena. North is −Z. The layout, its routes and its landmarks are i
 
 | Layer | Y | Where |
 |---|---|---|
-| River walk | −3 (channel bed −3.5) | Z 55.6..77, the whole width |
+| River walk | −3 (channel bed −3.5) | Z 47.5..66, the whole width |
 | Street | 0 (pavements, the plaza and the station floor 0.15) | everywhere else |
-| QFRONT café | 5 | X −25.6..−6.4, Z −39.6..−18.4 |
-| 2F | 7 | the station's 2F, Mark City's hall, the JR deck (X 36..46, the whole length) and its train |
-| 3F | 13.5 | the station's 3F (the Ginza platform) and its viaduct (X 33.5..52, Z 44.5..48.5) |
+| QFRONT café | 5 | X −25.6..−6.4, Z −35.6..−18.4 |
+| 2F | 7 | the station's 2F, Mark City's hall, the JR deck (X 32..42, the whole length) and its train |
+| 3F | 13.5 | the station's 3F (the Ginza platform) and its viaduct (X 29.5..48, Z 38.6..42.6) |
 | Roofs | 9 to 24 | stairs reach the Center Gai west block (11) and the NE block (14); the rest by grapple |
 
 ### 11.2 Ground, shell and edges
 
 | Object | Details |
 |---|---|
-| Street ground | Box centre (0, −10.7), bottom −4, size 154 × 4 × 132.6 (top Y 0, Z −77..55.6). |
-| River walk | Boxes at top −3 (Z 55.6..62 and 65..77) and the channel bed at −3.5 (Z 62..65), all 154 wide. |
-| Retaining wall | 0.4 thick at Z 55.6..56 from −4 to 0, open for the terrace (X −26..−6), the two narrow stairs and Inari bridge; a railing along it at the same openings. |
-| Shell | Invisible walls at X ±73.5 and Z ±73.5, from −4 to 60, flags **no-nav + no-shoot + no-grapple**; a lid at Y 60..66 (no-nav, no-grapple). |
-| Street ends | Each street, the JR deck's two ends and the river walk's two ends end at a block outside the bounds (12-16 m high). |
+| Street ground | Box centre (0, −8.75), bottom −4, size 132 × 4 × 112.5 (top Y 0, Z −65..47.5). |
+| River walk | Boxes at top −3 (Z 47.5..53.9 and 56.9..66) and the channel bed at −3.5 (Z 53.9..56.9), all 132 wide. |
+| Retaining wall | 0.4 thick at Z 47.5..47.9 from −4 to 0, open for the terrace (X −6..10), the two narrow stairs and Inari bridge; a railing along it at the same openings. |
+| Shell | Invisible walls at X ±61.5 and Z ±61.5, from −4 to 60, flags **no-nav + no-shoot + no-grapple**; a lid at Y 60..66 (no-nav, no-grapple). |
+| Street ends | Each street, the JR deck's two ends and the river walk's two ends end at a block outside the bounds (11-16 m high). |
 
 ### 11.3 Places
 
 | Place | Footprint (X, Z) | Notes |
 |---|---|---|
 | Scramble crossing | −22..22, −18..14 | Zebra paint (visual), a bus (11 × 2.9 × 2.5 on a 0.3 base) at (4, −8), two taxis, a van, three crowd barriers (1 m rails), six signal poles (0.28 square colliders). |
-| Center Gai | −32..−26, −72..−18 | Paved 0.15. Gate posts at Z −19.2 and a sign beam (no-nav) at Y 6.2. |
-| Center Gai west block | −46..−32, −72..−24 (h 11) | Cut by an alley Z −54..−48; a switchback steel stair (two flights of 19, landing at 5.5) climbs the alley's south wall to the roof. |
-| QFRONT | −26..−6, −40..−18 | Walls 0.4 to Y 9.9 with the shop's openings (to 4.2) and the café's glazing (Y 6..8.8), a stair of 17 inside the north wall to the café floor (Y 5), a solid mass Y 9.9..18 above, a parapet on the roof. |
-| NE block | 6..32, −44..−18 (h 14) | A switchback steel stair (two flights of 24, landing at 7) in the alley behind (Z −50..−44) reaches the roof. |
-| 1O9 | centre (−52, −4), drum radius 7.5, h 24 | Two crossed colliders 15 × 10.35 and 10.35 × 15; the sign tower a cylinder of radius 1.9 at the prow, h 31. |
-| JR viaduct | 36..46, whole length | Deck Y 6..7 on 1.2 m piers at X 36.6 and 45.4 every 12 m (Z −66..66); 1.1 m steel parapets, the west one open at the north stair (Z −64.6..−61.2) and the station (Z 26..50). A 24-step stair at X 34..36 from Z −52 north to a landing at −64.8..−62.8. Two train cars (X 39.5..42.5, Z −48..−28 and −27.4..−7.4): 0.12 walls with four doors a side (1.3 × 2.05) and open windows (sill 0.95), bench seats (0.45), a roof at Y 10.2. |
-| Hachikō plaza | −30..34, 12..26 | Paving 0.15; the statue's plinth (−18, 21) 2.2 × 1.5 × 1.5 and a 0.7 × 1.6 × 1.1 collider for the dog; the kōban (18, 18.5) 5 × 3.6 × 4; four trees in planters. |
-| Station | −30..34, 26..50 (h 20) | Walls 0.5. Ground floor: exits north (X −22..−12 and 2..10), south (X −8..2), east (Z 28..34); ticket gates at Z 38.4 every 2.3 m; pillars; kiosks. Stairs (24 steps, 2.4 wide) at X −24 and 28 from Z 37 to 2F. 2F: the corridor (Z 26.5..33) behind the glazing (open, Y 8..12.2), the mural wall (Z 33..33.5, open at X −29.5..−25.5 and 20..33.5), the JR concourse joined to the deck (X 33.5..36.1, Z 36..48). A 23-step stair (X −26 → −15.65, Z 33.9..36.1) to 3F. 3F: two train cars (X −12..4 and 4.6..20.6, Z 45.4..48), platform screen doors (1.3 m) open at the train's doors, the viaduct east through the wall (Z 44.5..48.5) to a recess in Scramble Square's base. Roof Y 20..20.6 (no-nav). |
-| Mark City | −60..−30, 16..50 | Solid to Y 6.6, a hall at 2F (Y 7..13) joined to the station's corridor (Z 26.5..33); a 24-step outside stair along Dōgenzaka (Z 14.1..15.9, X −34 → −44.8) to a door at X −48.6..−44.8. |
-| Shibuya Stream | Z 55.6..72 | A stepped terrace (10 steps of 0.3 × 0.54, 20 wide) from the street to a metre of walk by the channel; narrow stairs at X 20 → 24.5 and −58 → −62.5; Inari bridge (X −52..−44, top 0, parapets 1.1); the arcade along the south (Z 72..78, Y −4..4). |
+| Center Gai | −32..−26, −60..−18 | Paved 0.15. Gate posts at Z −19.2 and a sign beam (no-nav) at Y 6.2. |
+| Center Gai west block | −44..−32, −60..−24 (h 11) | Cut by an alley Z −50..−44; a switchback steel stair (two flights of 19, landing at 5.5) climbs the alley's south wall to the roof. |
+| QFRONT | −26..−6, −36..−18 | Walls 0.4 to Y 9.9 with the shop's openings (to 4.2) and the café's glazing (Y 6..8.8), a stair of 17 inside the north wall to the café floor (Y 5), a solid mass Y 9.9..18 above, a parapet on the roof. |
+| NE block | 6..28, −40..−18 (h 14) | A switchback steel stair (two flights of 24, landing at 7) in the alley behind (Z −46..−40) reaches the roof. |
+| 1O9 | centre (−44, −4), drum radius 7.5, h 24 | Two crossed colliders 15 × 10.35 and 10.35 × 15; the sign tower a cylinder of radius 1.9 at the prow, h 31. |
+| JR viaduct | 32..42, whole length | Deck Y 6..7 on 1.2 m piers at X 32.6 and 41.4 every 12 m (Z −54..54); 1.1 m steel parapets, the west one open at the north stair (Z −52.6..−49.2) and the station (Z 28..44). A 24-step stair at X 30..32 from Z −40 north to a landing at −52.8..−50.8. Two train cars (X 35.5..38.5, Z −42..−22 and −21.4..−1.4): 0.12 walls with four doors a side (1.3 × 2.05) and open windows (sill 0.95), bench seats (0.45), a roof at Y 10.2. |
+| Hachikō plaza | −26..30, 12..22 | Paving 0.15; the statue's plinth (−16, 17.5) 2.2 × 1.5 × 1.5 and a 0.7 × 1.6 × 1.1 collider for the dog; the kōban (18, 17) 5 × 3.6 × 4; four trees in planters. |
+| Station | −26..30, 22..44 (h 20) | Walls 0.5. Ground floor: exits north (X −20..−12, the Hachikō exit, and −2..6), south (X −3..7) and east (Z 30..36). The north exit at X −2..6, the gap in the ticket gates (Z 33, every 2.3 m) at X 2 and the south exit line up with the river terrace, and "SHIBUYA STREAM" signs hang over the north and south exits. Pillars; kiosks. Stairs (24 steps, 2.4 wide) along the south wall: X −13 → −23.8 and 17 → 27.8, centre Z 42.3, to 2F. 2F: the corridor (Z 22.5..28.5) behind the glazing (open, Y 8..12.2), the mural wall (Z 28.5..29, open at X −25.5..−21.5 and 20..29.5), the JR concourse joined to the deck (X 29.5..32.1, Z 30..40). A 23-step stair (X −20 → −9.65, Z 29.4..31.6) to 3F. 3F: two train cars (X −12..4 and 4.6..20.6, Z 39.3..41.9), platform screen doors (1.3 m) open at the train's doors, the viaduct east through the wall (Z 38.6..42.6) to a recess in Scramble Square's base. Roof Y 20..20.6 (no-nav). |
+| Mark City | −52..−26, 16..44 | Solid to Y 6.6, a hall at 2F (Y 7..13) joined to the station's corridor (Z 22.5..28.5); a 24-step outside stair along Dōgenzaka (Z 14.1..15.9, X −30 → −40.8) to a door at X −44.6..−40.8. |
+| Shibuya Stream | Z 47.5..60 | A stepped terrace (10 steps of 0.3 × 0.54, 16 wide, X −6..10) from the street to a metre of walk by the channel; narrow stairs at X 34 → 38.5 (under the JR deck) and −50 → −54.5; Inari bridge (X −44..−36, top 0, parapets 1.1); the arcade along the south (Z 60.5..66.5, Y −4..4). |
 
 ### 11.4 Shibuya markers
 
-- **Enemy spawns** (15): the street ends (0, 0, −69), (−29, 0, −69), (−69, 0, −20), (−69, 0, 10), (69, 0, −2); the JR
-  deck's ends (41, 7, ±69); the river walk's ends (−69, −3, 59), (69, −3, 68); Inari bridge (−48, 0, 69); the Ginza
-  viaduct's recess (50, 13.5, 46.5); Mark City (−50, 7, 40); the concourse (10, 0.15, 46); the two alleys
-  (24, 0, −48.8), (−41, 0, −52.5).
+- **Enemy spawns** (15): the street ends (0, 0, −57), (−29, 0, −57), (−57, 0, −20), (−57, 0, 10), (57, 0, −2); the JR
+  deck's ends (37, 7, ±57); the river walk's ends (−57, −3, 50.5), (57, −3, 58.5); Inari bridge (−40, 0, 58); the
+  Ginza viaduct's recess (46, 13.5, 40.6); Mark City (−42, 7, 40); the concourse (6, 0.15, 37); the two alleys
+  (24, 0, −44.6), (−36, 0, −48.3).
 - **Sniper perches** (7): QFRONT roof, NE roof, the 1O9's roof, the corridor, the train's roof, the Ginza viaduct,
   the Center Gai west block's roof. QFRONT, the 1O9 and the train are reached by grapple only.
 - **Pickups** (16) on every layer; **arena spawns** (16); **team spawns**: west on Dōgenzaka, east under the tracks
-  (`teamLayout`: neutral (−4, 0, −1), bases (−52, 0, 10) and (41, 0, −1)).
-- **Boss perch**: (−20, 7, 28) in the corridor, by the Hachikō exit, the west stair and the mural wall.
+  (`teamLayout`: neutral (−4, 0, −1), bases (−44, 0, 10) and (37, 0, −1)).
+- **Boss perch**: (−20, 7, 24.2) in the corridor, by the Hachikō exit, the gates, the west stair and the mural wall.
 
 ### 11.5 Look (visual only)
 
 A clear winter afternoon: sun direction (−110, 95, 105), fog 55..240, grade `shibuya`, haze from 146 m. The skyline
 beyond the edge (Scramble Square, Hikarie, Shibuya Stream's tower, Cerulean Tower and a row to the north) and the
 small detail (window bands, glass, signs, screens, lamps, wires, the mural, the Ginza roof's arches) are separate
-meshes left out of the bake, lit by the probe grid. Health pickups are onigiri ("ONIGIRI · +35 HP").
-
+meshes left out of the bake, lit by the probe grid. Health pickups are onigiri ("ONIGIRI · +35 HP"). The music is
+the city-pop tune (docs/spec/hud-audio-ui.md 12.5).

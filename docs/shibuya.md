@@ -9,17 +9,21 @@ Key `shibuya`, name **SHIBUYA**, blurb "the scramble crossing". The code is
 `src/engine/level/shibuya.ts` (geometry and markers) and `shibuya-dressing.ts` (the realistic tiers' detail); the
 spec is `docs/spec/levels.md` section 11.
 
+<!-- The images show the first, ±72 build; they are taken again with the dusk look. -->
 ![The crossing from over the Hachikō plaza (Ultra)](shibuya/crossing.webp)
 ![The 1O9 fork, QFRONT and the NE block's screen (Ultra)](shibuya/fork.webp)
 
 ## Size and limits
 
-- Bounds **±72** (144 m side to side; Mexico is ±62, so 1.35× the floor area, before the three indoor floors).
-  The limit is the haze: `ATMOSPHERE.start` must be at least the play space's width, and at the long view
+- Bounds **±60** (120 m side to side; Mexico is ±62). A player can walk on about 16,600 m² (Mexico 15,250, Downtown
+  13,400), a third of it on the upper floors, and enemies start 62 m from the player start on average (Mexico 64).
+  The first build was ±72 (21,700 m²) and played too big; this one keeps every landmark and the crossing's size and
+  moves the rest closer.
+- The limit is the haze: `ATMOSPHERE.start` must be at least the play space's width, and at the long view
   distance (×1.3) still under 200 m (tests/atmosphere.test.ts), so 150 m is the most a map can be.
 - The player is reset when Y < −12 or |X|, |Z| > 95 (levels.md §8); enemies die below Y −6; the nav grid makes
   no nodes below Y −5. The river walk at Y −3 is inside all three.
-- An invisible shell: walls at ±73 from the ground to Y 60, and a lid at Y 60 (no-nav, no-grapple), as Mexico's.
+- An invisible shell: walls at ±61.5 from the ground to Y 60, and a lid at Y 60 (no-nav, no-grapple), as Mexico's.
 - Every collider is an axis-aligned box. Round and angled shapes (the 109 tower, the station's arched roof, the
   diagonal zebra stripes) are visual shells over boxes.
 
@@ -39,26 +43,25 @@ North is −Z. The player starts on the Hachikō plaza, facing north at the cros
 ## Top-down plan (not to scale)
 
 ```
-z -72 ┌────────────┬──────┬───┬────────────────┬─────┬─────────────────┬──────────┬─────────┐
-      │ WN block   │ CG-W │ C │ CG-E block     │  N  │ NE2 block       │  JR      │ E block │
-      │ (h 13)     │ (11) │ e │ (h 10)         │ road│ (h 9)    ↑stair │ viaduct  │ (edge)  │
-      │            │ alley│ n ├── alley ───────┤     ├── alley ────────┤ deck Y 7 │         │
-      │            │ stair│ t │ QFRONT (h 18)  │     │ NE block (h 14) │ train on │         │
-      │            │ →roof│ e │ café 2F Y 5    │     │ big screen      │ the deck │         │
-z -24 ├────────────┴──────┤ r │ big screen     │     │ roof deck       │          │         │
-      │ Bunkamura-dori ═══╧═══╧════════════════╧═════╧═════════════════╡          │         │
-z -16 ├──────┐  ╭───╮        ╔═══════════════════════════════════╗    │ (piers)  │         │
-      │ (h14)│  │109│  W road ║      SCRAMBLE CROSSING (44 × 32)   ║════╪═ E road ═╪═ (end)  │
-      │      │  ╰───╯ (h 24)  ║  bus, taxis, signals, barriers     ║    │ under    │         │
-z   6 ├──────┘  Dogenzaka ═══ ╚═══════════════════════════════════╝    │ tracks   │         │
-z  14 ├───────────────┬──────── Hachikō plaza: statue, kōban, trees ───┤          │         │
-z  26 │ Mark City     │ STATION  G: concourse, gates, Hachikō exit     │ JR plat- │         │
-      │ 2F hall       │          2F: mural corridor (windows north)    │ form 2F  │         │
-      │ (h 16)        │          3F: Ginza Line platform + train ──────┼──────────┼─ viaduct│
-z  50 ├───────────────┴────────── street (Y 0) ──────────────────────────┤          │         │
-z  56 │ ~~~~~ Shibuya Stream: river walk Y −3, stepped terrace, channel, waterfall wall ~~~~~ │
-z  72 └── Inari bridge (Y 0, west) ───────────────────────────────────────────────────────────┘
-      x -72          -30         -6  6                         34  36       46        72
+z -60 ┌──────────┬──────┬───┬──────────────┬─────┬───────────────┬────┬─────────┬─────────┐
+      │ WN block │ CG-W │ C │ CG-E (h 10)  │  N  │ NE2 (h 9)     │    │  JR     │ E block │
+      │ (h 13)   │ alley│ e ├── alley ─────┤ road├── alley ──────┤ ↑  │ viaduct │ (h 16)  │
+      │          │ stair│ n │ QFRONT (h 18)│     │ NE block (14) │stair deck Y 7│         │
+      │          │ →roof│ t │ café 2F Y 5  │     │ big screen    │    │ train   │         │
+z -24 ├──────────┴──────┤ e │ big screen   │     │ roof deck     │    │         │         │
+      │ Bunkamura-dori ═╧═╧══════════════╧═════╧═══════════════╡    │         │         │
+z -16 ├────┐ ╭───╮       ╔════════════════════════════════╗    │    │ (piers) │         │
+      │(14)│ │109│ W road║  SCRAMBLE CROSSING (44 × 32)    ║════╪════╪═ E road ═╪═ (end)  │
+      │    │ ╰───╯ (h 24)║  bus, taxis, signals, barriers  ║    │    │ under   │         │
+z   6 ├────┘ Dōgenzaka ══╚════════════════════════════════╝    │    │ tracks  │ Scramble│
+z  12 ├───────────────┬──── Hachikō plaza: statue, kōban, trees ┤    │         │ Square  │
+z  22 │ Mark City     │ STATION  G: concourse, gates, two exits │    │ JR plat-│ base    │
+      │ 2F hall (h 16)│          2F: mural corridor (glass N)   │    │ form 2F │ (h 20)  │
+      │               │          3F: Ginza Line platform + train┼────┼─────────┼─ viaduct│
+z  44 ├───────────────┴──── street ── south exit ───────────────┤    │         │         │
+z 47.5│ ~~~~ Shibuya Stream: river walk Y −3, terrace (opposite the exit), channel, waterfall ~~~ │
+z  60 └── Inari bridge (Y 0) ───────────────────────────────────────────────────────────────┘
+      x -60    -44   -32  -26                 -6  6           28  30  32       42  44        60
 ```
 
 ## Outdoor area
@@ -72,14 +75,14 @@ z  72 └── Inari bridge (Y 0, west) ─────────────
 ### North row: Center Gai, QFRONT, the NE block
 - **Center Gai** (X −32..−26): a 6 m shopping street running north from the crossing's north-west corner. A gate
   arch over its mouth, vertical shop signs, utility poles with tangled wires, vending machines.
-- **QFRONT** (X −26..−6, Z −40..−18, 18 m): the glass building on the crossing's north side. Ground-floor shop
+- **QFRONT** (X −26..−6, Z −36..−18, 18 m): the glass building on the crossing's north side. Ground-floor shop
   open to the crossing and to Center Gai; a stair inside goes up to the **café floor at Y 5**, whose open
   glazing looks over the crossing (the famous view). The giant video screen fills the facade above. The roof
   (Y 18) is reached by grapple only.
-- An alley (Z −44..−40) joins Center Gai to the north road behind QFRONT.
-- **NE block** (X 6..32, Z −44..−18, 14 m): a second screen; a steel switchback fire stair in the alley behind it
+- An alley (Z −40..−36) joins Center Gai to the north road behind QFRONT.
+- **NE block** (X 6..28, Z −40..−18, 14 m): a second screen; a steel switchback fire stair in the alley behind it
   climbs to a roof deck (Y 14) over the crossing.
-- **Center Gai west block** (X −46..−32): an alley off Center Gai has a steel switchback stair to its roof (Y 11), which
+- **Center Gai west block** (X −44..−32): an alley off Center Gai has a steel switchback stair to its roof (Y 11), which
   looks down on Center Gai and Bunkamura-dori.
 
 ### West: the 109 fork
@@ -87,27 +90,31 @@ z  72 └── Inari bridge (Y 0, west) ─────────────
   Bunkamura-dori (north of it) and Dōgenzaka (south). Its roof (Y 24) is the highest perch, by grapple.
 
 ### East: the JR tracks
-- The **JR Yamanote Line** viaduct (X 36..46) runs north to south along the whole east side, its deck at Y 7, on
+- The **JR Yamanote Line** viaduct (X 32..42) runs north to south along the whole east side, its deck at Y 7, on
   piers you can walk between at street level. The east road passes under it.
 - A green-banded silver **train** stands on the deck (two cars, open doors, seats inside). Platform walkways on
   both sides at Y 7; the train's roof (Y 10.6) by grapple.
 - A stair at the north end climbs from the street to the deck. The deck meets the station's 2F.
 
 ### South: Hachikō plaza and Shibuya Stream
-- **Hachikō plaza** (Z 14..26): paving, the **Hachikō statue** (a sitting Akita on a stone plinth), the **kōban**
+- **Hachikō plaza** (Z 12..22): paving, the **Hachikō statue** (a sitting Akita on a stone plinth), the **kōban**
   (police box), zelkova trees in planters, and the station's Hachikō exit.
-- **Shibuya Stream** (Z 56..72): the river walk 3 m below the street, the Shibuya River in a shallow channel you
+- **Shibuya Stream** (Z 47.5..60): the river walk 3 m below the street, the Shibuya River in a shallow channel you
   can wade, a wide stepped terrace down from the street, a waterfall wall, restaurant arcades along the south.
   **Inari bridge** carries the street over it in the west, a dark underpass below; the JR viaduct crosses it
-  high in the east.
+  high in the east, and a narrow stair under the viaduct joins the river walk to the east road.
+- **Finding it**: the station's plaza exit (beside the Hachikō exit), the gap in the ticket gates and the south
+  exit are in one line, and the terrace starts at the south exit's door, so the river shows straight through the
+  station from the plaza. "SHIBUYA STREAM" signs hang over the plaza exit and the south exit, and a yellow tactile
+  line runs between them.
 
 ## Indoor area: Shibuya Station
 
-The station (X −30..34, Z 26..50, 20 m) has three floors and opens to every side.
+The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every side.
 
 | Floor | Y | What |
 |---|---|---|
-| Ground | 0 | Concourse: the Hachikō exit (north), ticket gates across the middle, pillars, kiosks, an exit east under the tracks, an exit south to the street over the river walk. Two stairs up. |
+| Ground | 0 | Concourse: the Hachikō exit and the plaza exit (north), ticket gates across the middle, pillars, kiosks, an exit east under the tracks, an exit south straight onto the river terrace. Two stairs up, along the south wall. |
 | 2F | 7 | **The mural corridor** along the north side: a 6 m high hall whose glass wall looks down on the plaza and the crossing; on its inner wall a long mural in the spirit of Okamoto's *Myth of Tomorrow* (our own painting, not a copy). It continues west into **Mark City**'s 2F hall, which has a stair down to Dōgenzaka. Behind the mural, the JR concourse joins the JR platform. One stair up. |
 | 3F | 13.5 | **The Ginza Line platform** under the M-shaped arched roof, with a lemon-yellow train. Its track runs east out of the station on a **viaduct over the JR tracks** to a tunnel mouth at the map edge. |
 
@@ -124,7 +131,7 @@ The station (X −30..34, Z 26..50, 20 m) has three floors and opens to every si
 
 ## Markers
 
-- **Player start**: (−4, 0.15, 20), the Hachikō plaza.
+- **Player start**: (−4, 0.15, 19), the Hachikō plaza.
 - **Enemy spawns** (solo waves): the street ends at the map edge (north road, Center Gai, Bunkamura-dori,
   Dōgenzaka, the east road), the JR deck's two ends, the river walk's two ends, Inari bridge's south end, the
   Ginza viaduct's tunnel mouth, inside Mark City and the station.
@@ -149,10 +156,13 @@ The station (X −30..34, Z 26..50, 20 m) has three floors and opens to every si
   east, Cerulean Tower in the south-west.
 - **Left out of the bake**: the skyline and the small detail (window bands, glass, signs, screens, lamps, wires, the
   mural, the Ginza arches) are a few merged meshes lit by the probe grid. As level geometry their hundreds of
-  small faces, each a lightmap chart with its own padding, took a third of the atlas: the lightmap is 4.0 texels a
-  metre (25 cm) with them out, 2.7 with them in (Downtown 5.0, its arena 4.1, Mexico 5.3).
+  small faces, each a lightmap chart with its own padding, took a third of the atlas: the lightmap is 4.5 texels a
+  metre (22 cm) with them out (Downtown 5.0, its arena 4.1, Mexico 5.3); at the first, bigger build it was 2.7 with
+  them in.
 - The realistic tiers' dressing uses the Downtown kit (AC units, pipes, meters, vents, bins, roof plant, lights
   under the JR deck) and the shared grime atlas. Health pickups are onigiri.
+- Music: a city-pop tune in D major at 144 BPM on the J-pop "royal road" and "Just the Two of Us" progressions
+  (docs/spec/hud-audio-ui.md 12.5).
 
 ![The mural corridor](shibuya/corridor.webp)
 ![The Ginza Line platform](shibuya/platform.webp)
@@ -162,7 +172,7 @@ The station (X −30..34, Z 26..50, 20 m) has three floors and opens to every si
 ## Not yet (ideas for the next pass)
 
 - Dusk with lit screens and neon: needs a new time of day (sky, bake) and an emissive material for the screens.
-- Shibuya's own music (it plays the Downtown tune), and a Japan prop kit (bicycles, cones, signboards) in Blender.
+- A Japan prop kit (bicycles, cones, signboards) in Blender.
 - Sign text in the realistic tiers' atlas (shop names), beyond the pixel-font lettering.
 - Dōtonbori as map 5, reusing this map's street detail.
 
