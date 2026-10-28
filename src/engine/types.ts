@@ -350,6 +350,8 @@ export interface LevelSurface {
   moving?: boolean;
   /** It glows (`BuildOpts.glow`): unlit on Low, emissive at this strength on the realistic tiers. */
   glow?: number;
+  /** How strongly it lights the bake (`BuildOpts.light`); `glow` without it. */
+  light?: number;
   /**
    * Drawn on the realistic tiers only (`BuildOpts.realOnly`: bevelled trim,
    * kerbs, backdrops); Low hides the whole mesh, so it looks as it always did.

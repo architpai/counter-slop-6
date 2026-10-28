@@ -56,6 +56,7 @@ if (!encodeOnly) {
     // export and the map's sky, and copies the bake folder back. A local Blender ignores both.
     const { sky } = JSON.parse(await readFile(path.join(build, name, 'mesh.json'), 'utf8'));
     const inputs = [`tools/lightmaps/.build/${name}/mesh.bin`, `tools/lightmaps/.build/${name}/mesh.json`, `public/sky/${sky}`];
+    if (existsSync(path.join(build, name, 'emitters.bin'))) inputs.push(`tools/lightmaps/.build/${name}/emitters.bin`);
     const baked = run(blender, ['--background', '--factory-startup', '--python', 'tools/blender/bake_level.py', '--', name,
       ...(args.includes('--quick') ? ['--quick'] : []), '--out', `tools/lightmaps/.build/${name}`], { MSI_INPUTS: inputs.join(' ') });
     process.stdout.write(baked.split('\n').filter(line => line.startsWith('BAKE')).join('\n') + '\n');

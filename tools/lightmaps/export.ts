@@ -8,12 +8,12 @@
 //   mesh.json  the bake's inputs: hash, density, charts (cells, normals and middles), materials (linear albedo,
 //              metalness), the probe grid, and the map's sky
 import * as THREE from 'three';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildLevel } from '../../src/engine/level/index';
 import { World } from '../../src/engine/physics';
-import { LIGHTMAP_SIZE, PADDING, ALIGN, bakeAlbedo, bakeName, drawnRanges, fitDensity, layoutLightmap, lightmapCharts } from '../../src/engine/render/lightmap';
+import { LIGHTMAP_SIZE, PADDING, ALIGN, bakeAlbedo, bakeName, drawnRanges, fitDensity, glowEmitters, layoutLightmap, lightmapCharts } from '../../src/engine/render/lightmap';
 import type { Level } from '../../src/engine/types';
 
 /** Every map and variant with its own static geometry. Arenas of the other maps reuse the map's bake. */
@@ -144,11 +144,19 @@ for (const [key, arena] of BAKES) {
   bin.set(new Uint8Array(materials.buffer), positions.byteLength + uvs.byteLength);
   bin.set(thin, positions.byteLength + uvs.byteLength + materials.byteLength);
   await writeFile(path.join(dir, 'mesh.bin'), bin);
+  // The glowing pieces, lights in the bake (render/lightmap.ts `glowEmitters`): emitters.bin, one run per piece.
+  const emitters = glowEmitters(level.surfaces);
+  const emitterFile = path.join(dir, 'emitters.bin');
+  if (emitters.length > 0) {
+    const all = new Float32Array(emitters.reduce((n, e) => n + e.positions.length, 0));
+    emitters.reduce((at, e) => (all.set(e.positions, at), at + e.positions.length), 0);
+    await writeFile(emitterFile, new Uint8Array(all.buffer));
+  } else await rm(emitterFile, { force: true });
   const mood = level.mood ?? {};
   const spec = {
     name, map: key, arena, hash: layout.hash, size: LIGHTMAP_SIZE, padding: PADDING, align: ALIGN, density,
     triangles: count, visible: visible.filter(Boolean).length, decals: thin.reduce((n, v) => n + v, 0), rows: layout.rows, sky: mood.sky ?? key,
-    materials: table, grid, charts: layout.charts.map(c => [c.x, c.y, c.w, c.h, ...c.normal.map(v => Math.round(v * 1e5) / 1e5), ...c.centre.map(v => Math.round(v * 1e3) / 1e3)]),
+    materials: table, grid, emitters: emitters.map(e => ({ colour: e.colour.map(v => Math.round(v * 1e4) / 1e4), triangles: e.positions.length / 9 })), charts: layout.charts.map(c => [c.x, c.y, c.w, c.h, ...c.normal.map(v => Math.round(v * 1e5) / 1e5), ...c.centre.map(v => Math.round(v * 1e3) / 1e3)]),
   };
   await writeFile(path.join(dir, 'mesh.json'), JSON.stringify(spec));
   console.log(`EXPORT ${name}: ${count} triangles (${spec.visible} with texels), ${layout.charts.length} charts, `

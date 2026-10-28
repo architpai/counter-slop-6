@@ -122,6 +122,34 @@ export interface LightmapLayout {
 /** The static surfaces a bake covers, in level order. */
 export const bakedSurfaces = (surfaces: readonly LevelSurface[]): LevelSurface[] => surfaces.filter(s => s.static);
 
+/** A glowing piece as the bake sees it: a light, not a lightmapped surface. */
+export interface GlowEmitter {
+  /** Its radiance (linear RGB, the units of the sky and the lightmap): the material's colour times its light (or glow). */
+  colour: [number, number, number];
+  /** Its triangles in world space, 9 numbers each. */
+  positions: Float32Array;
+}
+
+/**
+ * The level's glowing pieces (`BuildOpts.glow`: neon, screens, lamps, lit windows) as lights for the bake
+ * (tools/blender/bake_level.py): their colour lights the lightmap and the probe grid round them. They are
+ * never lightmapped themselves (they are separate, unbaked meshes). None on a map without glow.
+ */
+export function glowEmitters(surfaces: readonly LevelSurface[]): GlowEmitter[] {
+  const out: GlowEmitter[] = [];
+  for (const surface of surfaces) {
+    const glow = surface.light ?? surface.glow, tag = surface.materials[0];
+    if (!surface.glow || !glow || !tag) continue;
+    const mesh = surface.mesh, geometry = mesh.geometry, position = geometry.getAttribute('position'), index = geometry.index;
+    mesh.updateWorldMatrix(true, false);
+    const count = index ? index.count : position.count, positions = new Float32Array(3 * count);
+    for (let i = 0; i < count; i++) _a.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld).toArray(positions, 3 * i);
+    const c = new THREE.Color(resolveMaterial(tag, surface.surf).color);
+    out.push({ colour: [c.r * glow, c.g * glow, c.b * glow], positions });
+  }
+  return out;
+}
+
 /**
  * Each drawn group's triangles, with its tag. Flat-only groups are hidden on
  * the realistic tiers, so never baked; a mesh with one tag wears one material,
@@ -290,6 +318,11 @@ export function bakedTriangles(surfaces: readonly LevelSurface[]): BakedTriangle
       }
     }
   });
+  // The glowing pieces light the bake (`glowEmitters`): a change to them is a change to the baked light.
+  for (const { colour, positions: emitter } of glowEmitters(surfaces)) {
+    hash.text(colour.map(v => v.toFixed(4)).join(','));
+    for (const v of emitter) hash.word(quantize(v));
+  }
   return { surfaces: baked, owner, corners, positions, hash: hash.hex };
 }
 

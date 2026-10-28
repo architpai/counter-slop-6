@@ -1277,11 +1277,13 @@ in solo and arena. North is −Z. The layout, its routes and its landmarks are i
 
 ### 11.5 Look (visual only)
 
-Blue hour: the realistic sky is drawn with the sun 2.5° under the horizon and gives no direct sun (`sky.json`
-`sun` zero, tools/blender/sky.py `twilight`); exposure −4.3, no haze glow or shafts. Low: a weak orange sun (0.7)
-from (−110, 27, 105), violet hemisphere light, fog 50..220, grade `shibuya`. Haze from 146 m. Screens, neon,
-lettering, lamps and some office windows glow (`BuildOpts.glow`: unlit on Low, emissive on the realistic tiers;
-visual only, on separate unbaked meshes). The skyline
+Dusk: the realistic sky is drawn with the sun 1° under the horizon and gives no direct sun (`sky.json` `sun`
+zero, tools/blender/sky.py `twilight`); exposure −3.8, no haze glow or shafts. Low: a weak orange sun (0.9) from
+(−110, 27, 105), violet hemisphere light (1.25), fog 50..220, grade `shibuya`. Haze from 146 m. Screens, neon
+tubes, lettering, lamps, street lamps and some office windows glow (`BuildOpts.glow`: unlit on Low, emissive on the
+realistic tiers; visual only, on separate unbaked meshes) and light the bake (`BuildOpts.light` for the tubes and
+lamps). Street lamps: 6.2 m poles (colliders radius 0.13, no-nav) at ten places along the roads and the station's
+back street; nine bollards (0.22 square, 0.92 high, no-nav) along the river's south walk at Z 60. The skyline
 beyond the edge (Scramble Square, Hikarie, Shibuya Stream's tower, Cerulean Tower and a row to the north) and the
 small detail (window bands, glass, signs, screens, lamps, wires, the mural, the Ginza roof's arches) are separate
 meshes left out of the bake, lit by the probe grid. Health pickups are onigiri ("ONIGIRI · +35 HP"). The music is

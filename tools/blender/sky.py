@@ -58,11 +58,11 @@ MAPS = {
     'house': {'sun': (150, 153, 160), 'air': 1.0, 'aerosol': 1.6, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.18},
     # Sun-baked and dusty: more aerosol whitens the horizon; sand underfoot.
     'mexico': {'sun': (70, 105, -150), 'air': 1.0, 'aerosol': 2.4, 'ozone': 1.0, 'ground': 0.4, 'floor': 0.37},
-    # Blue hour over a city: the sky rendered with the sun 2.5 degrees under the west-south-west horizon (`twilight`,
+    # Dusk over a city: the sky rendered with the sun 1 degree under the west-south-west horizon (`twilight`,
     # the elevation the sky is drawn for), a little urban aerosol, grey asphalt and paving underfoot. `sun` is the
     # mood's direction, the same bearing 10 degrees up: Low's weak orange sunset light. The realistic tiers get no
     # direct sun (sky.json `sun` is zero): the sky's afterglow and the map's own neon light them.
-    'shibuya': {'sun': (-110, 27, 105), 'twilight': -2.5, 'air': 1.0, 'aerosol': 1.2, 'ozone': 1.0, 'ground': 0.25,
+    'shibuya': {'sun': (-110, 27, 105), 'twilight': -1.0, 'air': 1.0, 'aerosol': 1.2, 'ozone': 1.0, 'ground': 0.25,
                 'floor': 0.27},
     'training': {'sun': (0.38, 0.82, 0.42), 'air': 1.0, 'aerosol': 1.0, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.32},
 }

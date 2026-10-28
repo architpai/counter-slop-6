@@ -142,14 +142,23 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
 
 ## Look and mood
 
-- **Blue hour**: the sun has just set behind the station, to the west-south-west. An orange afterglow there, a
-  violet band opposite, a deep blue zenith; violet shade down the streets; the screens, neon signs, lettering,
-  lamps and about two in five office windows lit. The realistic tiers' sky is Blender's physical sky drawn with
-  the sun 2.5° under the horizon (tools/blender/sky.py `twilight`): no direct sun, the sky lights everything, so
-  the exposure is far down (−4.3) and the glow strong. Low keeps a weak orange sun on the same bearing, 10° up,
-  so the faces turned to the sunset still read; its glowing pieces are unlit.
-- Glow (`BuildOpts.glow`): unlit in its colour on Low, emission on the realistic tiers (neon 18, lamps 12, lit
-  windows 5), which the bloom picks up. It lights nothing round it yet (see "Not yet").
+- **Dusk**: the sun has just set behind the station, to the west-south-west. An orange and pink afterglow there,
+  a violet band opposite, a blue zenith; the screens, neon, signs, lettering, lamps and about two in five office
+  windows lit. The realistic tiers' sky is Blender's physical sky drawn with the sun 1° under the horizon
+  (tools/blender/sky.py `twilight`): no direct sun, the sky and the city's lights light everything, so the exposure
+  is far down (−3.8). Low keeps a weak orange sun on the same bearing, 10° up, so the faces turned to the sunset
+  still read, and a brighter violet hemisphere light; its glowing pieces are unlit.
+- **Neon and street lamps**: tubes over the shop fronts of Center Gai and its alleys, Bunkamura-dori, Dōgenzaka and
+  the station's exits, strips under both edges of the JR deck, a ring round the 1O9's foot, the river arcade's
+  canopy edge; Japanese street lamps along the north road, Bunkamura-dori, Dōgenzaka and the station's back street;
+  bollard lights on the river walk.
+- **They light the streets**: every glowing piece (`BuildOpts.glow`) is a light in the bake (render/lightmap.ts
+  `glowEmitters`, tools/blender/bake_level.py `add_emitters`), so its colour lies on the walls and ground round it
+  and in the probe grid that lights the enemies and the gun. Drawn: unlit on Low, emission on the realistic tiers
+  (screens and signs 18, lamps 12, windows 5, tubes 40, street lamps 30), which the bloom picks up. In the bake a
+  tube and a lamp's head shine far brighter than they are drawn (`BuildOpts.light`: 500 and 400), as they are
+  small. The bake clips its brightest 1 % (the walls a hand from a tube), not 0.05 %, so the dark streets keep
+  their precision.
 - Palette: grey and white concrete and tile, silver glass, black asphalt with white paint, signal colours, the
   green JR band, the Ginza yellow, the crossing's screens in bright colours, warm white windows.
 - Japanese street detail as level geometry, so every tier has it: vending machines, horizontal signals, tactile
@@ -185,9 +194,6 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
 
 ## Not yet (ideas for the next pass)
 
-- Neon that lights its surroundings: the glowing pieces as light sources in the bake (the screens' colour on the
-  crossing, the signs' on Center Gai's walls). Today the bake sees only the sky.
-- The view model is dark at blue hour (no sun lights it); a fill light for the gun if it reads badly in play.
 - Dōtonbori as map 5, reusing this map's street detail.
 
 ## Names

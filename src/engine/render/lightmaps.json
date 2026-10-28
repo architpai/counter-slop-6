@@ -177,14 +177,14 @@
   "shibuya": {
    "map": "shibuya",
    "arena": false,
-   "hash": "9fb332c2a8d5733e",
-   "density": 4.469,
-   "triangles": 13684,
-   "charts": 5088,
-   "rows": 2044,
-   "scale": 2.1,
+   "hash": "3dbd3c5916a79f3b",
+   "density": 4.423,
+   "triangles": 14112,
+   "charts": 5223,
+   "rows": 2028,
+   "scale": 8.5,
    "aoScale": 4,
-   "probeScale": 2.2,
+   "probeScale": 5.9,
    "grid": {
     "min": [
      -62,
@@ -199,10 +199,10 @@
     "cell": 3
    },
    "bytes": {
-    "light-2048": 1939321,
-    "light-1024": 573302,
-    "ao-512": 131985,
-    "probes": 252827
+    "light-2048": 2260671,
+    "light-1024": 666636,
+    "ao-512": 159700,
+    "probes": 315005
    },
    "sky": "shibuya",
    "sun": [
@@ -210,7 +210,7 @@
     0,
     0
    ],
-   "seconds": 313.9,
+   "seconds": 523.7,
    "samples": {
     "indirect": 4096,
     "direct": 1024

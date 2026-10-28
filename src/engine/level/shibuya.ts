@@ -60,8 +60,11 @@ const STEEL_DETAIL: Look = { mat: 'metal', noCollide: true, material: 'steel', u
 const PLASTIC = (mat: BuildOpts['mat'], collide = false): Look =>
   ({ mat, material: 'plastic', ...(collide ? {} : { noCollide: true, unbaked: true }) });
 const SIGN = (tone: number): Look => ({ tone, noCollide: true, material: 'plastic', unbaked: true });
-/** Glow strengths (`BuildOpts.glow`): neon, letters and screens; lamps and light boxes; lit office windows. */
-const NEON = 18, LAMP = 12, WINDOW = 5;
+/** Glow strengths (`BuildOpts.glow`): neon, letters and screens; lamps and light boxes; lit office windows; the thin
+ * neon tubes and the street lamps' heads, small, so bright, to light the street round them in the bake. */
+const NEON = 18, LAMP = 12, WINDOW = 5, TUBE = 40, STREETLIGHT = 30;
+/** How strongly the tubes and the lamps' heads light the bake (`BuildOpts.light`): far more than they are drawn. */
+const TUBE_LIGHT = 500, STREETLIGHT_LIGHT = 400;
 /** An unbaked look that glows. */
 const lit = (look: Look, glow = NEON): Look => ({ ...look, glow });
 const WATER: BuildOpts = { surface: 'water', noCollide: true, material: 'water' };
@@ -329,7 +332,7 @@ function unbakedDetail(b: LevelBuilder): { builder: LevelBuilder; flush(): void 
         if (rotation) moved.rotation.copy(rotation);
         moved.updateMatrix();
         geometry.applyMatrix4(moved.matrix);
-        const key = JSON.stringify([look.mat, look.surface, look.tone, look.material, look.tint, look.glow]);
+        const key = JSON.stringify([look.mat, look.surface, look.tone, look.material, look.tint, look.glow, look.light]);
         let group = groups.get(key);
         if (!group) groups.set(key, group = { opts: look, parts: [] });
         group.parts.push(geometry);
@@ -359,9 +362,9 @@ export function buildShibuya(level: LevelBuilder) {
   // there, violet shade down the streets and the screens, signs and windows lit. The realistic tiers' sky is drawn
   // with the sun under the horizon and gives no direct sun (tools/blender/sky.py `twilight`); Low keeps a weak
   // orange sun on the same bearing, 10 degrees up, so the faces turned to the sunset still read.
-  b.level.mood = { horizon: 0xc08aa0, zenith: 0x1f2d5c, fog: 0x7d7396, sun: 0xff9259, sunIntensity: 0.7, hemiIntensity: 1,
-    hemiSky: 0x6271a8, hemiGround: 0x3b3446, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
-    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -4.3, signGlow: 12, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
+  b.level.mood = { horizon: 0xe0a08c, zenith: 0x2b3c78, fog: 0x9d88a6, sun: 0xff9a5c, sunIntensity: 0.9, hemiIntensity: 1.25,
+    hemiSky: 0x7a86c0, hemiGround: 0x4a3c50, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
+    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -3.8, signGlow: 12, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
 
   ground(b);
   crossing(b);
@@ -373,6 +376,7 @@ export function buildShibuya(level: LevelBuilder) {
   markCity(b);
   stream(b);
   stands(b);
+  lights(b);
   edges(b);
   skyline(b);
   detail.flush();
@@ -905,6 +909,74 @@ function stream(b: LevelBuilder) {
   // The street behind the station: a bus stop and its shelter.
   b.box(-18, 2.6, 46.5, 4, 0.12, 1.2, STEEL_DETAIL);
   b.box(-18, 0, 46.5, 0.12, 2.6, 1.2, GLASS);
+}
+
+// --------------------------------------------------------------- neon and street lamps
+
+/** A neon tube (6 cm) along X or Z from `a1` to `a2`, `out` of a wall at `plane`: visual, and a light in the bake. */
+function tube(b: LevelBuilder, alongX: boolean, plane: number, a1: number, a2: number, y: number, mat: BuildOpts['mat']) {
+  const look: Look = { mat, noCollide: true, material: 'plastic', unbaked: true, glow: TUBE, light: TUBE_LIGHT };
+  const mid = (a1 + a2) / 2, len = Math.abs(a2 - a1);
+  if (alongX) b.box(mid, y, plane, len, 0.06, 0.06, look);
+  else b.box(plane, y, mid, 0.06, 0.06, len, look);
+}
+
+/** The warm white of a street lamp's head and a bollard's top. */
+const STREET_LAMP: Look = { mat: 'siding', noCollide: true, material: 'plastic', unbaked: true, glow: STREETLIGHT, light: STREETLIGHT_LIGHT };
+
+/** A Japanese street lamp: a grey pole, an arm out over the road (`dx`, `dz`), a flat warm head. */
+function lamp(b: LevelBuilder, x: number, y: number, z: number, dx: number, dz: number) {
+  b.cylinder(x, y, z, 0.08, 6.2, { ...CAST, segments: 8, noNav: true });
+  b.box(x + dx / 2, y + 6.0, z + dz / 2, Math.abs(dx) + 0.1, 0.08, Math.abs(dz) + 0.1, STEEL_DETAIL);
+  b.box(x + dx, y + 5.86, z + dz, 0.55, 0.12, 0.3, DARK);
+  b.box(x + dx, y + 5.8, z + dz, 0.5, 0.03, 0.26, STREET_LAMP);
+}
+
+/** A bollard light on the river walk: a short post, its top glowing. */
+function bollard(b: LevelBuilder, x: number, y: number, z: number) {
+  b.box(x, y, z, 0.22, 0.8, 0.22, { ...STEEL, noNav: true });
+  b.box(x, y + 0.8, z, 0.22, 0.12, 0.22, STREET_LAMP);
+}
+
+/**
+ * The night's light: neon tubes along the shop fronts of Center Gai and its alleys, Bunkamura-dori, Dōgenzaka and the
+ * station, strips under the JR deck, a ring round the 1O9, the river arcade's canopy; street lamps along the roads and
+ * the station's back street, bollards on the river walk. Each glows, and the bake takes it as a light
+ * (render/lightmap.ts `glowEmitters`), so the streets wear its colour.
+ */
+function lights(b: LevelBuilder) {
+  // Center Gai, both sides: tubes over the shop fronts, alternating colours.
+  for (const [a1, a2, mat] of [[-59, -51, 'boss'], [-43, -37, 'hot'], [-33, -25, 'water']] as const) tube(b, false, -31.88, a1, a2, 3.0, mat);
+  for (const [a1, a2, mat] of [[-59, -55.5, 'hot'], [-51, -45, 'water'], [-35, -29, 'boss']] as const) tube(b, false, -26.12, a1, a2, a1 > -36 ? 4.6 : 3.0, mat);
+  // The alleys: behind QFRONT and off Center Gai.
+  for (const [a1, a2, mat] of [[-25.5, -20.5, 'hot'], [-15.5, -11, 'accent'], [-6.5, -6.2, 'hot']] as const) tube(b, true, -39.88, a1, a2, 2.85, mat);
+  tube(b, true, -49.88, -43.5, -38.5, 2.85, 'boss');
+  // Bunkamura-dori and the north road: the NE block's and the WN block's street faces.
+  tube(b, true, -17.88, 7, 27, 4.7, 'accent');
+  tube(b, true, -23.88, -59, -46, 3.2, 'boss');
+  tube(b, false, -5.88, -35, -24, 4.6, 'water');
+  tube(b, false, 6.12, -39, -24, 3.2, 'hot');
+  // Dōgenzaka: Mark City's street face, the west block's.
+  tube(b, true, 15.88, -51.5, -45.5, 4.4, 'hot');
+  tube(b, false, -51.88, -15, 5, 3.4, 'water');
+  // The station: a band over the plaza's exits, another over the south exit.
+  tube(b, true, 21.88, -24, 28, 5.6, 'water');
+  tube(b, true, 44.12, -24, 28, 5.6, 'accent');
+  // Under the JR deck: strips along both edges of its underside.
+  for (const x of [32.15, 41.85]) {
+    tube(b, false, x, -50, -10, 5.85, 'water');
+    tube(b, false, x, 10, 44, 5.85, 'hot');
+  }
+  // The 1O9: a ring of light round its foot.
+  b.mesh(new THREE.TorusGeometry(7.62, 0.05, 4, 40).rotateX(Math.PI / 2), [-44, 3.0, -4], { mat: 'hot', noCollide: true, material: 'plastic', unbaked: true, glow: TUBE, light: TUBE_LIGHT } as Look);
+  // The river arcade's canopy edge, warm.
+  for (let x = -57; x < 57; x += 12) tube(b, true, 59.28, x, x + 9, RIVER + 3.5, 'accent');
+
+  // Street lamps along the roads and the station's back street; bollards on the river walk.
+  for (const [x, y, z, dx, dz] of [[-5.3, KERB, -30, 1.4, 0], [-5.3, KERB, -52, 1.4, 0], [5.3, KERB, -42, -1.4, 0],
+    [-56, KERB, -22.5, 0, 1.4], [-48, KERB, -22.5, 0, 1.4], [-40, KERB, 5.4, 0, 1.4], [-30, KERB, 5.4, 0, 1.4],
+    [-22, KERB, 47.1, 0, -1.4], [24, KERB, 47.1, 0, -1.4], [-54, KERB, 46.8, 0, -1.4]] as const) lamp(b, x, y, z, dx, dz);
+  for (let x = -52; x <= 52; x += 13) bollard(b, x, RIVER, 60);
 }
 
 // --------------------------------------------------------------- street things

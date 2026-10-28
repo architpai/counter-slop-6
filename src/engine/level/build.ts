@@ -60,6 +60,12 @@ export interface BuildOpts {
    * piece, which keeps its own material.
    */
   glow?: number;
+  /**
+   * How strongly a glowing piece lights the bake round it (render/lightmap.ts `glowEmitters`), in place of `glow`:
+   * a thin neon tube or a lamp's head is small, so it must shine far brighter into the bake than it is drawn to
+   * light the street the way the eye expects.
+   */
+  light?: number;
   noNav?: boolean;
   noShoot?: boolean;
   noGrapple?: boolean;
@@ -248,7 +254,7 @@ export class LevelBuilder {
       const colours = object.geometry.userData.colours as Float32Array | null;
       delete object.geometry.userData.colours;
       this.level.surfaces.push({ mesh: object, surf: key, materials: [opts.flatOnly ? null : material], static: !opts.moving, moving: opts.moving,
-        ...(real ? { realOnly: true } : {}), ...(opts.glow ? { glow: opts.glow } : {}), ...(colours ? { colours } : {}) });
+        ...(real ? { realOnly: true } : {}), ...(opts.glow ? { glow: opts.glow } : {}), ...(opts.light ? { light: opts.light } : {}), ...(colours ? { colours } : {}) });
       return this.addObject(object);
     }
     object.updateMatrix();

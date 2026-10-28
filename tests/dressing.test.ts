@@ -73,8 +73,8 @@ const BEFORE_DRESSING: Record<string, Record<string, string>> = {
   mexico: { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
   'mexico-arena': { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
   // Shibuya: taken with its dressing switched off, at the geometry its bake was made from (the same solo and arena).
-  shibuya: { colliders: '7cc4cb5d0e84c3e6cee3cca8088c9f8c', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: '1be13d43dcc273f46a96acc81a515c51', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
-  'shibuya-arena': { colliders: '7cc4cb5d0e84c3e6cee3cca8088c9f8c', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: '1be13d43dcc273f46a96acc81a515c51', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
+  shibuya: { colliders: '739cf1c9ca937f0a1a4b916f6d4d470d', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: 'a7e730fe78484f9622443283d7235ea4', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
+  'shibuya-arena': { colliders: '739cf1c9ca937f0a1a4b916f6d4d470d', markers: 'bf577b9389120257075f1b2e10a3dcc7', nav: 'a7e730fe78484f9622443283d7235ea4', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
   training: { colliders: '776280a0ea42e0f309bd5529f2da0724', markers: '68e64bde1c513d1c0af37fc1194821eb', nav: 'ade642af778281ab675aba97e179684d', movers: '4f53cda18c2baa0c0354bb5f9a3ecbe5' },
 };
 
