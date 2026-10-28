@@ -1278,9 +1278,12 @@ in solo and arena. North is −Z. The layout, its routes and its landmarks are i
 ### 11.5 Look (visual only)
 
 Dusk: the realistic sky is drawn with the sun 1° under the horizon and gives no direct sun (`sky.json` `sun`
-zero, tools/blender/sky.py `twilight`); exposure −3.8, no haze glow or shafts. Low: a weak orange sun (0.9) from
-(−110, 27, 105), violet hemisphere light (1.25), fog 50..220, grade `shibuya`. Haze from 146 m. Screens, neon
-tubes, lettering, lamps, street lamps and some office windows glow (`BuildOpts.glow`: unlit on Low, emissive on the
+zero, tools/blender/sky.py `twilight`); exposure −5.2, fill 4 (`realistic.fill`), no haze glow or shafts. Low: a weak orange sun (0.9) from
+(−110, 27, 105), violet hemisphere light (1.25), magenta-violet fog 50..220, grade `shibuya`. Haze from 146 m.
+Cyberpunk neon in the palette's `magenta`, `cyan` and `violet`: tubes on the shop fronts, roof-edge and corner
+outlines on the blocks round the crossing, the 1O9's rings and strips, stacked vertical signs, frames round the
+screens, the skyline's corner neon and giant ads (docs/shibuya.md). Screens, neon tubes, lettering, lamps, street
+lamps and some office windows glow (`BuildOpts.glow`: unlit on Low, emissive on the
 realistic tiers; visual only, on separate unbaked meshes) and light the bake (`BuildOpts.light` for the tubes and
 lamps). Street lamps: 6.2 m poles (colliders radius 0.13, no-nav) at ten places along the roads and the station's
 back street; nine bollards (0.22 square, 0.92 high, no-nav) along the river's south walk at Z 60. The skyline

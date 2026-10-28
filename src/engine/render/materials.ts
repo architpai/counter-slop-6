@@ -165,6 +165,8 @@ export const BAKE_UNIFORMS = {
  * only `probeGridViewFloor` of the open sky's light, so it darkens further
  * indoors while the darkest room's gun stays readable.
  */
+/** The probe grid's floors (above), before a map's `realistic.fill` (render/index.ts `_applyLook`). */
+export const GRID_FLOOR = 0.75, GRID_VIEW_FLOOR = 0.6;
 export const GRID_UNIFORMS = {
   probeGrid: { value: null as THREE.Data3DTexture | null },
   probeGridMix: { value: 0 },
@@ -172,9 +174,11 @@ export const GRID_UNIFORMS = {
   probeGridCells: { value: new THREE.Vector3(1, 1, 1) },
   probeGridCell: { value: 1 },
   probeGridScale: { value: 1 },
-  probeGridFloor: { value: 0.75 },
+  probeGridFloor: { value: GRID_FLOOR },
   probeGridSunFloor: { value: 0.3 },
-  probeGridViewFloor: { value: 0.6 },
+  probeGridViewFloor: { value: GRID_VIEW_FLOOR },
+  /** The map's fill (`realistic.fill`) on the view model's reflections too: a metal gun takes most of its light there. */
+  probeGridViewFill: { value: 1 },
 };
 
 let standInLight: THREE.DataTexture | undefined;
@@ -203,7 +207,7 @@ GRID_UNIFORMS.probeGrid.value = standInGrid();
 export const GRID_GLSL = `
 uniform sampler3D probeGrid;
 uniform vec3 probeGridMin, probeGridCells;
-uniform float probeGridCell, probeGridScale, probeGridMix, probeGridFloor, probeGridSunFloor, probeGridViewFloor;
+uniform float probeGridCell, probeGridScale, probeGridMix, probeGridFloor, probeGridSunFloor, probeGridViewFloor, probeGridViewFill;
 varying vec3 vGridPos;
 vec4 gridFace( vec3 f, float face ) {
 	return texture( probeGrid, vec3( f.x / probeGridCells.x, f.z / probeGridCells.z, ( face * probeGridCells.y + f.y ) / ( 6.0 * probeGridCells.y ) ) );
@@ -245,6 +249,9 @@ if ( probeGridMix > 0.0 ) {
 	#if defined( STANDARD )
 	iblIrradiance *= gridShade;
 	radiance *= gridShade;
+	#ifdef GRID_VIEW_MODEL
+	radiance *= probeGridViewFill;
+	#endif
 	#endif
 }
 #endif`;

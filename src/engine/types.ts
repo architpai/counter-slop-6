@@ -260,6 +260,12 @@ export interface Mood {
     exposure?: number;
     /** The kit's signs glow with their own atlas at this strength (lit shop signs at night); none without it. */
     signGlow?: number;
+    /**
+     * A fill on what the probe grid lights (the figures, the gun, the props): its floors, a share of the open sky's
+     * light (render/materials.ts `GRID_FLOOR`), times this. 1 without it; a night map's exposure is far down, and
+     * without fill the gun and the enemies away from the neon read as black.
+     */
+    fill?: number;
     grade?: Grade;
     /** Aerial perspective and light shafts (R8, render/atmosphere.ts); none without it. */
     atmosphere?: Atmosphere;

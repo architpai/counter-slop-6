@@ -146,12 +146,24 @@ The station (X −26..30, Z 22..44, 20 m) has three floors and opens to every si
   a violet band opposite, a blue zenith; the screens, neon, signs, lettering, lamps and about two in five office
   windows lit. The realistic tiers' sky is Blender's physical sky drawn with the sun 1° under the horizon
   (tools/blender/sky.py `twilight`): no direct sun, the sky and the city's lights light everything, so the exposure
-  is far down (−3.8). Low keeps a weak orange sun on the same bearing, 10° up, so the faces turned to the sunset
-  still read, and a brighter violet hemisphere light; its glowing pieces are unlit.
-- **Neon and street lamps**: tubes over the shop fronts of Center Gai and its alleys, Bunkamura-dori, Dōgenzaka and
-  the station's exits, strips under both edges of the JR deck, a ring round the 1O9's foot, the river arcade's
-  canopy edge; Japanese street lamps along the north road, Bunkamura-dori, Dōgenzaka and the station's back street;
-  bollard lights on the river walk.
+  is far down (−5.2), with a fill of 4 on what the probe grid lights (`realistic.fill`: the enemies, the props and
+  the gun, whose reflections it lifts too). Low keeps a weak orange sun on the same bearing, 10° up, so the faces
+  turned to the sunset still read, and a brighter violet hemisphere light; its glowing pieces are unlit.
+- **Cyberpunk neon**, in three colours of its own (palette `magenta`, `cyan`, `violet`) with some amber:
+  - tubes over the shop fronts of Center Gai (two rows) and its alleys, Bunkamura-dori, Dōgenzaka and the station's
+    exits; strips under both edges of the JR deck and along its outer faces; the river arcade's canopy and a line
+    along the water;
+  - the blocks round the crossing outlined along their roofs and up their corners (QFRONT, the NE block, Center
+    Gai's blocks, the WN block, the west block, Mark City, the east blocks, Scramble Square's base, the station);
+  - the 1O9: rings round its foot and crown, upright strips down the face towards the crossing;
+  - stacked vertical signs on the east road, Bunkamura-dori, the north road and Dōgenzaka; neon frames round every
+    screen and billboard; the screens in magenta, cyan and violet;
+  - the skyline's towers with neon up their corners and a giant ad on the face towards the map;
+  - inside: a cyan line along the corridor's glazing, magenta along the mural wall's top, the Ginza platform's
+    edge and back wall, Mark City's hall; the ceiling strips light the bake strongly (`BuildOpts.light` 220);
+  - a magenta-violet haze (mood fog) and a grade that pushes magenta and cyan.
+- **Street lamps**: Japanese street lamps along the north road, Bunkamura-dori, Dōgenzaka and the station's back
+  street; bollard lights on the river walk.
 - **They light the streets**: every glowing piece (`BuildOpts.glow`) is a light in the bake (render/lightmap.ts
   `glowEmitters`, tools/blender/bake_level.py `add_emitters`), so its colour lies on the walls and ground round it
   and in the probe grid that lights the enemies and the gun. Drawn: unlit on Low, emission on the realistic tiers

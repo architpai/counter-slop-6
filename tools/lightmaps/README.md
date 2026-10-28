@@ -16,7 +16,7 @@ BLENDER=tools/blender/msi.sh npm run lightmaps -- shibuya   # bake on the MSI bu
 ```
 
 On the MSI the wrapper ships the export and the map's sky, bakes on CUDA (`CYCLES_DEVICE`, which the bake honours
-as the other Blender scripts do) and copies the bake folder back; the encode runs here. Shibuya's bake took 524 s (its neon lights the bake)
+as the other Blender scripts do) and copies the bake folder back; the encode runs here. Shibuya's bake took 130-550 s (its neon lights the bake; the MSI's GPU is shared)
 there on CUDA, with the GPU shared.
 
 Re-bake after any change to a map's static geometry or materials (`tests/lightmaps.test.ts` fails until

@@ -65,6 +65,8 @@ const SIGN = (tone: number): Look => ({ tone, noCollide: true, material: 'plasti
 const NEON = 18, LAMP = 12, WINDOW = 5, TUBE = 40, STREETLIGHT = 30;
 /** How strongly the tubes and the lamps' heads light the bake (`BuildOpts.light`): far more than they are drawn. */
 const TUBE_LIGHT = 500, STREETLIGHT_LIGHT = 400;
+/** How strongly the ceiling light strips indoors light the bake: the station's floors and Mark City's hall. */
+const CEILING_LIGHT = 220;
 /** An unbaked look that glows. */
 const lit = (look: Look, glow = NEON): Look => ({ ...look, glow });
 const WATER: BuildOpts = { surface: 'water', noCollide: true, material: 'water' };
@@ -270,14 +272,18 @@ function screen(b: LevelBuilder, face: 'n' | 's' | 'w' | 'e', plane: number, a1:
     b.box(at(0.5, 0), y - 0.3, mid, 0.5, h + 0.6, len + 0.6, { ...DARK, noCollide: true });
     b.box(at(0.05, 0.5), y, mid, 0.05, h, len, lit(PLASTIC(panel)));
   }
+  // A neon frame round the panel, in the colour that sets it off.
+  const rim: BuildOpts['mat'] = panel === 'cyan' || panel === 'water' ? 'magenta' : 'cyan', front = at(0.06, 0.52);
+  for (const yy of [y - 0.32, y + h + 0.26]) tube(b, alongX, front, a1 - 0.3, a2 + 0.3, yy, rim);
+  for (const a of [a1 - 0.3, a2 + 0.3]) vtube(b, alongX ? a : front, alongX ? front : a, y - 0.32, y + h + 0.32, rim);
 }
 
 /** Shop signs hung out over a street, one above the other (tategaki). */
 function verticalSigns(b: LevelBuilder, x: number, z: number, alongX: boolean, from: number, n: number, seed: number) {
-  const tones = [TONE.HOSTILE, TONE.ACCENT, TONE.PRIMARY, TONE.HEAL, TONE.BOSS];
+  const mats = ['magenta', 'cyan', 'violet', 'accent', 'magenta', 'cyan', 'hot'] as const;
   for (let i = 0; i < n; i++) {
-    const tone = tones[(seed + i) % tones.length]!;
-    b.box(x, from + i * 2.6, z, alongX ? 0.7 : 0.25, 2.2, alongX ? 0.25 : 0.7, lit(SIGN(tone)));
+    const mat = mats[(seed + i) % mats.length]!;
+    b.box(x, from + i * 2.6, z, alongX ? 0.7 : 0.25, 2.2, alongX ? 0.25 : 0.7, lit(PLASTIC(mat)));
   }
 }
 
@@ -362,9 +368,9 @@ export function buildShibuya(level: LevelBuilder) {
   // there, violet shade down the streets and the screens, signs and windows lit. The realistic tiers' sky is drawn
   // with the sun under the horizon and gives no direct sun (tools/blender/sky.py `twilight`); Low keeps a weak
   // orange sun on the same bearing, 10 degrees up, so the faces turned to the sunset still read.
-  b.level.mood = { horizon: 0xe0a08c, zenith: 0x2b3c78, fog: 0x9d88a6, sun: 0xff9a5c, sunIntensity: 0.9, hemiIntensity: 1.25,
-    hemiSky: 0x7a86c0, hemiGround: 0x4a3c50, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
-    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -3.8, signGlow: 12, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
+  b.level.mood = { horizon: 0xe68aa6, zenith: 0x24306e, fog: 0x8e62a8, sun: 0xff9a5c, sunIntensity: 0.9, hemiIntensity: 1.25,
+    hemiSky: 0x7c7cc8, hemiGround: 0x4e3858, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
+    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -5.2, signGlow: 12, fill: 4, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
 
   ground(b);
   crossing(b);
@@ -562,8 +568,8 @@ function qfront(b: LevelBuilder) {
   windowBands(b, outer, 10.6, 18, 3.2, ['s']);
   parapet(b, outer, 18, CAST);
   // The giant screen over the crossing, and a smaller one on the corner.
-  screen(b, 's', -18, -24, -8, 10.6, 6.8, 'water');
-  screen(b, 'w', -26, -32, -22, 11, 5, 'boss');
+  screen(b, 's', -18, -24, -8, 10.6, 6.8, 'cyan');
+  screen(b, 'w', -26, -32, -22, 11, 5, 'violet');
   // The café: a counter along the north wall and its tables at the glazing.
   b.box(-11, CAFE, -34.6, 8, 1.1, 0.8, { mat: 'dark', material: 'painted-wood' });
   for (const [x, z] of [[-22, -20.6], [-17, -20.6], [-12, -20.6], [-24.4, -25], [-24.4, -30], [-13, -26], [-18, -30]] as const) {
@@ -579,7 +585,7 @@ function neBlock(b: LevelBuilder) {
   b.box(17, 0, -29, 22, 14, 22, { ...TILED_FACADE, tint: 0xf4f1ea });
   windowBands(b, rect, 2.2, 14, 3.4, ['s']);
   b.box(17, 0.3, -17.96, 18, 2.8, 0.06, GLASS);
-  screen(b, 's', -18, 9, 25, 5.6, 7, 'hot');
+  screen(b, 's', -18, 9, 25, 5.6, 7, 'magenta');
   screen(b, 'w', 6, -36, -26, 6, 6, 'accent');
   parapet(b, rect, 14, CAST, { n: [[24.4, 26.2]] });
   // The roof deck: benches and a water tank for cover.
@@ -787,7 +793,7 @@ function station(b: LevelBuilder) {
 
 /** Lights, signs and line colours inside the station, the platform screen doors and the exit's canopy. */
 function stationDetail(b: LevelBuilder, [x1, z1, x2, z2]: Rect) {
-  const light = lit(PLASTIC('block'), LAMP), sign = lit(PLASTIC('accent'), LAMP);
+  const light: Look = { ...lit(PLASTIC('block'), LAMP), light: CEILING_LIGHT }, sign = lit(PLASTIC('accent'), LAMP);
   // Ceiling light strips under 2F, 3F and the roof.
   for (const [y, from, to] of [[F2 - 0.55, z1 + 1, z2 - 1], [F3 - 0.55, z1 + 1, MURAL_Z - 0.3], [F3 - 0.55, MURAL_Z + 0.3, z2 - 1], [19.95, 30, z2 - 1]] as const) {
     for (let x = x1 + 3; x < x2 - 1; x += 6) b.box(x, y, (from + to) / 2, 0.35, 0.05, to - from, light);
@@ -869,7 +875,7 @@ function markCity(b: LevelBuilder) {
     b.box(x, F2 + 3.1, 43.45, 5, 0.6, 0.06, lit(PLASTIC('block')));
   });
   for (const z of [30, 38]) b.box(-51.47, F2 + 0.2, z, 0.04, 2.8, 5, lit(PLASTIC(z === 30 ? 'accent' : 'foliage'), LAMP));
-  for (let x = -49; x < -27; x += 6) b.box(x, 12.95, 30, 0.35, 0.05, 26, lit(PLASTIC('block'), LAMP));
+  for (let x = -49; x < -27; x += 6) b.box(x, 12.95, 30, 0.35, 0.05, 26, { ...lit(PLASTIC('block'), LAMP), light: CEILING_LIGHT });
 }
 
 // --------------------------------------------------------------- south: Shibuya Stream
@@ -924,6 +930,28 @@ function tube(b: LevelBuilder, alongX: boolean, plane: number, a1: number, a2: n
 /** The warm white of a street lamp's head and a bollard's top. */
 const STREET_LAMP: Look = { mat: 'siding', noCollide: true, material: 'plastic', unbaked: true, glow: STREETLIGHT, light: STREETLIGHT_LIGHT };
 
+/** A neon tube standing upright at (`x`, `z`) from `y1` to `y2`. */
+function vtube(b: LevelBuilder, x: number, z: number, y1: number, y2: number, mat: BuildOpts['mat']) {
+  const look: Look = { mat, noCollide: true, material: 'plastic', unbaked: true, glow: TUBE, light: TUBE_LIGHT };
+  b.box(x, y1, z, 0.06, y2 - y1, 0.06, look);
+}
+
+/**
+ * Neon round a block's top: a tube along each face named, just under the roof's edge, and one up each of its corners
+ * from `low`. The cyberpunk outline that draws the city against the dusk.
+ */
+function outline(b: LevelBuilder, [x1, z1, x2, z2]: Rect, top: number, faces: string, mat: BuildOpts['mat'], low = 3) {
+  const o = 0.1, y = top - 0.2;
+  if (faces.includes('n')) tube(b, true, z1 - o, x1, x2, y, mat);
+  if (faces.includes('s')) tube(b, true, z2 + o, x1, x2, y, mat);
+  if (faces.includes('w')) tube(b, false, x1 - o, z1, z2, y, mat);
+  if (faces.includes('e')) tube(b, false, x2 + o, z1, z2, y, mat);
+  const corners: [number, number, string][] = [[x1, z1, 'nw'], [x2, z1, 'ne'], [x1, z2, 'sw'], [x2, z2, 'se']];
+  for (const [x, z, at] of corners) {
+    if (faces.includes(at[0]!) || faces.includes(at[1]!)) vtube(b, x + (x === x1 ? -o : o), z + (z === z1 ? -o : o), low, top, mat);
+  }
+}
+
 /** A Japanese street lamp: a grey pole, an arm out over the road (`dx`, `dz`), a flat warm head. */
 function lamp(b: LevelBuilder, x: number, y: number, z: number, dx: number, dz: number) {
   b.cylinder(x, y, z, 0.08, 6.2, { ...CAST, segments: 8, noNav: true });
@@ -945,32 +973,75 @@ function bollard(b: LevelBuilder, x: number, y: number, z: number) {
  * (render/lightmap.ts `glowEmitters`), so the streets wear its colour.
  */
 function lights(b: LevelBuilder) {
-  // Center Gai, both sides: tubes over the shop fronts, alternating colours.
-  for (const [a1, a2, mat] of [[-59, -51, 'boss'], [-43, -37, 'hot'], [-33, -25, 'water']] as const) tube(b, false, -31.88, a1, a2, 3.0, mat);
-  for (const [a1, a2, mat] of [[-59, -55.5, 'hot'], [-51, -45, 'water'], [-35, -29, 'boss']] as const) tube(b, false, -26.12, a1, a2, a1 > -36 ? 4.6 : 3.0, mat);
-  // The alleys: behind QFRONT and off Center Gai.
-  for (const [a1, a2, mat] of [[-25.5, -20.5, 'hot'], [-15.5, -11, 'accent'], [-6.5, -6.2, 'hot']] as const) tube(b, true, -39.88, a1, a2, 2.85, mat);
-  tube(b, true, -49.88, -43.5, -38.5, 2.85, 'boss');
-  // Bunkamura-dori and the north road: the NE block's and the WN block's street faces.
-  tube(b, true, -17.88, 7, 27, 4.7, 'accent');
-  tube(b, true, -23.88, -59, -46, 3.2, 'boss');
-  tube(b, false, -5.88, -35, -24, 4.6, 'water');
-  tube(b, false, 6.12, -39, -24, 3.2, 'hot');
-  // Dōgenzaka: Mark City's street face, the west block's.
-  tube(b, true, 15.88, -51.5, -45.5, 4.4, 'hot');
-  tube(b, false, -51.88, -15, 5, 3.4, 'water');
-  // The station: a band over the plaza's exits, another over the south exit.
-  tube(b, true, 21.88, -24, 28, 5.6, 'water');
-  tube(b, true, 44.12, -24, 28, 5.6, 'accent');
-  // Under the JR deck: strips along both edges of its underside.
-  for (const x of [32.15, 41.85]) {
-    tube(b, false, x, -50, -10, 5.85, 'water');
-    tube(b, false, x, 10, 44, 5.85, 'hot');
+  // Center Gai, both sides: tubes over the shop fronts and a second row higher up, magenta, cyan and violet.
+  for (const [a1, a2, mat] of [[-59, -51, 'violet'], [-43, -37, 'magenta'], [-33, -25, 'cyan']] as const) {
+    tube(b, false, -31.88, a1, a2, 3.0, mat);
+    tube(b, false, -31.88, a1 + 0.5, a2 - 0.5, 6.8, mat === 'cyan' ? 'magenta' : 'cyan');
   }
-  // The 1O9: a ring of light round its foot.
-  b.mesh(new THREE.TorusGeometry(7.62, 0.05, 4, 40).rotateX(Math.PI / 2), [-44, 3.0, -4], { mat: 'hot', noCollide: true, material: 'plastic', unbaked: true, glow: TUBE, light: TUBE_LIGHT } as Look);
-  // The river arcade's canopy edge, warm.
-  for (let x = -57; x < 57; x += 12) tube(b, true, 59.28, x, x + 9, RIVER + 3.5, 'accent');
+  for (const [a1, a2, mat] of [[-59, -55.5, 'magenta'], [-51, -45, 'cyan'], [-35, -29, 'violet']] as const) {
+    tube(b, false, -26.12, a1, a2, a1 > -36 ? 4.6 : 3.0, mat);
+    if (a1 < -36) tube(b, false, -26.12, a1 + 0.5, a2 - 0.5, 6.4, mat === 'cyan' ? 'violet' : 'cyan');
+  }
+  // The alleys: behind QFRONT and off Center Gai.
+  for (const [a1, a2, mat] of [[-25.5, -20.5, 'magenta'], [-15.5, -11, 'accent'], [-9, -6.2, 'cyan']] as const) tube(b, true, -39.88, a1, a2, 2.85, mat);
+  tube(b, true, -39.88, -25.5, -6.2, 6.2, 'violet');
+  tube(b, true, -49.88, -43.5, -38.5, 2.85, 'magenta');
+  tube(b, true, -49.88, -43.5, -32.5, 7.6, 'cyan');
+  // Bunkamura-dori and the north road: the NE block's and the WN block's street faces.
+  tube(b, true, -17.88, 7, 27, 4.7, 'cyan');
+  tube(b, true, -23.88, -59, -46, 3.2, 'violet');
+  tube(b, true, -23.88, -59, -46, 8.2, 'magenta');
+  tube(b, false, -5.88, -35, -24, 4.6, 'cyan');
+  tube(b, false, 6.12, -39, -24, 3.2, 'magenta');
+  // Dōgenzaka: Mark City's street face, the west block's.
+  tube(b, true, 15.88, -51.5, -45.5, 4.4, 'magenta');
+  tube(b, false, -51.88, -15, 5, 3.4, 'cyan');
+  // The station: a band over the plaza's exits, another over the south exit.
+  tube(b, true, 21.88, -24, 28, 5.6, 'cyan');
+  tube(b, true, 44.12, -24, 28, 5.6, 'magenta');
+  // Under the JR deck: strips along both edges of its underside, and along its outer faces.
+  for (const x of [32.15, 41.85]) {
+    tube(b, false, x, -50, -10, 5.85, 'cyan');
+    tube(b, false, x, 10, 44, 5.85, 'magenta');
+  }
+  for (const x of [31.95, 42.05]) tube(b, false, x, -P - 2, P + 2, 6.5, 'violet');
+  // Inside: the corridor's sill and the mural wall's top, the Ginza platform's back wall, Mark City's hall.
+  tube(b, true, 22.62, -24, 28, F2 + 1.02, 'cyan');
+  tube(b, true, MURAL_Z - 0.3, -21, 19.5, F3 - 0.75, 'magenta');
+  tube(b, true, 22.62, -24, 28, F3 + 3.2, 'violet');
+  tube(b, true, GINZA_Z - 1.9, -14, 22, F3 + 0.05, 'magenta');
+  tube(b, false, -51.38, 18, 42, F2 + 4.8, 'cyan');
+  tube(b, true, 43.38, -50, -28, F2 + 4.8, 'magenta');
+  // The 1O9: a ring round its foot and one round its crown, upright strips down the face towards the crossing.
+  const ring = (y: number, mat: BuildOpts['mat']) => b.mesh(new THREE.TorusGeometry(7.62, 0.05, 4, 40).rotateX(Math.PI / 2), [-44, y, -4],
+    { mat, noCollide: true, material: 'plastic', unbaked: true, glow: TUBE, light: TUBE_LIGHT } as Look);
+  ring(3.0, 'magenta');
+  ring(23.6, 'cyan');
+  for (const deg of [-62, -38, 38, 62]) {
+    const t = deg * Math.PI / 180;
+    vtube(b, -44 + 7.6 * Math.cos(t), -4 + 7.6 * Math.sin(t), 3.2, 23.4, deg < 0 ? 'cyan' : 'magenta');
+  }
+  // The blocks round the crossing outlined in neon along their roofs and up their corners.
+  outline(b, [-26, -36, -6, -18], 18, 'swe', 'magenta', 10);
+  outline(b, [6, -40, 28, -18], 14, 'sw', 'cyan');
+  outline(b, [-44, -44, -32, -24], 11, 'se', 'violet');
+  outline(b, [-60, -60, -44, -24], 13, 's', 'cyan');
+  outline(b, [-26, -60, -6, -40], 10, 'e', 'magenta');
+  outline(b, [6, -60, 28, -46], 9, 'w', 'violet');
+  outline(b, [-60, -16, -52, 6], 14, 'e', 'magenta');
+  outline(b, [-52, 16, -26, 44], 16, 'n', 'cyan', 8);
+  outline(b, [44, -60, 60, -8], 16, 'ws', 'violet');
+  outline(b, [44, 4, 60, EDGE], 20, 'wn', 'magenta');
+  outline(b, [-26, 22, 30, 44], 20.3, 'ns', 'cyan', 8);
+  // More vertical signs, stacked high: the north road, Bunkamura-dori, the east road, Dōgenzaka.
+  for (const [x, z, alongX, from, n, seed] of [
+    [43.6, -12, false, 3.5, 4, 1], [43.6, -24, false, 3.5, 4, 3], [43.6, -46, false, 3.5, 4, 5], [43.6, 8, false, 3.5, 5, 2], [43.6, 30, false, 3.5, 5, 4],
+    [-58, -23.6, true, 3.4, 3, 0], [-49, -23.6, true, 3.4, 3, 2], [7.2, -17.6, true, 3.2, 4, 6], [27, -17.6, true, 3.2, 4, 1],
+    [-50, 15.6, true, 8.2, 2, 3], [-28, 15.6, true, 8.2, 2, 5], [-6.4, -45, false, 3.2, 3, 4], [5.6, -30, false, 3.2, 3, 0],
+  ] as const) verticalSigns(b, x, z, alongX, from, n, seed);
+  // The river arcade's canopy edge, warm, and a cool line along the water.
+  for (let x = -57; x < 57; x += 12) tube(b, true, 59.28, x, x + 9, RIVER + 3.5, x % 24 === 3 ? 'magenta' : 'accent');
+  tube(b, true, CHANNEL - 0.05, -P, P, RIVER - 0.4, 'cyan');
 
   // Street lamps along the roads and the station's back street; bollards on the river walk.
   for (const [x, y, z, dx, dz] of [[-5.3, KERB, -30, 1.4, 0], [-5.3, KERB, -52, 1.4, 0], [5.3, KERB, -42, -1.4, 0],
@@ -1079,13 +1150,13 @@ function edges(b: LevelBuilder) {
   b.box(46, 0, GINZA_Z, 4, F3 - 0.8, 4, base);
   b.box(46, F3 + 3.6, GINZA_Z, 4, 20 - F3 - 3.6, 4, base);
   windowBands(b, [44, 4, 60, EDGE], 2.4, 20, 3.4, ['e']);
-  screen(b, 'w', 44, 10, 28, 8, 7, 'boss');
-  screen(b, 'w', 44, -40, -22, 6, 6, 'water');
+  screen(b, 'w', 44, 10, 28, 8, 7, 'violet');
+  screen(b, 'w', 44, -40, -22, 6, 6, 'cyan');
   // The billboards that look down on the crossing from the roofs round it.
-  billboard(b, 'w', 44.5, -56, -40, 16, 6, 'hot');
+  billboard(b, 'w', 44.5, -56, -40, 16, 6, 'magenta');
   billboard(b, 'n', 16.5, -50, -36, 16, 5.5, 'accent');
-  billboard(b, 'e', -52.5, -12, 0, 14, 6, 'foliage');
-  billboard(b, 's', -24.5, -58, -46, 13, 5, 'boss');
+  billboard(b, 'e', -52.5, -12, 0, 14, 6, 'cyan');
+  billboard(b, 's', -24.5, -58, -46, 13, 5, 'violet');
   for (const sign of [-1, 1]) b.collider(sign * (P + 1.5), -4, 0, 1, 64, 2 * P + 10, { noNav: true, noShoot: true, noGrapple: true });
   for (const sign of [-1, 1]) b.collider(0, -4, sign * (P + 1.5), 2 * P + 10, 64, 1, { noNav: true, noShoot: true, noGrapple: true });
   b.collider(0, 60, 0, 2 * P + 20, 6, 2 * P + 20, { noNav: true, noGrapple: true });
@@ -1098,8 +1169,19 @@ function edges(b: LevelBuilder) {
  */
 function skyline(b: LevelBuilder) {
   const solid: THREE.BufferGeometry[] = [], glass: THREE.BufferGeometry[] = [], lights: THREE.BufferGeometry[] = [];
+  const neon: Record<'magenta' | 'cyan' | 'violet', THREE.BufferGeometry[]> = { magenta: [], cyan: [], violet: [] };
+  const colours = ['magenta', 'cyan', 'violet'] as const;
+  let k = 0;
   const tower = (x: number, z: number, w: number, d: number, h: number, base = 0, bands = 4) => {
     solid.push(new THREE.BoxGeometry(w, h, d).translate(x, base + h / 2, z));
+    // Cyberpunk towers: neon up the two corners nearest the map, and a giant ad on the face that looks at it.
+    const sx = -Math.sign(x) || 1, sz = -Math.sign(z) || 1, edge = colours[k++ % 3]!, ad = colours[k % 3]!;
+    for (const [cx, cz] of [[x + sx * (w / 2 + 0.2), z - sz * (d / 2 + 0.2)], [x - sx * (w / 2 + 0.2), z + sz * (d / 2 + 0.2)], [x + sx * (w / 2 + 0.2), z + sz * (d / 2 + 0.2)]]) {
+      neon[edge].push(new THREE.BoxGeometry(0.5, h, 0.5).translate(cx!, base + h / 2, cz!));
+    }
+    const facesX = Math.abs(x) > Math.abs(z), size = Math.min(facesX ? d : w, 24) * 0.7, adH = Math.min(h * 0.22, 26);
+    neon[ad].push((facesX ? new THREE.BoxGeometry(0.3, adH, size) : new THREE.BoxGeometry(size, adH, 0.3))
+      .translate(facesX ? x + sx * (w / 2 + 0.3) : x, base + h * 0.55, facesX ? z : z + sz * (d / 2 + 0.3)));
     for (let y = base + bands, k = 0; y + 2 < base + h; y += bands, k++) {
       (litBand(x, z, k, 0) ? lights : glass).push(new THREE.BoxGeometry(w + 0.1, 2.2, d + 0.1).translate(x, y + 1.1, z));
     }
@@ -1123,4 +1205,5 @@ function skyline(b: LevelBuilder) {
   b.mesh(merge(solid), [0, 0, 0], { mat: 'blockAlt', material: 'concrete', noCollide: true, separate: true, moving: true, tint: 0xe6eaee });
   b.mesh(merge(glass), [0, 0, 0], { tone: TONE.DARK, material: 'glass', noCollide: true, separate: true, moving: true });
   b.mesh(merge(lights), [0, 0, 0], { ...LIT_WINDOW, separate: true, moving: true });
+  for (const mat of colours) b.mesh(merge(neon[mat]), [0, 0, 0], { mat, noCollide: true, material: 'plastic', separate: true, moving: true, glow: NEON });
 }

@@ -6,7 +6,7 @@ import { FOG_UNIFORMS, fogAt, setAtmosphere } from './atmosphere';
 import { GRADE, LIGHT, SURF } from './palette';
 import { Composite, RIG_DEPTH } from './postfx';
 import {
-  BAKE_UNIFORMS, GRID_UNIFORMS, OPERATOR_AO, casterGroups, fixUv, hiddenMat, levelDepthMat, realMat, realMaterials, setAoAlpha, signsMat, skyMat, standInGrid,
+  BAKE_UNIFORMS, GRID_FLOOR, GRID_UNIFORMS, GRID_VIEW_FLOOR, OPERATOR_AO, casterGroups, fixUv, hiddenMat, levelDepthMat, realMat, realMaterials, setAoAlpha, signsMat, skyMat, standInGrid,
   standInLightmap, standInMaps, surfMat, glowMat, wearMaps,
 } from './materials';
 import { BAKE_FILE, bakeFor, bakedTriangles, wearLightmapUVs } from './lightmap';
@@ -879,6 +879,10 @@ export class Renderer {
     this.post.setGrade((realistic ? mood.realistic?.grade : undefined) ?? mood.grade ?? GRADE.neutral);
     this.post.setExposure(realistic ? REAL_EXPOSURE * 2 ** (mood.realistic?.exposure ?? 0) : 1);
     signsMat().emissiveIntensity = realistic ? mood.realistic?.signGlow ?? 0 : 0;
+    const fill = realistic ? mood.realistic?.fill ?? 1 : 1;
+    GRID_UNIFORMS.probeGridFloor.value = GRID_FLOOR * fill;
+    GRID_UNIFORMS.probeGridViewFloor.value = GRID_VIEW_FLOOR * fill;
+    GRID_UNIFORMS.probeGridViewFill.value = fill;
     const fogColor = this.scene.fog instanceof THREE.Fog ? this.scene.fog.color : null;
     if (sky) {
       const { sun, sh, fog: horizon, background } = sky.data;
