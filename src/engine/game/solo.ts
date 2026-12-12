@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, choose, rand, shuffle, wrapAngle } from '../util';
+import { clamp, choose, rand, wrapAngle } from '../util';
 import { TYPES, BOSS_ORDER } from '../enemies/index';
 import type { EnemyKind, HitInfo, Target } from '../types';
 import type { EnemyRecord } from '../enemies/index';
@@ -8,6 +8,7 @@ import { ROSTER, MUTATIONS, mutationCount, nextSpawn } from '../enemies/progress
 import { validBossPerch } from '../level/boss-perch';
 import { COOP, coopScale } from './coop-rules';
 import { LAST_FEW, showStragglers, stragglerMark, type StragglerMark } from './stragglers';
+import { deal } from './daily';
 import { Survival } from './survival';
 import { createExecution } from './execution';
 const MODS: ReadonlyArray<readonly [string, number, number]> = [
@@ -69,7 +70,8 @@ export function createSolo(app: App): SoloApi {
     enemies.setMutations(n);
     const mutation = n >= 31 && (n - 31) % 5 === 0 && n <= 46 ? MUTATIONS[mutationCount(n) - 1] : undefined;
     const allowed = bossWave || n < 4 ? 1 : n < 6 ? 3 : 4;
-    const mod = MODS[Math.floor(rand(0, allowed))];
+    const random = run.random(n, 3);
+    const mod = MODS[Math.floor(random() * allowed)];
     const name = mod?.[0] ?? '';
     const speed = mod?.[1] ?? 1;
     const damage = mod?.[2] ?? 1;
@@ -79,6 +81,7 @@ export function createSolo(app: App): SoloApi {
     enemies.mods.speed = Math.min(speed * endless, speed * 1.6);
     enemies.mods.damage = Math.min(damage * endless, damage * 1.6);
     intro.label = endless > 1 ? `${name ? `${name} · ` : ''}+${Math.round((Math.min(endless, 1.6) - 1) * 100)}%` : name;
+    if (run.daily) intro.label = ['DAILY ' + n + '/5', intro.label].filter(Boolean).join(' · ');
     ctx.hud.setModifier(intro.label);
     gs.maxAlive = Math.min(Math.min(4 + Math.floor(0.8 * n) + (swarm ? 3 : 0), swarm ? 20 : 16) + scale.alive, COOP.ALIVE_CAP);
     const count = Math.round((bossWave ? Math.min(6 + n, 14) : Math.round(Math.min(4 + 1.7 * n, 28) * (swarm ? 1.35 : 1))) * scale.count);
@@ -88,7 +91,7 @@ export function createSolo(app: App): SoloApi {
     const total = pool.reduce((sum, [, w]) => sum + w, 0);
     const draw: string[] = [];
     for (let i = 0; i < count; i++) {
-      let roll = rand(0, total);
+      let roll = random() * total;
       let selected: string = pool[0]?.[0] ?? 'grunt';
       for (const [type, weight] of pool) { roll -= weight; if (roll < 0) { selected = type; break; } }
       draw.push(selected);
@@ -98,7 +101,7 @@ export function createSolo(app: App): SoloApi {
     for (const type of draw) left.set(type, (left.get(type) ?? 0) + 1);
     while (left.size) {
       for (const [type, remaining] of [...left]) {
-        const pack = Math.min(remaining, Math.round(rand(2, 3)));
+        const pack = Math.min(remaining, Math.round(2 + random()));
         for (let i = 0; i < pack; i++) gs.queue.push(type);
         if (remaining - pack > 0) left.set(type, remaining - pack); else left.delete(type);
       }
@@ -114,7 +117,7 @@ export function createSolo(app: App): SoloApi {
       `${ctx.hud.key('grenade')} lobs a grenade · pickups give you more`,
       `${ctx.hud.key('dash')} in the air dashes · ${ctx.hud.key('jump')} on a wall jumps off it`,
     ];
-    if (run.site >= 0) ctx.hud.tip('OPTIONAL · stay by the yellow relay for 2s before wave clear · +500 base score', 7);
+    if (run.site >= 0) ctx.hud.tip(run.tip, 7);
     else if (n <= 5) {
       const tip = tips[n - 1];
       if (tip !== undefined) ctx.hud.tip(tip, 7);
@@ -125,7 +128,7 @@ export function createSolo(app: App): SoloApi {
       // Prefer vacant sites. Only reuse a marker once every site has been dealt.
       const occupied = (site: THREE.Vector3) => app.pickups.items.some(p =>
         Math.abs(p.baseY - site.y - 0.6) < 1 && Math.hypot(site.x - p.mesh.position.x, site.z - p.mesh.position.z) < 1);
-      const order = shuffle(sites.slice()).sort((a, b) => Number(occupied(a)) - Number(occupied(b)));
+      const order = deal(sites.slice(), random).sort((a, b) => Number(occupied(a)) - Number(occupied(b)));
       for (let i = 0; i < 7 + scale.pickups; i++) app.pickups.spawn(i % 7 < 5 ? 'ammo' : 'health', order[i % order.length]!);
     }
     ctx.hud.setWave(n, enemies.alive + gs.queue.length);
@@ -200,16 +203,18 @@ export function createSolo(app: App): SoloApi {
         if (type === 'aimbot' && !validBossPerch(ctx)) type = 'boss';
         const e = enemies.spawn(type, spawnPosition(type));
         if (e === null) return;
-        if (e.stats.boss) { e.hp = e.maxHp = Math.round(e.stats.hp * (1 + 0.35 * Math.floor((gs.wave - 5) / 15)) * scale.bossHp); onBoss(e); }
+        if (e.stats.boss) { e.hp = e.maxHp = Math.round(e.stats.hp * (1 + 0.35 * Math.floor((gs.wave - 5) / 15)) * scale.bossHp); onBoss(e); run.phase = 1; }
       }
     }
     if (!gs.queue.length && enemies.alive === 0) {
-      gs.intermission = 8;
+      gs.intermission = gs.wave % 5 === 0 ? 12 : 8;
       run.clear();
-      ctx.hud.tip('', 0);
+      if (gs.wave === 1) ctx.hud.tip('Step onto a striped lift to ride up · sprint through wooden barricades', 7);
+      else ctx.hud.tip('', 0);
       ctx.hud.message(`WAVE ${gs.wave} CLEARED`, `catch your breath · +${200 * gs.wave}`, 2.5);
       app.addScore(200 * gs.wave); ctx.audio.waveClear(); player.heal(40);
       // A cleared boss wave unlocks a start at the wave after it.
+      if (run.daily && gs.wave === 5) { run.extract(); return; }
       if (gs.wave % 5 === 0 && gs.wave > app.settings.checkpoint) {
         app.saveCheckpoint(gs.wave); ctx.hud.kill(`CHECKPOINT · WAVE ${gs.wave + 1}`);
       }
@@ -225,7 +230,7 @@ export function createSolo(app: App): SoloApi {
   function reward(e: EnemyRecord, info: HitInfo = {}, overkill = false): void {
     const player = ctx.player;
     if (player === null) return;
-    gs.kills++; gs.combo++; gs.comboT = 3.5 + run.ranks.rhythm;
+    gs.kills++; gs.combo++; gs.comboT = 3.5 + run.ranks.rhythm + (run.ranks.chain && run.ranks.rhythm ? 2 : 0);
     run.streak = Math.max(run.streak, gs.combo);
     // Plain kills only move the score; the feed is for the special ones.
     let points = e.stats.score, label: string | null = e.stats.boss ? e.stats.name : null;
@@ -240,9 +245,11 @@ export function createSolo(app: App): SoloApi {
     if (info.source === 'fall') label = 'FELL OFF THE MAP';
     // An execution's dash leaves the ground; that is not an air kill.
     else if (!player.body.onGround && info.source !== 'deflect' && info.source !== 'focus') {
-      if (run.ranks.boost) player.heal(run.ranks.boost * 5);
+      if (run.ranks.vault) player.dashCd = 0;
+      if (run.ranks.boost) player.heal(run.ranks.boost * 5 + (run.ranks.dash ? 5 : 0));
       points += 40; label = label ? `${label} · AIRBORNE` : 'AIRBORNE';
     }
+    if (run.ranks.chain && gs.combo % 5 === 0) { points += 150; label = 'HEADLINER'; }
     app.addScore(points, label); ctx.audio.kill(Boolean(info.crit || e.stats.boss));
   }
   function drop(e: EnemyRecord): void {

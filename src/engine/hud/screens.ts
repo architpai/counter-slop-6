@@ -13,7 +13,7 @@ import type { OnlineMode, Team } from '../game/team-rules';
  * keys its handler table off exactly this set, so a typo here is a dead button.
  */
 export const UI_ACTIONS = [
-  'start', 'online', 'back', 'quickPlay', 'create', 'join', 'joinCode',
+  'start', 'daily', 'extract', 'online', 'back', 'quickPlay', 'create', 'join', 'joinCode',
   'visibility', 'name', 'pickMap', 'onlineMode', 'team', 'mainMenu', 'startMatch',
   'leave', 'leaveMatch', 'sens', 'touchSens', 'resume', 'acogSens', 'sniperSens', 'optic', 'r4cOptic', 'loadout', 'loadoutSet', 'training', 'upgrade', 'mix', 'invert', 'music', 'gore',
   'gfxPreset', 'gfx', 'gfxFps', 'gfxReset', 'gfxLower',
@@ -76,6 +76,8 @@ export interface LookModel {
   gfx: GfxModel;
 }
 export interface MainModel extends LookModel, WeaponSettingsModel {
+  daily?: import('../game/daily').Daily;
+  results?: import('../game/daily').Result[];
   best: number; checkpoint: number; startWave: number; mapKey: string;
   maps: MapChoice[];
 }
@@ -92,7 +94,8 @@ export interface OnlineModel { name: string; isPublic: boolean; status: string; 
                                code: string; mode?: OnlineMode }
 export interface PauseModel extends LookModel, WeaponSettingsModel { wave: number; score: number; training: boolean }
 export interface MenuModel extends LookModel, WeaponSettingsModel, OnlineInfo { code: string; rows: BoardRow[] }
-export interface DeadModel   { waves: number; cleared?: number; seconds?: number; streak?: number; relays?: number; kills: number; score: number; best: number;
+export interface DeadModel   { extracted?: boolean; bonus?: number; daily?: boolean; specialties?: string[];
+                               waves: number; cleared?: number; seconds?: number; streak?: number; objectives?: number; kills: number; score: number; best: number;
                                newBest: boolean; checkpoint: number; startWave: number;
                                confirmKey: string }
 export interface OverModel extends OnlineInfo { youWin: boolean; winnerName: string; rows: BoardRow[] }

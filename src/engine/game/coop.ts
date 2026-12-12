@@ -40,6 +40,7 @@ export interface CoopApi {
   joined(id: string): void;
   /** Once a frame while the run is live, with real frame time. */
   update(dt: number): void;
+  extract(): void;
   reset(): void;
 }
 
@@ -86,6 +87,15 @@ export function createCoop(app: App): CoopApi {
     return blocked ? start.clone() : p;
   }
 
+  function mirrorWorld(s: CoopState): void {
+    const run = app.solo.run;
+    run.site = s.site; run.progress = s.progress; run.objective = s.objective;
+    run.event = s.event; run.phase = s.phase; run.stage = s.stage;
+    run.contested = s.contested; run.doors = s.doors; run.liftTime = s.liftTime; run.objectives = s.completed;
+    if (Math.abs(run.clock - s.clock) > 0.4) run.clock = s.clock;
+    else run.clock += (s.clock - run.clock) * 0.2;
+  }
+
   function begin(next: CoopState, index: number): void {
     state = structuredClone(next); mySlot = index; syncT = snapT = 0; sent = ''; pending = 0;
     spawned.length = 0; shots = []; hits = []; scoresDirty = false; resting = null; aiming = false;
@@ -95,7 +105,7 @@ export function createCoop(app: App): CoopApi {
     announced = state.inter > 0 || (net.id !== null && state.dead.includes(net.id)) ? state.wave : 0;
     gs.wave = state.wave; gs.score = state.score; gs.intermission = state.inter;
     hud.setWave(state.wave, state.left); hud.setScore(state.score, 0);
-    if (!net.isHost) { app.solo.run.site = state.site; app.solo.run.progress = state.progress; }
+    if (!net.isHost) mirrorWorld(state);
     if (net.isHost) { if (state.inter <= 0) app.solo.startWave(state.wave); sync(); }
   }
 
@@ -104,7 +114,10 @@ export function createCoop(app: App): CoopApi {
     const s = state, enemies = ctx.enemies;
     if (s === null || enemies === null || !net.isHost) return;
     s.wave = Math.max(1, gs.wave); s.left = enemies.alive + gs.queue.length; s.inter = Math.max(0, Math.min(60, gs.intermission));
-    s.site = app.solo.run.site; s.progress = app.solo.run.progress;
+    const run = app.solo.run;
+    s.site = run.site; s.progress = run.progress; s.objective = run.objective;
+    s.event = run.event; s.phase = run.phase; s.stage = run.stage; s.contested = run.contested;
+    s.clock = round2(run.clock); s.liftTime = round2(run.liftTime); s.doors = run.doors; s.completed = run.objectives;
     s.score = Math.max(0, Math.round(gs.score));
     s.label = app.solo.intro.label.slice(0, 96); s.sub = app.solo.intro.sub.slice(0, 96);
     s.speed = enemies.mods.speed; s.damage = enemies.mods.damage;
@@ -115,7 +128,7 @@ export function createCoop(app: App): CoopApi {
       resting = rest;
     }
     // Send the launch unlock immediately so the whole team can use it on the same jump.
-    const edge = `${s.wave}/${s.inter > 0}/${s.progress === 1}/${s.dead.join()}`;
+    const edge = `${s.wave}/${s.doors}/${s.liftTime > 0}/${s.stage}/${s.phase}/${s.inter > 0}/${s.progress === 1}/${s.dead.join()}`;
     if (syncT > 0 && edge === sent) return;
     syncT = COOP.SYNC; sent = edge;
     net.send('coop', s);
@@ -190,8 +203,11 @@ export function createCoop(app: App): CoopApi {
     s.dead.push(id); sent = '';
   }
   function isDown(id: string): boolean { return state !== null && state.dead.includes(id); }
-  function finish(): void {
-    const result = { id: 'coop', name: `WAVE ${gs.wave}` };
+  function extract(): void {
+    if (directing() && gs.intermission > 0 && gs.wave % 5 === 0) finish(true);
+  }
+  function finish(extracted = false): void {
+    const result = { id: 'coop', name: extracted ? 'EXTRACTED' : `WAVE ${gs.wave}` };
     // The last state first, so every result screen shows the final score.
     sent = ''; sync();
     net.send('end', result); app.ffa.endMatch(result);
@@ -307,14 +323,14 @@ export function createCoop(app: App): CoopApi {
   function waveStart(s: CoopState): void {
     const player = ctx.player;
     app.solo.run.select(0);
-    if (s.site >= 0) hud.tip('OPTIONAL · stay by the yellow relay for 2s · +500 team base score', 7);
+    if (s.site >= 0) hud.tip(app.solo.run.tip, 7);
     hud.message(`WAVE ${s.wave}`, s.sub, s.wave % 5 === 0 ? 3 : 2.6); ctx.audio.wave();
     ctx.enemies?.setMutations(s.wave);
     if (player !== null) player.grenades = Math.min(player.maxGrenades, player.grenades + 1);
   }
   function waveClear(s: CoopState): void {
     hud.message(`WAVE ${s.wave} CLEARED`, 'catch your breath', 2.5); ctx.audio.waveClear();
-    hud.tip('', 0);
+    hud.tip(s.wave % 5 === 0 ? 'The host can extract the team during this break' : '', s.wave % 5 === 0 ? 6 : 0);
     app.solo.run.clear();
     ctx.player?.heal(40);
     if (s.wave % 5 === 0 && s.wave > app.settings.checkpoint) { app.saveCheckpoint(s.wave); hud.kill(`CHECKPOINT · WAVE ${s.wave + 1}`); }
@@ -322,12 +338,9 @@ export function createCoop(app: App): CoopApi {
   function apply(prev: CoopState, s: CoopState): void {
     const enemies = ctx.enemies;
     const run = app.solo.run;
-    run.site = s.site; run.progress = s.progress;
-    if (s.progress === 1 && prev.progress < 1) {
-      run.relays++;
-      hud.tip('RELAY ONLINE · jump from the green ring for a boosted launch', 4);
-      ctx.audio.waveClear();
-    }
+    mirrorWorld(s);
+    if (s.completed > prev.completed) run.completed();
+    if (s.phase === 2 && prev.phase !== 2) run.announcePhase();
     gs.wave = s.wave; gs.intermission = s.inter;
     // The team score only grows, and this peer's uncounted points are already on its HUD.
     gs.score = Math.max(gs.score, s.score + pending);
@@ -379,5 +392,5 @@ export function createCoop(app: App): CoopApi {
     if (ctx.enemies !== null) ctx.enemies.mirror = false;
   }
 
-  return { active, directing, players, get state() { return state; }, begin, slot, info, points, onKill, hurt, push, down, isDown, left, admit, joined, update, reset };
+  return { active, directing, extract, players, get state() { return state; }, begin, slot, info, points, onKill, hurt, push, down, isDown, left, admit, joined, update, reset };
 }

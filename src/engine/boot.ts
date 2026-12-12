@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { MIX_DEFAULTS, type Mix } from './hud/screens';
 import { clamp, randInt, store, SKEY } from './util';
+import { installDistrict } from './game/district';
 import { installWeather } from './render/weather';
 import { installWindows } from './render/windows';
 import { beaconRing } from './render/beacon';
@@ -18,6 +19,7 @@ import { figureTemplate } from './render/figure';
 import { EnemyManager } from './enemies/index';
 import { Player } from './player/index';
 import { makeGameState } from './game/state';
+import { dailyChallenge } from './game/daily';
 import { scoreMultiplier } from './game/survival';
 import { createSolo } from './game/solo';
 import { CHARGE_FULL, EXEC_SLOW } from './game/execution';
@@ -108,7 +110,7 @@ export interface App {
   setMusic(on: boolean): void;
   resetRun(): void;
   beginCommon(): void;
-  beginSolo(): void;
+  beginSolo(daily?: boolean): void;
   beginTraining(): void;
   setStartWave(n: number): void;
   pause(): void;
@@ -210,6 +212,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     return Number.isInteger(n) && n >= 1 ? n : 1;
   })();
 
+  let district: ReturnType<typeof installDistrict> = null;
   let weather: ReturnType<typeof installWeather> = null;
   let windows: ReturnType<typeof installWindows> | null = null;
   let panes: Level['breakables'] = [];
@@ -231,9 +234,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     nav.build();
     const bossNav = new NavGrid(world, level.bounds, 1, BOSS_CLEARANCE, BOSS_HEADROOM);
     bossNav.build();
-    weather?.dispose(); windows?.dispose();
+    district?.dispose(); weather?.dispose(); windows?.dispose();
     weather = installWeather(scene, world, level);
     panes = placeWindows(level, world);
+    district = installDistrict(scene, world, level);
     windows = panes.length ? installWindows(scene, panes) : null;
     audio.setTune(resolved);
     return { level, nav, bossNav };
@@ -417,6 +421,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   app.resetRun = () => {
     if (ctx.level.breakables.some(b => !b.alive && b.kind !== 'window')) loadLevel(loadedArena, loadedKey, true);
     else restoreWindows(panes, world);
+    district?.reset();
     app.solo.run.reset();
     enemies.clear(); enemies.mirror = false; effects.clear(); app.pickups.clear();
     // Co-op is PvE: it keeps the solo health values.
@@ -440,10 +445,14 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (settings.music && !audio.musicPlaying) audio.music(true);
     hud.hideScreen(); hud.setGameplayVisible(true); gs.menu = false;
   };
-  app.beginSolo = () => {
+  app.beginSolo = (daily = false) => {
     const reset = gs.mode !== 'solo' || gs.state === 'start' || gs.state === 'dead';
-    gs.mode = 'solo'; loadLevel(false, settings.mapKey); app.beginCommon();
-    if (reset) { app.resetRun(); app.solo.startWave(devWave > 1 ? devWave : settings.startWave); }
+    const challenge = daily || (gs.state === 'dead' && app.solo.run.daily) ? dailyChallenge() : reset ? null : app.solo.run.daily;
+    gs.mode = 'solo'; loadLevel(false, challenge?.map ?? settings.mapKey); app.beginCommon();
+    if (reset) {
+      app.resetRun(); app.solo.run.daily = challenge;
+      app.solo.startWave(challenge ? 1 : devWave > 1 ? devWave : settings.startWave);
+    }
     gs.state = 'play';
   };
   // A run can start at wave 1, or at the wave after a cleared boss wave. Anything else is refused.
@@ -554,7 +563,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   const up = new Vector3(0, 1, 0);
   let roomCheck = 0;
   let lockTipT = 0.5, healT = 2, boardLatch = false;
-  const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0 };
+  const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0, dusk: 0, outage: 0, storm: 0 };
 
   function step(nowMs: number): void {
     const dt = Math.min(0.05, (nowMs - lastStep) / 1000);
@@ -564,6 +573,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     const run = app.solo.run;
     const selected = input.upgradeChoice(gs.state === 'play' && !gs.menu ? run.offer.length : 0);
     if (selected >= 0) run.select(selected);
+    if (run.canExtract && input.extractPressed()) run.extract();
 
     const { state } = gs;
     const confirm = input.pressed('jump') || input.pressed('confirm');
@@ -613,6 +623,11 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
       if (gs.state === 'play' && (gs.mode === 'solo' || app.coop.active())) {
         run.seconds += dt;
         if (player.dashCd > 0) player.dashCd -= sdt * 0.2 * run.ranks.dash;
+      }
+      if (gs.mode === 'solo' || app.coop.active()) {
+        const elapsed = app.coop.active() ? dt : sdt;
+        run.clock += elapsed;
+        district?.update(ctx, run, elapsed);
       }
       player.launchReady = run.progress === 1 && run.inRange(player);
       player.update(sdt);
@@ -671,6 +686,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
       else { hud.setBoss(null); gs.boss = null; }
     }
     app.solo.markStragglers();
+    hud.setEvac(run.canExtract ? run.bonus : 0);
     run.marker();
     const training = gs.mode === 'training';
     const point = training ? app.training.next : ctx.level.pickups[run.site];
@@ -684,7 +700,21 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     // Hidden for this render only: hit tests skip a hidden figure.
     const watched = app.ffa.watchedFigure();
     if (watched) watched.visible = false;
-    renderer.cloudCover = weather?.update(gs.time, renderer.exposure, quality.values.look === 'realistic', gs.wave, run.progress) ?? 0;
+    const inRun = (gs.mode === 'solo' || app.coop.active()) && (game.playing() || gs.state === 'pause');
+    const alarm = inRun && (run.event === 'blackout' || run.event === 'lockdown');
+    const blend = inRun && run.clock > 0.1 ? Math.min(1, dt * 2) : 1;
+    fx.outage += ((alarm ? run.event === 'blackout' ? 1 : 0.4 : 0) - fx.outage) * blend;
+    fx.storm += ((inRun && run.event === 'storm' ? 1 : 0) - fx.storm) * blend;
+    fx.dusk = inRun ? (1 - Math.cos(run.clock * Math.PI / 100)) / 2 : 0;
+    if (inRun) {
+      const label = app.coop.active() && !net.isHost ? app.coop.state?.label : app.solo.intro.label;
+      const event = run.event === 'clear' ? '' : run.event.toUpperCase();
+      hud.setModifier(gs.intermission > 0 ? '' : [label, event].filter(Boolean).join(' · '));
+    }
+    district?.light(renderer.exposure, alarm, run.clock);
+    const clouds = weather?.update(gs.time, renderer.exposure, quality.values.look === 'realistic', gs.wave, run.progress, fx.storm) ?? 0;
+    renderer.cloudCover = Math.max(clouds, fx.dusk * 2.7, fx.storm * 2.1, fx.outage * 2.9);
+    renderer.outage = fx.outage;
     windows?.update(gs.time, renderer.exposure, game.playing());
     renderer.relaySignal = run.progress;
     renderer.render(gs.time, fx);
@@ -759,7 +789,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     world.clear();
     hud.dispose();
     ring.dispose();
-    weather?.dispose(); windows?.dispose();
+    district?.dispose(); weather?.dispose(); windows?.dispose();
     renderer.dispose();
   }
 

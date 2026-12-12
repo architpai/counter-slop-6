@@ -57,12 +57,55 @@ try {
     g.player.takeDamage(10000); g.gs.deathT = 2;
   });
   await page.waitForFunction(() => window.__game.gs.state === 'dead');
-  assert.match(await page.locator('.screen-stats').textContent(), /reached wave 3 · 1 cleared this run.*relays 1/);
+  assert.match(await page.locator('.screen-stats').textContent(), /reached wave 3 · 1 cleared this run.*objectives 1/);
   await page.locator('[data-act="start"]').click();
   assert.deepEqual(await page.evaluate(() => {
     const { player, gs } = window.__game;
     return [player.regenRate, player.regenDelay, player.launchReady, gs.score, gs.wave];
   }), [11, 4.5, false, 0, 1]);
+  // Finish a normal boss wave and bank the bonus with the keyboard.
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.jumpToWave(5); g.gs.queue.length = 0;
+  });
+  await page.locator('.extract').waitFor();
+  await page.keyboard.down('Digit4');
+  await page.getByRole('heading', { name: 'EXTRACTED' }).waitFor();
+  await page.keyboard.up('Digit4');
+  await page.locator('[data-act="mainMenu"]').click();
+  await page.getByRole('button', { name: 'daily', exact: true }).click();
+  await page.locator('[data-act="daily"]').click();
+  const lineup = () => page.evaluate(() => {
+    const g = window.__game;
+    g.gs.spawnT = 100;
+    return [g.level.key, g.gs.wave, ...g.gs.queue];
+  });
+  const first = await lineup();
+  assert.equal(first[1], 1);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.pause(); g.resume();
+    g.player.takeDamage(10000); g.gs.deathT = 2;
+  });
+  await page.waitForFunction(() => window.__game.gs.state === 'dead');
+  await page.locator('[data-act="start"]').click();
+  assert.deepEqual(await lineup(), first);
+  for (let wave = 1; wave <= 5; wave++) {
+    await page.waitForFunction(n => window.__game.gs.wave === n, wave);
+    await page.evaluate(() => { window.__game.gs.queue.length = 0; });
+    if (wave < 5) {
+      await page.waitForFunction(() => window.__game.gs.intermission > 0);
+      await page.keyboard.down('Enter');
+      await page.waitForFunction(n => window.__game.gs.wave === n + 1, wave);
+      await page.keyboard.up('Enter');
+    }
+  }
+  await page.getByRole('heading', { name: 'EXTRACTED' }).waitFor();
+  assert.match(await page.locator('.screen-stats').textContent(), /Extraction bonus earned 1000/);
+  await page.locator('[data-act="mainMenu"]').click();
+  await page.getByRole('button', { name: 'daily', exact: true }).click();
+  assert.equal(await page.locator('.daily-row').count(), 2);
+  assert.match(await page.locator('.daily-row').first().textContent(), /EXTRACTED/);
   await page.evaluate(() => window.__game.beginTraining());
   for (const [gate, xyz] of [[0, [0, 0, 17]], [1, [-32, 4, 21]], [2, [32, 1, 19]], [3, [32, 2, 24]], [4, [0, 0, 10]]]) {
     await page.evaluate(pos => {
@@ -94,11 +137,13 @@ try {
     const g = window.__game;
     g.jumpToWave(5); g.gs.queue.length = 0;
   });
-  await mobile.locator('.upgrade-offer button').last().tap();
+  await mobile.locator('.upgrade-offer .rare').tap();
   await mobile.waitForFunction(() => window.__game.hud.killFeed.some(row => row.text.includes('RANK 1')));
-  assert.equal(await mobile.locator('.upgrade-offer').count(), 0);
+  assert.equal(await mobile.locator('.upgrade-offer > div').count(), 0);
+  await mobile.locator('.extract').tap();
+  await mobile.getByRole('heading', { name: 'EXTRACTED' }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Passed relay, launch, upgrade input, recap, restart, training circuit, mobile choice and saved settings');
+  console.log('Passed relay, launch, upgrades, recap, retry, daily extraction and standings, training, mobile extraction and saved settings');
 } finally {
   await browser.close();
   server.close();

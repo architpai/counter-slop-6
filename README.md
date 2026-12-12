@@ -32,12 +32,15 @@ A tactical survival shooter, allegedly. Runs in the browser, no install.
 
 ## Survival and training
 
-- On waves 2 and 4 of each five-wave cycle, look for a yellow relay. Stay in the ring for two seconds for 500 base points. Jump from the green ring for extra height until the wave ends. In co-op, one player can activate it for the team.
-- After clearing waves 2 and 5 of each cycle, choose an upgrade for the rest of the run. Press 1, 2 or 3, use D-pad left, down or right, or tap a card. Skipping the break or letting time run out picks the first card. Each player chooses independently.
-- Clearing a boss unlocks the next wave as a starting point. Upgrades reset on a new run, including a checkpoint start.
+- Each five-wave cycle has three optional objectives. Hold the relay on wave 2, collect both supply caches on wave 3, then restore power or defend a generator on wave 4. Finishing an objective clears the event and turns the ring green. Jump from it for extra height until the wave ends.
+- Step onto a striped lift to ride it up. Shutters open on approach and respond more slowly in lockdown. Sprint through wooden partitions and benches to clear a path for everyone. Damage persists until the run ends.
+- Watch the light change as the day passes. Storms, blackouts and lockdowns can interrupt a wave. Each boss changes behavior at half health.
+- After clearing waves 2 and 5 of each cycle, choose an upgrade for the rest of the run. Press 1, 2 or 3, use D-pad left, down or right, or tap a card. Skipping the break or letting time run out picks the first card. Each player chooses independently. Rare cards have one rank. Pair compatible upgrades to unlock Medic, Acrobat or Showtime.
+- After a boss, press 4, use D-pad up or tap Extract within 12 seconds to bank 1,000 points per boss and 250 per objective. In co-op the host decides for the team. Continuing risks the bonus. Clearing a boss in regular survival unlocks the next wave as a starting point. Upgrades reset on a new run, including a checkpoint start.
+- Choose Daily for a five-wave solo challenge. The map, events, enemy lineup and upgrade offers rotate at midnight UTC. Clear the boss to extract automatically. The top five scores are saved on this device.
 - In Training, turn around at spawn and enter the ring to start a timed movement circuit. Follow the rings back to spawn to save your best time on this device.
 
-Online rooms use protocol v4. Everyone should reload the game after updating.
+Online rooms use protocol v5. Everyone should reload the game after updating.
 
 ## Controls
 

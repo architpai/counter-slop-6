@@ -61,3 +61,61 @@ test('weather respects shelter and skips the invisible ceiling, Low and Training
   expect(installWeather(scene, world, { ...level, key: 'training' })).toBeNull();
   disposeLevel(scene,level);
 });
+
+test('each survival map has usable lift stops, responsive shutters and breakable furniture', async () => {
+  const { installDistrict } = await import('@/engine/game/district');
+  const { Survival } = await import('@/engine/game/survival');
+  for (const key of ['house', 'downtown', 'shibuya', 'mexico']) {
+    const scene = new Scene(), world = new World(), level = buildLevel(scene, world, key);
+    placeWindows(level, world);
+    const district = installDistrict(scene, world, level)!;
+    const deck = world.boxes.find(b => b.data.tag === 'lift')!;
+    const gate = world.boxes.find(b => b.data.tag === 'shutter')!;
+    const lift = scene.getObjectByName('Freight lift')!;
+    const body = new Body(new Vector3(100,0,100), 0.35, 1.75);
+    const ctx = { player: { body, alive: true }, remotes: new Map(), net: { active: false } } as unknown as Ctx;
+    const run = new Survival({ ctx } as never);
+    const step = (frames: number) => {
+      for (let i=0; i<frames; i++) {
+        run.clock += 0.05;
+        district.update(ctx,run,0.05);
+      }
+    };
+    const bottom = deck.max.y, closed = gate.min.y;
+    step(90);
+    expect(deck.max.y).toBe(bottom);
+    body.pos.copy(lift.position);
+    step(127);
+    expect(deck.max.y).toBeGreaterThan(bottom + 5);
+    expect(body.pos.y).toBeCloseTo(deck.max.y);
+    expect(world.overlapsBody(body), key).toBe(false);
+    body.pos.y = bottom - 0.22;
+    step(160);
+    expect(deck.min.y).toBeGreaterThanOrEqual(body.pos.y + body.height);
+    body.pos.copy(gate.min).lerp(gate.max, 0.5).y = closed;
+    run.event = 'lockdown';
+    step(7);
+    expect(gate.min.y).toBeLessThan(closed + body.height);
+    step(40);
+    expect(gate.min.y).toBeGreaterThan(closed + body.height);
+    expect(deck.max.y).toBeCloseTo(bottom);
+    body.pos.set(100,0,100);
+    step(45);
+    expect(gate.min.y).toBe(closed);
+    run.event = 'clear';
+    body.pos.copy(gate.min).lerp(gate.max, 0.5).y = closed;
+    step(7);
+    expect(gate.min.y).toBeGreaterThan(closed + body.height);
+    const props = createBreakables({ world } as Ctx, {} as never);
+    for (const kind of ['bench', 'partition']) {
+      const prop = level.breakables.find(b => b.kind === kind)!;
+      expect(level.breakables[prop.id]).toBe(prop);
+      props.breakProp(prop, null, false, true);
+      step(1);
+      expect(world.boxes.includes(prop.box)).toBe(false);
+      expect(prop.group.parent).toBeNull();
+    }
+    district.dispose(); disposeLevel(scene,level);
+    expect(scene.getObjectByName('District')).toBeUndefined();
+  }
+});

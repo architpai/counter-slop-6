@@ -26,7 +26,7 @@
  * The net effect: a frame in which nothing discrete changed costs a handful of
  * `style.setProperty` calls and no React work at all.
  */
-import type { Upgrade } from '../game/survival';
+import type { Card } from '../game/survival';
 import { key as keyLabel } from './labels';
 import type { HudView, SlotView, MobileState } from './view';
 import type { BoardModel, PvpModel, ScreenView, UiAction } from './screens';
@@ -39,7 +39,7 @@ const count = (value: unknown): number => Math.max(0, Math.floor(number(value)))
 
 /** Every independently subscribable slice. One listener set per key. */
 export type HudKey =
-  | 'upgrades' | 'relay' | 'ammo' | 'slots' | 'grenades' | 'health' | 'score' | 'wave' | 'modifier'
+  | 'upgrades' | 'evac' | 'relay' | 'ammo' | 'slots' | 'grenades' | 'health' | 'score' | 'wave' | 'modifier'
   | 'timer' | 'weapon' | 'boss' | 'focus' | 'crosshair' | 'scope' | 'grapple'
   | 'message' | 'tip' | 'killFeed' | 'damage' | 'hitmarker' | 'pvp' | 'board'
   | 'screen' | 'device' | 'mobile' | 'gameplay' | 'breath' | 'execMarks' | 'stragglers' | 'marks' | 'spectate' | 'fps' | 'qualityPrompt';
@@ -72,7 +72,8 @@ export interface HitmarkerState { kill: boolean; crit: boolean; blocked: boolean
 
 /** Snapshot type for each subscription key. */
 export interface HudState {
-  upgrades: readonly Upgrade[] | null;
+  upgrades: readonly Card[] | null;
+  evac: number;
   relay: string | null;
   ammo: AmmoState;
   slots: readonly SlotView[];
@@ -143,7 +144,8 @@ export class HudStore implements HudView {
   #disposed = false;
 
   // ---- slices. Replaced on change, never mutated, so snapshots stay stable.
-  upgrades: readonly Upgrade[] | null = null;
+  upgrades: readonly Card[] | null = null;
+  evac = 0;
   relay: string | null = null;
   ammo: AmmoState = { magazine: '30', reserve: '/120', reloading: false, tally: 30, label: '' };
   slots: readonly SlotView[] = [];
@@ -433,14 +435,19 @@ export class HudStore implements HudView {
     this.#emit('execMarks');
   }
 
-  setUpgrades(offer: readonly Upgrade[] | null): void {
+  setEvac(value: number): void {
+    if (value === this.evac) return;
+    this.evac = value;
+    this.#emit('evac');
+  }
+  setUpgrades(offer: readonly Card[] | null): void {
     if (offer === this.upgrades) return;
     this.upgrades = offer;
     this.#emit('upgrades');
   }
-  setRelay(mark: { x: number; y: number } | null, distance = 0, progress = 0): void {
+  setRelay(mark: { x: number; y: number } | null, distance = 0, progress = 0, name = 'RELAY'): void {
     if (mark) this.#setVar('--relay', `translate(${Math.round(mark.x)}px, ${Math.round(mark.y)}px)`);
-    const label = mark ? (progress > 0 ? `LINKING · ${progress}%` : `RELAY · ${distance}m`) : null;
+    const label = mark ? (progress > 0 ? `${name} · ${progress}%` : `${name} · ${distance}m`) : null;
     if (this.relay === label) return;
     this.relay = label;
     this.#emit('relay');

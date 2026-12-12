@@ -587,8 +587,26 @@ function ScoreRows({ rows, full = false, mode }: { rows: BoardRow[]; full?: bool
 
 // ------------------------------------------------------------------ screens
 
+function DailyPanel({ model, onAction }: { model: MainModel; onAction: Act }) {
+  const daily = model.daily;
+  if (!daily) return null;
+  return <section className="daily-panel" data-ui-block="">
+    <header style={{ backgroundImage: 'linear-gradient(0deg, #101622, #10162217), url(/maps/' + daily.map + '.webp)' }}>
+      <small>DAILY RUN　/　{daily.day} UTC</small>
+      <h2>{model.maps.find(m => m.key === daily.map)?.name}</h2>
+      <b>{daily.event.toUpperCase()} · WAVE 3</b>
+    </header>
+    <p>Clear five waves to extract. Everyone gets the same map, enemy lineup and upgrade pool today.</p>
+    <Button act="daily" text="PLAY DAILY" primary sub="solo · starts at wave 1" onAction={onAction} />
+    <h3>TOP 5　/　THIS DEVICE</h3>
+    {!model.results?.length && <p>No scores today. Set the first one.</p>}
+    {model.results?.map((row, i) => <div key={i} className="daily-row"><b>0{i + 1}</b>
+      <span>{row.name}</span><small>{row.extracted ? 'EXTRACTED' : row.cleared + '/5 CLEARED'}</small><strong>{row.score}</strong></div>)}
+  </section>;
+}
+
 function MainScreen({ model, pad, onAction }: { model: MainModel; pad: boolean; onAction: Act }) {
-  const [page, setPage] = useState<'play' | 'weapons' | 'controls' | 'settings' | null>(null);
+  const [page, setPage] = useState<'play' | 'daily' | 'weapons' | 'controls' | 'settings' | null>(null);
   // Controller-only players can read their controls before the confirm button
   // starts play; explicit mouse/keyboard navigation keeps the chosen page.
   const currentPage = page ?? (pad ? 'controls' : 'play');
@@ -599,7 +617,7 @@ function MainScreen({ model, pad, onAction }: { model: MainModel; pad: boolean; 
     <div className="main-menu" data-page={currentPage}>
       <div className="main-side">
         <nav className="menu-nav" aria-label="Main menu pages" data-ui-block="">
-          {(['play', 'weapons', 'controls', 'settings'] as const).map(item => (
+          {(['play', 'daily', 'weapons', 'controls', 'settings'] as const).map(item => (
             <button type="button" key={item} aria-pressed={currentPage === item} aria-controls="main-menu-content" onClick={() => setPage(item)}>{item}</button>
           ))}
         </nav>
@@ -618,6 +636,7 @@ function MainScreen({ model, pad, onAction }: { model: MainModel; pad: boolean; 
       </div>
       <div id="main-menu-content" className={`menu-page${currentPage === 'play' ? '' : ' menu-sheet'}`}>
         {currentPage === 'play' ? <Maps model={model} onAction={onAction} previews />
+          : currentPage === 'daily' ? <DailyPanel model={model} onAction={onAction} />
           : currentPage === 'controls' ? <>
             <Controls pad={pad} touch={model.touch} />
             {pad ? <p className="screen-footer">Press {model.confirmKey} to start solo</p> : null}
@@ -757,17 +776,19 @@ function DeadScreen({ model, onAction }: { model: DeadModel; onAction: Act }) {
   const waves = count(model.waves);
   return (
     <>
-      <Title text="ELIMINATED" />
+      <Title text={model.extracted ? 'EXTRACTED' : 'ELIMINATED'} sub={model.daily ? 'DAILY RUN' : undefined} />
       <p className="screen-stats">reached wave <b>{waves}</b> · <b>{model.cleared ?? 0}</b> cleared this run · <b>{count(model.kills)}</b> kills · score <b>{count(model.score)}</b> · {model.newBest ? <b>NEW BEST</b> : `best ${count(model.best)}`}<br />
-        {Math.floor((model.seconds ?? 0) / 60)}:{String((model.seconds ?? 0) % 60).padStart(2, '0')} in play · best streak <b>{model.streak ?? 0}</b> · relays <b>{model.relays ?? 0}</b></p>
-      <StartWave model={model} onAction={onAction} />
+        {Math.floor((model.seconds ?? 0) / 60)}:{String((model.seconds ?? 0) % 60).padStart(2, '0')} in play · best streak <b>{model.streak ?? 0}</b> · objectives <b>{model.objectives ?? 0}</b>
+        {!!model.bonus && <><br />{model.extracted ? 'Extraction bonus earned' : 'Unclaimed bonus'} <b>{model.bonus}</b></>}
+        {!!model.specialties?.length && <><br />{model.specialties.join(' · ')}</>}</p>
+      {!model.daily && <StartWave model={model} onAction={onAction} />}
       {/* A click on the background no longer restarts: a player still firing as they die would skip this screen. */}
       <div className="screen-actions" data-ui-block="">
-        <Button act="start" text="RESTART" primary sub={`at wave ${count(model.startWave)}`} onAction={onAction} />
+        <Button act="start" text={model.daily ? "RETRY DAILY" : "RESTART"} primary sub={`at wave ${model.daily ? 1 : count(model.startWave)}`} onAction={onAction} />
         <Button act="mainMenu" text="MAIN MENU" onAction={onAction} />
       </div>
       {model.confirmKey === 'Tap' ? null
-        : <p className="screen-prompt">or press <span data-control="confirm">{model.confirmKey}</span> TO RESTART AT WAVE {count(model.startWave)}</p>}
+        : <p className="screen-prompt">or press <span data-control="confirm">{model.confirmKey}</span> TO RESTART AT WAVE {model.daily ? 1 : count(model.startWave)}</p>}
     </>
   );
 }
@@ -775,7 +796,7 @@ function DeadScreen({ model, onAction }: { model: DeadModel; onAction: Act }) {
 function OverScreen({ model }: { model: OverModel }) {
   return (
     <>
-      <Title text={model.mode === 'coop' ? 'RUN OVER' : model.youWin ? 'YOU WIN' : `${model.winnerName || 'someone'} WINS`} sub={modeChoice(model.mode).name} />
+      <Title text={model.mode === 'coop' ? (model.winnerName === 'EXTRACTED' ? 'EXTRACTED' : 'RUN OVER') : model.youWin ? 'YOU WIN' : `${model.winnerName || 'someone'} WINS`} sub={modeChoice(model.mode).name} />
       <TeamSummary model={model} />
       <ScoreRows rows={model.rows} mode={model.mode} />
       <p className="screen-prompt">back to the lobby in a moment…</p>

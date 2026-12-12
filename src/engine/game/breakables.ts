@@ -21,9 +21,13 @@ export function crossesPane(body: Body, pane: Breakable, dt: number): boolean {
 }
 
 export function breakWindowsOnContact(ctx: Ctx, body: Body, dt: number): void {
-  if (!ctx.level.windows) return;
+  if (!ctx.level.breakables?.length) return;
   for (const pane of ctx.level.breakables) {
-    if (pane.kind === 'window' && crossesPane(body, pane, dt)) ctx.game.breakHit(pane, 1, pane.pos, body.vel);
+    if (pane.kind !== 'window' && pane.kind !== 'partition' && pane.kind !== 'bench') continue;
+    if (!crossesPane(body, pane, dt)) continue;
+    if (pane.kind !== 'window' && ctx.player?.body === body && !ctx.player.sprinting && !ctx.player.sliding &&
+        Math.hypot(body.vel.x, body.vel.z) < 8) continue;
+    ctx.game.breakHit(pane, pane.hp, pane.pos, body.vel);
   }
 }
 
