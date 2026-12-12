@@ -318,7 +318,7 @@ export interface Animated {
   update(time: number): void;
 }
 
-export type BreakableKind = 'potS' | 'potL' | 'crate' | 'barrel' | 'cactus' | 'pinata' | 'window';
+export type BreakableKind = 'potS' | 'potL' | 'crate' | 'barrel' | 'cactus' | 'pinata' | 'window' | 'bench' | 'partition';
 
 export interface Breakable {
   /** Index in `level.breakables`. */
@@ -467,7 +467,7 @@ export interface Level {
   /** Moving grapple targets (drones). */
   movers: GrappleMover[];
   animated: Animated[];
-  /** Mexico only. `id === index`. */
+  /** Stable breakable IDs for live play and late joins. */
   breakables: Breakable[];
   /** Everything to remove on rebuild. */
   meshes: THREE.Object3D[];

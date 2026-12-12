@@ -1,4 +1,5 @@
 import { clamp, store, SKEY } from '../util';
+import { dailyChallenge, leaderboard } from './daily';
 import { LEVELS, validKey } from '../level/index';
 import { isOnlineMode } from './team-rules';
 import { GUN_STATS, LOADOUT_SIZE, SWORD_HANDLING, WEAPON_KINDS, isWeaponKind } from '../weapons/stats';
@@ -112,7 +113,11 @@ export function createUI(app: App): UiApi {
   const isChoice = (value: unknown): value is PresetChoice => value === 'auto' || value === 'custom' || isPreset(value);
 
   const models = {
-    main: () => ({ best: settings.best, checkpoint: settings.checkpoint, startWave: settings.startWave, mapKey: settings.mapKey, maps: LEVELS, ...look(), ...weapons() }),
+    main: () => {
+      const daily = dailyChallenge();
+      return { daily, results: leaderboard(daily.day), best: settings.best, checkpoint: settings.checkpoint,
+        startWave: settings.startWave, mapKey: settings.mapKey, maps: LEVELS, ...look(), ...weapons() };
+    },
     online: () => ({ name: settings.name, mode: lobby.mode, isPublic: lobby.isPublic, status: lobby.status, busy: app.busy, code: joinCode }),
     lobby: () => ({
       code: net.code ?? lobby.code ?? '', mode: lobby.mode, isPublic: lobby.isPublic, isHost: net.isHost, mapKey: lobby.map ?? settings.mapKey, maps: LEVELS, ...weapons(),
@@ -123,9 +128,21 @@ export function createUI(app: App): UiApi {
     menu: () => ({ code: net.code ?? lobby.code ?? '', rows: app.ffa.boardRows(), ...app.ffa.onlineInfo(), ...look(), ...weapons() }),
     matchOn: () => ({ confirmKey: hud.key('confirm'), ...app.ffa.onlineInfo() }),
     dead: () => {
-      if (gs.score > settings.best) { settings.best = gs.score; store.set(SKEY.BEST, gs.score); newBest = true; }
       const run = app.solo.run;
-      return { waves: gs.wave, cleared: run.cleared, seconds: Math.floor(run.seconds), streak: run.streak, relays: run.relays, kills: gs.kills, score: gs.score, best: settings.best, newBest, checkpoint: settings.checkpoint, startWave: settings.startWave, confirmKey: hud.key('confirm') };
+      if (run.daily) {
+        if (!run.results) newBest = gs.score > (leaderboard(run.daily.day)[0]?.score ?? 0);
+        run.record();
+      } else if (gs.score > settings.best) {
+        settings.best = gs.score;
+        store.set(SKEY.BEST, gs.score);
+        newBest = true;
+      }
+      return {
+        extracted: run.extracted, bonus: run.bonus, daily: !!run.daily, specialties: run.specialties,
+        waves: gs.wave, cleared: run.cleared, seconds: Math.floor(run.seconds), streak: run.streak,
+        objectives: run.objectives, kills: gs.kills, score: gs.score, best: run.results?.[0]?.score ?? settings.best,
+        newBest, checkpoint: settings.checkpoint, startWave: settings.startWave, confirmKey: hud.key('confirm'),
+      };
     },
     over: () => ({
       youWin: gs.over?.id === (lobby.mode === 'tdm' || lobby.mode === 'flag' ? `team:${lobby.teams[net.id ?? '']}` : net.id),
@@ -159,6 +176,8 @@ export function createUI(app: App): UiApi {
 
   const actions: Record<UiAction, (value: string | null, ev: Event) => void> = {
     start: () => app.beginSolo(),
+    daily: () => { if (gs.state === 'start' || gs.state === 'dead') app.beginSolo(true); },
+    extract: () => app.solo.run.extract(),
     startWave: value => { app.setStartWave(Number(value)); redraw(); },
     resume: () => app.resume(),
     training: () => app.beginTraining(),

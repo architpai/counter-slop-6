@@ -431,19 +431,23 @@ The modifier index is a uniform random integer in [0, allowed) where allowed = 1
 9. If n ≤ 5, show tip number n for 7 s. Tips (with the current device's key labels): 1 "hold <grapple> to reel in · tap it again to let go mid-swing"; 2 "block with <block> and some of their bullets go back at them"; 3 "kills in the air are worth more · stay off the floor"; 4 "<grenade> lobs a grenade · pickups give you more"; 5 "<dash> in the air dashes · <jump> on a wall jumps off it" (the double jump is disabled, PI 6.10).
 10. Player grenades += 1, capped at max grenades (5).
 11. Distribute five ammo and two health pickups across shuffled sites. Use vacant locations first and use every location before repeating one.
-12. On waves 2 and 4 of each five-wave cycle, choose a random pickup site 10–42 m from the player if one exists. The optional relay tip takes precedence over the normal wave tip.
+12. On waves 2–4 of each five-wave cycle, choose an optional objective at a pickup site 10–42 m from the player when available. Show the objective tip instead of the normal wave tip. Wave 3 brings a storm, blackout or lockdown. Wave 4 brings a blackout or lockdown. At half health each boss changes behavior once and triggers a world event.
 
 ### Wave update
 
-1. During the eight-second break, count down to the next wave. Enter skips the remaining time. Resolve any pending upgrade as the next wave starts.
-2. A living player within 2.5 m of the yellow relay with line of sight charges it in two seconds. Leaving drains charge at half speed. Activation awards 500 base points once. For the rest of the wave, jumping from the green ring gives an initial vertical speed of 19 m/s.
+1. During the break, count down 12 seconds after a boss and 8 seconds otherwise. After a boss, the player or co-op host can extract for 1,000 points per boss cleared plus 250 per completed objective. Enter skips the remaining time. Resolve any pending upgrade as the next wave starts.
+2. A living player within 2.5 m of the yellow ring with line of sight charges the objective. Leaving drains charge at half speed. Wave 2 requires a two-second relay hold for 500 base points. Wave 3 requires two successive 0.35 s supply stops for 700. Wave 4 requires a 2.5 s power restore for 600 during a blackout or five seconds defending a generator for 850 during lockdown. Enemies inside 3.5 m of the generator drain progress at one quarter speed. Completion clears the event. For the rest of the wave, jumping from the green ring gives an initial vertical speed of 19 m/s.
 3. While the queue has entries and the active count is below the cap, count down to the next spawn. Reset the interval to max(0.7, 2.2 − 0.13 × wave) seconds. Outside boss waves, multiply it by 1.25 when a solo player has less than 30% health, otherwise by 0.7 when no enemies remain on the map. Apply the co-op interval adjustment separately.
-4. When the queue and active count both reach zero, end the relay, heal 40 HP, award 200 × wave base points and start the break. Clearing a new boss wave saves its number and unlocks a start on the following wave.
+4. When the queue and active count both reach zero, end the objective, heal 40 HP, award 200 × wave base points and start the break. Clearing a new boss wave saves its number and unlocks a start on the following wave.
 5. The HUD count includes queued enemies. Wait until all remaining enemies have spawned before showing arrows. On boss waves, mark fewer than ten after the boss falls. On other waves, mark the last min(5, wave + 1) and announce their count once.
+
+### Daily run
+
+The UTC day selects the map and wave 3 event. Separate seeded draws choose the objectives, cards and wave lineups. Daily runs always start at wave 1, extract automatically after wave 5 and leave regular checkpoints unchanged. Save the five highest scores for the day on this device.
 
 ### Run upgrades
 
-After waves 2 and 5 of each five-wave cycle, offer up to three distinct upgrades below rank three. Press 1–3, use D-pad left, down or right, or tap a card. An unanswered offer grants its first option. Once all five reach rank three, each subsequent offer awards 500 base points instead. Starting a new run resets ranks, including when starting from a checkpoint.
+After waves 2 and 5 of each five-wave cycle, offer up to three distinct upgrades. Common cards cap at three ranks and rare cards at one. Boss offers include a rare card when available. Press 1–3, use D-pad left, down or right, or tap a card. An unanswered offer grants its first option. Once all upgrades reach their caps, each subsequent offer awards 500 base points instead. Starting a new run resets ranks, including when starting from a checkpoint.
 
 | Upgrade | Effect per rank |
 |---|---|
@@ -452,6 +456,11 @@ After waves 2 and 5 of each five-wave cycle, offer up to three distinct upgrades
 | Slipstream | Increase air dash recharge rate by 20% |
 | Flow state | Extend the streak window by one second |
 | Updraft | Restore 5 HP on an airborne scoring bonus |
+| Field medic (rare) | Completing an objective restores 15 HP and resets dash |
+| Freerunner (rare) | Airborne scoring bonuses reset dash |
+| Headliner (rare) | Every fifth kill of a streak adds 150 base points |
+
+Resilience and Second wind unlock Medic (+2 HP/s). Slipstream and Updraft unlock Acrobat (+5 HP per airborne bonus). Flow state and Headliner unlock Showtime (+2 seconds per streak window). Each pairing activates once.
 
 ## 13. Solo mode: enemy spawn placement
 
@@ -468,11 +477,11 @@ The chosen position is copied (never the list entry itself).
 
 **Add score (points, label)**: multiplier = 1 + 0.25 × min(combo, 9); awarded = round(points × multiplier); score += awarded; if a label is given, push "<label> +awarded" to the kill feed; refresh the score HUD with score and combo.
 
-**Combo** increases by one per kill. Each kill resets the timer to 3.5 seconds plus one second per Flow state rank. It counts down in game time and clears the combo at zero. The HUD shows both streak and score multiplier from the second kill onward. In FFA nothing increments the combo, so the multiplier is 1.
+**Combo** increases by one per kill. Each kill resets the timer to 3.5 seconds plus one second per Flow state rank and two seconds for Showtime. It counts down in game time and clears the combo at zero. The HUD shows both streak and score multiplier from the second kill onward. In FFA nothing increments the combo, so the multiplier is 1.
 
 **On enemy kill** (called by the enemy manager with the enemy, the hit info, and an "overkill" flag):
 
-1. kills += 1; combo += 1; combo timer = 3.5 + Flow state rank.
+1. kills += 1; combo += 1; combo timer = 3.5 + Flow state rank + Showtime bonus.
 2. label = the enemy display name for a boss, otherwise **none**; points = enemy score value. A plain kill only moves the score; the feed is for the special cases below ("RECRUIT +100" six times a wave was noise). " · AIRBORNE" on a label-less kill becomes just "AIRBORNE".
 3. Apply in this order (later label assignments replace earlier ones; point bonuses add up):
    - critical (headshot): label "HEADSHOT", +60.

@@ -129,13 +129,13 @@ export function installWeather(scene: THREE.Scene, world: World, level: Level) {
   mesh.frustumCulled = false;
   scene.add(mesh);
   return {
-    update(time: number, exposure: number, realistic: boolean, wave: number, signal: number) {
+    update(time: number, exposure: number, realistic: boolean, wave: number, signal: number, storm = 0) {
       mesh.visible = realistic;
       uniforms.clock.value = time;
       uniforms.gain.value = (rain ? 1.6 : 0.76) / exposure;
       uniforms.signal.value = signal;
       const gust = wave > 0 && wave % 5 === 0 ? 1 : 0.45 + 0.4 * Math.sin(time * 0.38);
-      uniforms.gust.value = gust;
+      uniforms.gust.value = gust + storm * 1.7;
       // Passing cloud shadows, restoring full sun while the relay is charged.
       const clouds = THREE.MathUtils.smoothstep(Math.sin(time * 0.21 - 1.2), 0.1, 0.94);
       return realistic ? clouds * (1 - signal) : 0;

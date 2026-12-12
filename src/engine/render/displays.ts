@@ -151,9 +151,9 @@ export function installDisplays(scene: THREE.Scene, panels: DisplayPanel[], key:
   const reflection = left && right ? wetCrossing(left, right, uniforms) : null;
   if (reflection) scene.add(reflection);
   return {
-    update(time: number, realistic: boolean, signal: number) {
+    update(time: number, realistic: boolean, signal: number, outage = 0) {
       signs.visible = realistic || key === 'shibuya';
-      uniforms.power.value = realistic ? (key === 'shibuya' ? 24 : 1.45) : 1;
+      uniforms.power.value = (realistic ? (key === 'shibuya' ? 24 : 1.45) : 1) * (1 - 0.98 * outage);
       uniforms.sweepStrength.value = realistic && key !== 'mexico' ? 1 : 0;
       uniforms.clock.value = realistic ? time : 0;
       uniforms.signal.value = signal;

@@ -219,7 +219,7 @@ test('co-op is an online mode with its own discovery slots, a four-player lobby 
   expect(publicCode('coop', 3)).toBe('COP3');
   expect(playerCap('coop')).toBe(COOP.MAX_PLAYERS);
   expect(playerCap('ffa')).toBe(NET.MAX_PLAYERS);
-  expect(NET.PREFIX_LIVE).toContain('v4');
+  expect(NET.PREFIX_LIVE).toContain('v5');
 });
 
 test('the co-op state is checked field by field before it is used', () => {
@@ -229,6 +229,8 @@ test('the co-op state is checked field by field before it is used', () => {
   expect(validEnvelope({ t: 'start', d: { map: 'downtown', mode: 'coop', spawns: { host: 0, ann: 1 }, coop: state }, from: 'host' })).toBe(true);
   expect(validEnvelope({ t: 'lobby', d: { hostId: 'host', players: [], isPublic: true, mode: 'coop', teams: {} }, from: 'host' })).toBe(true);
   for (const bad of [
+    { ...state, phase: 3 }, { ...state, stage: 2 }, { ...state, event: 'fog' }, { ...state, objective: 'broken' },
+    { ...state, doors: -1 }, { ...state, clock: NaN }, { ...state, liftTime: 14.1 }, { ...state, contested: 1 },
     { ...state, site: -2 }, { ...state, progress: 1.01 }, { ...state, progress: NaN },
     { ...state, wave: 0 }, { ...state, wave: 1.5 }, { ...state, left: -1 }, { ...state, inter: 61 }, { ...state, score: -1 },
     { ...state, dead: ['a', 'a'] }, { ...state, dead: ['a', 'b', 'c', 'd', 'e'] }, { ...state, dead: [7] }, { ...state, label: 'x'.repeat(97) },
@@ -353,7 +355,7 @@ test('clients read wave start, wave clear and the next wave from the host state'
   expect(ann.player.hp, 'the wave-clear heal reaches the client').toBe(90);
   expect(ann.app.saveCheckpoint, 'a cleared boss wave is a checkpoint for each player').toHaveBeenCalledWith(5);
   expect(ann.hud.setTimer).toHaveBeenLastCalledWith(expect.stringContaining('next wave in'));
-  t.run(8.2);
+  t.run(12.2);
   expect(Object.values(host.app.solo.run.ranks).reduce((n, rank) => n + rank)).toBe(1);
   expect(Object.values(ann.app.solo.run.ranks).reduce((n, rank) => n + rank)).toBe(1);
   expect(host.gs.wave).toBe(6);
@@ -888,7 +890,7 @@ test('an upgrade never exceeds rank three and a full build pays the team once', 
   t.start();
   for (const p of t.peers) {
     const run = p.app.solo.run;
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 18; i++) {
       p.gs.wave = Math.floor(i / 2) * 5 + (i % 2 ? 5 : 2);
       run.clear();
       expect(new Set(run.offer).size).toBe(run.offer.length);
@@ -896,8 +898,9 @@ test('an upgrade never exceeds rank three and a full build pays the team once', 
       for (const key of run.offer) expect(run.ranks[key]).toBeLessThan(3);
       run.select(0);
     }
-    expect(Object.values(run.ranks)).toEqual([3, 3, 3, 3, 3]);
-    expect(p.player.regenRate).toBe(20);
+    expect(Object.values(run.ranks)).toEqual([3, 3, 3, 3, 3, 1, 1, 1]);
+    expect(p.player.regenRate).toBe(22);
+    expect(run.specialties).toEqual(['MEDIC', 'ACROBAT', 'SHOWTIME']);
     expect(p.player.regenDelay).toBeCloseTo(2.7);
     p.gs.wave = 40;
     run.clear();
@@ -948,4 +951,78 @@ test('supplies use distinct sites and a healthy player leaves shared healing for
   expect(host.player.hp).toBe(120);
   expect(host.hud.kill).toHaveBeenCalledWith('+8 HP');
   expect(ann.app.pickups.items.some(p => p.id === health.id)).toBe(false);
+});
+
+test('a two-stop supply run shares the new marker, world event and one completion across peers', () => {
+  const t = party(), { host, ann } = t;
+  for (const p of t.peers) p.ctx.level.pickups.push(new Vector3(-9,0,5));
+  host.settings.startWave = 3;
+  t.start();
+  host.gs.spawnT = 100;
+  const run = host.app.solo.run, remote = ann.app.solo.run;
+  expect(remote.objective).toBe('supply');
+  const first = run.site;
+  run.doors = 1; run.liftTime = 3.5;
+  host.player.body.pos.copy(host.ctx.level.pickups[first]!);
+  t.run(0.5);
+  expect(remote.site).not.toBe(first);
+  expect(remote).toMatchObject({ stage: 1, doors: 1, liftTime: 3.5, event: run.event, objectives: 0 });
+  expect(remote.event).not.toBe('clear');
+  ann.player.body.pos.copy(ann.ctx.level.pickups[remote.site]!);
+  t.run(1);
+  for (const p of t.peers) {
+    expect(p.app.solo.run).toMatchObject({ progress: 1, event: 'clear', objectives: 1 });
+    expect(p.gs.score).toBe(700);
+  }
+  expect(t.hub.dropped).toEqual([]);
+});
+
+test('a contested generator loses progress, then clearing the area restores the district', () => {
+  const t = party(), { host, ann } = t;
+  host.settings.startWave = 4;
+  t.start();
+  const run = host.app.solo.run;
+  run.event = 'lockdown'; run.objective = 'defend';
+  const site = host.ctx.level.pickups[run.site]!;
+  host.player.body.pos.copy(site);
+  host.gs.spawnT = 100;
+  t.run(1);
+  const progress = run.progress;
+  expect(progress).toBeCloseTo(0.2);
+  const visitor = host.enemies.spawn('grunt', site);
+  t.run(0.3);
+  expect(ann.app.solo.run.contested).toBe(true);
+  expect(run.progress).toBeLessThan(progress);
+  host.enemies.clear();
+  expect(host.enemies.list).not.toContain(visitor);
+  t.run(5);
+  expect(ann.app.solo.run).toMatchObject({ event: 'clear', progress: 1, contested: false });
+  expect(host.gs.score).toBe(850);
+});
+
+test('boss phase changes once, and only the host can extract the team for the shared bonus', () => {
+  const t = party(), { host, ann } = t;
+  host.settings.startWave = 5;
+  t.start();
+  const run = host.app.solo.run;
+  run.cleared = 4; run.objectives = 2;
+  host.gs.queue.length = 0;
+  const boss = host.enemies.spawn('boss', new Vector3(0, 0, -20));
+  const speed = boss.stats.speed;
+  boss.hp = boss.maxHp / 2;
+  t.run(0.6);
+  expect(ann.app.solo.run).toMatchObject({ phase: 2, event: 'storm' });
+  expect(boss.stats.speed).toBeCloseTo(speed * 1.4);
+  host.enemies.clear(); host.gs.queue.length = 0;
+  t.run(0.2);
+  expect(run.canExtract).toBe(true);
+  expect(ann.app.solo.run.canExtract).toBe(false);
+  ann.app.solo.run.extract();
+  expect(ann.gs.state).toBe('play');
+  run.extract(); run.extract(); t.hub.flush();
+  for (const p of t.peers) {
+    expect(p.gs.over).toEqual({ id: 'coop', name: 'EXTRACTED' });
+    expect(p.gs.score).toBe(2500);
+  }
+  expect(t.hub.dropped).toEqual([]);
 });

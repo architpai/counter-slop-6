@@ -6,7 +6,7 @@ import type { OnlineMode } from './game/team-rules';
 import { COOP, playerCap, validCoopState } from './game/coop-rules';
 
 export const NET = Object.freeze({
-  PREFIX_LIVE: 'shooter-rebuild-v4-', PREFIX_DEV: 'shooter-rebuild-dev-v4-',
+  PREFIX_LIVE: 'shooter-rebuild-v5-', PREFIX_DEV: 'shooter-rebuild-dev-v5-',
   PUBLIC_SLOTS: 8, CODE_LEN: 5, CODE_ALPHABET: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
   CODE_RETRIES: 3, MAX_PLAYERS: 8, SIGNAL_TIMEOUT: 12000, JOIN_TIMEOUT: 14000,
   QUICK_TIMEOUT: 11000, REFUSE_CLOSE_DELAY: 400, SILENT_TIMEOUT: 9000,

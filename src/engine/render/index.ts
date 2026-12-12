@@ -351,6 +351,7 @@ export class Renderer {
   private displays: ReturnType<typeof installDisplays> | null = null;
   relaySignal = 0;
   cloudCover = 0;
+  outage = 0;
   private clearSun = 2;
   get exposure(): number { return this._quality.look === 'realistic' ? REAL_EXPOSURE * 2 ** (this._mood.realistic?.exposure ?? 0) : 1; }
   _level: (Pick<Level, 'key' | 'arena' | 'bounds'> & Partial<Pick<Level, 'dressing' | 'movers'>>) | null = null;
@@ -1799,7 +1800,7 @@ export class Renderer {
 
   render(time: number, fx: PostFX): void {
     this.sun.intensity = this.clearSun * (1 - 0.28 * this.cloudCover);
-    this.displays?.update(time, this._quality.look === 'realistic', this.relaySignal);
+    this.displays?.update(time, this._quality.look === 'realistic', this.relaySignal, this.outage);
     this._frame++;
     this._landSky();
     if (this._skyLoading === null && this.skyPending) this._requestSky();

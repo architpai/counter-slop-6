@@ -2,7 +2,7 @@
 
 > Online extension: [Online team modes](online-team-modes.md) defines mode-specific discovery, team rosters and host-owned objective snapshots.
 
-> Online extension: [Online co-op survival](online-coop.md) defines the v4 namespace, the `coop` mode, host-owned enemies, and the messages that carry them. It replaces section 9.10.
+> Online extension: [Online co-op survival](online-coop.md) defines the v5 namespace, the `coop` mode, host-owned enemies, and the messages that carry them. It replaces section 9.10.
 
 > Current combat changes: [Combat rehaul](combat-rehaul.md). It replaces slot 3, extends flags to 1023 and adds addressed headshot confirmation.
 > Sword and loadouts: [Sword, loadouts and weapon handling](sword-loadouts.md). Field 5 is now the held weapon's id, bit 512 a sword slash, bit 1024 its bullet cut; flags go to 2047.
@@ -94,7 +94,7 @@ All distances are in world metres, all times in seconds unless a millisecond val
 ### 2.2 Peer id namespace
 
 - All host peer ids are `PREFIX + CODE`.
-- PREFIX is `shooter-rebuild-v4-` on a deployed build and `shooter-rebuild-dev-v4-` when the page hostname is exactly `localhost`, `127.0.0.1`, or `[::1]`. This keeps local development separate from deployed rebuild lobbies.
+- PREFIX is `shooter-rebuild-v5-` on a deployed build and `shooter-rebuild-dev-v5-` when the page hostname is exactly `localhost`, `127.0.0.1`, or `[::1]`. This keeps local development separate from deployed rebuild lobbies.
 - Clients do not choose an id; they let the signalling server assign a random one.
 - The peer id of a player is its identity everywhere in the protocol (roster, scores, kill attribution, message routing, remote avatar keys).
 

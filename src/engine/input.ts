@@ -344,6 +344,15 @@ export class Input {
     return index;
   }
 
+  extractPressed(): boolean {
+    if (this.usingGamepad && !this.#pad?.buttons[12]?.pressed) return false;
+    const key = this.usingGamepad ? 'grenade' : 'slot4';
+    if (!this.pressed(key)) return false;
+    this.#reserved.add(key);
+    this.consume(key);
+    return true;
+  }
+
   down(action: Action): boolean { return this.#current.has(action); }
   pressed(action: Action): boolean {
     return this.down(action) && (this.touch.edges.has(action) || !this.#previous.has(action)

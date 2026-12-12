@@ -11,6 +11,7 @@ export interface PostFX {
   flash: number;
   slow: number;
   lowHp: number;
+  dusk?: number; outage?: number; storm?: number;
 }
 
 /** What the pass chain runs; `Renderer.applyQuality` builds it from the quality values. */
@@ -200,10 +201,16 @@ const GRADE_GLSL = `
 
 /** Gameplay feedback (§3.6), exactly as specified, on linear colour. Always the last step. */
 const FEEDBACK_GLSL = `
-  uniform float time, aspect, hurtIn, lowHp, flash, slow;
+  uniform float time, aspect, hurtIn, lowHp, flash, slow, dusk, outage, storm;
   uniform vec3 hostile, background;
   vec3 feedback(vec3 col, vec2 uv) {
     float vig = smoothstep(0.32, 0.9, length((uv - 0.5) * vec2(aspect, 1.0)));
+    // Apply the time of day before feedback so damage and accessibility cues keep their contrast.
+    vec3 twilight = mix(vec3(1.), vec3(.35,.49,.77), dusk);
+    twilight += vec3(.13,.035,0.) * (4. * dusk * (1. - dusk));
+    col *= twilight * mix(vec3(1.), vec3(.52,.68,.83), storm);
+    col *= mix(vec3(1.), vec3(.42,.47,.61), outage);
+    col += outage * (vec3(.013,.008,.007) + vec3(.12,.012,.003) * vig * (.7 + .3 * sin(time * 4.)));
     float hurt = clamp(hurtIn + lowHp * (0.35 + 0.25 * sin(6.0 * time)), 0.0, 1.0);
     col = mix(col, hostile * 0.9, hurt * vig);
     col = mix(col, background, flash);
@@ -241,11 +248,12 @@ const AO_LOOKUP_GLSL = `
 `;
 
 /** The feedback intensities `draw` copies into the uniforms each frame (`hurt` into `hurtIn`). */
-const FX_KEYS = ['hurt', 'lowHp', 'flash', 'slow'] as const;
+const FX_KEYS = ['hurt', 'lowHp', 'flash', 'slow', 'dusk', 'outage', 'storm'] as const;
 
 type U<T> = THREE.IUniform<T>;
 /** Feedback uniforms, one set shared by the Low composite and the realistic final pass. */
 type FeedbackUniforms = {
+  dusk: U<number>; outage: U<number>; storm: U<number>;
   time: U<number>; aspect: U<number>; hurtIn: U<number>; lowHp: U<number>; flash: U<number>; slow: U<number>;
   hostile: U<THREE.Color>; background: U<THREE.Color>;
 };
@@ -432,6 +440,7 @@ export class Composite {
       samples: 4,
     });
     const feedback: FeedbackUniforms = {
+      dusk: { value: 0 }, outage: { value: 0 }, storm: { value: 0 },
       time: { value: 0 }, aspect: { value: 1 },
       hurtIn: { value: 0 }, lowHp: { value: 0 }, flash: { value: 0 }, slow: { value: 0 },
       hostile: { value: new THREE.Color(TONE_HEX[TONE.HOSTILE]) },

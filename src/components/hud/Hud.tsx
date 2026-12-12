@@ -235,18 +235,24 @@ export const Stragglers = memo(function Stragglers({ store }: { store: HudStore 
 
 const SurvivalHud = memo(function SurvivalHud({ store }: { store: HudStore }) {
   const offer = useHud(store, 'upgrades');
+  const evac = useHud(store, 'evac');
   const relay = useHud(store, 'relay');
   const pad = useHud(store, 'device');
   const mobile = useHud(store, 'mobile');
   if (relay) return <div className="relay hud-block" ref={store.hostRef('--relay')}><span>{relay}</span></div>;
-  if (!offer) return null;
-  return <section className="upgrade-offer hud-block" data-ui-block="" aria-label="Run upgrade">
-    <strong>PICK AN UPGRADE · FIRST CHOICE ON TIMEOUT</strong>
-    <div>{offer.map((key, i) => <button type="button" key={key}
+  if (!offer && !evac) return null;
+  return <section className="upgrade-offer hud-block" data-ui-block="" aria-label="Intermission">
+    {offer && <><strong>PICK AN UPGRADE · FIRST CHOICE ON TIMEOUT</strong>
+    <div>{offer.map(({ key, rank, rare, combo }, i) => <button type="button" key={key} className={rare ? 'rare' : ''}
       onClick={e => store.onUiAction?.('upgrade', String(i), e.nativeEvent)}>
       {!mobile.active && <kbd>{pad ? ['←', '↓', '→'][i] : i + 1}</kbd>}
-      <b>{UPGRADES[key][0]}</b><small>{UPGRADES[key][1]}</small>
-    </button>)}</div>
+      <b>{UPGRADES[key][0]}</b><em>{rare ? 'RARE' : 'R' + rank}</em><small>{UPGRADES[key][1]}</small>
+      {combo && <small className="combo-unlock">{combo}</small>}
+    </button>)}</div></>}
+    {evac > 0 && <button type="button" className="extract" data-act="extract"
+      onClick={e => store.onUiAction?.('extract', null, e.nativeEvent)}>
+      {!mobile.active && <kbd>{pad ? '↑' : '4'}</kbd>}EXTRACT +{evac} <small>or stay and risk the bonus</small>
+    </button>}
   </section>;
 });
 

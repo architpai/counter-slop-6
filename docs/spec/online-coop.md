@@ -46,7 +46,7 @@ All times are seconds. All scale values are initial playtest values, not measure
 
 - The host runs the solo wave director. It runs while the host player is alive or down.
 - At wave start each player gets one grenade, the wave message, and the wave audio. At wave clear each living player gets +40 hp.
-- The intermission is 8 s. Only the host can skip it.
+- The intermission is 8 s, or 12 s after a boss. Only the host can skip it or extract the team after a boss. Extraction adds the shared bonus once and ends the run with `end { id: 'coop', name: 'EXTRACTED' }`.
 - A cleared boss wave saves a checkpoint for each player in the run, if it is higher than that player's checkpoint.
 
 ### 3.2 Down and return
@@ -110,15 +110,15 @@ The host and the mirrors update enemies with real frame time. Hit-stop slows onl
 
 ## 5. Protocol
 
-All online modes share the v4 namespace. The relay fields are required, so v3 peers cannot join these rooms.
+All online modes share the v5 namespace. The world and objective fields are required, so older peers cannot join these rooms.
 
-The host selects the relay and checks whether any living player is in range with line of sight. Extra players do not speed up activation. The host awards points once and sends the launch unlock immediately. Each peer applies its own [run upgrades](game-loop.md#run-upgrades) locally.
+The host selects the objective and checks whether any living player is in range with line of sight. Extra players do not speed up activation. The host awards points once and sends the launch unlock immediately. Each peer applies its own [run upgrades](game-loop.md#run-upgrades) locally.
 
 `lobby` and `start` accept `mode: 'coop'`. A co-op `start` carries `coop` (the co-op state) and no `teams` or `teamState`. `end` accepts `id: 'coop'`.
 
 | Message | Direction | Payload |
 |---|---|---|
-| `coop` | host → all | `{ wave, left, inter, site, progress, score, dead, label, sub, speed, damage }` |
+| `coop` | host → all | `{ wave, left, inter, site, progress, objective, event, stage, contested, phase, completed, clock, doors, liftTime, score, dead, label, sub, speed, damage }` |
 | `espawn` | host → all, or one late joiner | `{ id, type, pos, hp }`; `hp` is the maximum health after the boss scale |
 | `esnap` | host → all, each 0.1 s | Rows of 12 numbers: section 17.2 of [Enemies](enemies.md) plus shield health. The boss attack field is a kind code: 0 none, 1 stomp, 2 throw, 3 wipe, 4 charge, 5 summon, 6 spray. A maximum of 64 rows for each message; more rows use more messages |
 | `eaim` | host → all, with each snapshot while a laser is on | A maximum of 32 rows of 6 numbers: id, aim point, warned flag, aim time. One empty batch follows the last laser |
@@ -130,8 +130,10 @@ The host selects the relay and checks whether any living player is in range with
 | `eyank` | client → host | `{ id, to }` |
 | `cpts` | client → host | `{ n }`, new team points, 1 to 100000 |
 
-- `site` is a pickup marker index or −1 for no relay. `progress` is in [0, 1], with 1 enabling boosted jumps.
-- The host sends `coop` each 0.25 s while the run is live, and immediately at wave start, at wave clear, on relay activation and when the down list changes.
+- `site` is a pickup marker index or −1 for no objective. `progress` is in [0, 1], with 1 enabling boosted jumps.
+- `event` is clear, storm, blackout or lockdown. `objective` is relay, supply, power or defend. `stage` is the supply cache index (0 or 1), `contested` signals nearby enemies at the generator, and `completed` counts objectives finished this run.
+- `phase` is 0 without a boss phase or 1–2 during an encounter. `clock` measures elapsed world time in seconds. `doors` is a bit mask of open shutters. `liftTime` is the elapsed time in the 14-second lift cycle, with 0 for idle.
+- The host sends `coop` each 0.25 s while the run is live, and immediately at wave start, at wave clear, on objective activation, supply stage changes, boss phase changes, lift dispatch or return, shutter changes and when the down list changes.
 - A client reads wave start, wave clear, and its own return from the changes between two co-op states. A wave number that increases is a wave start. `inter` that changes from zero to a positive value is a wave clear. A client that is down and not in `dead` returns.
 - `dead` contains only peer ids in the lobby. `label` and `sub` are a maximum of 96 characters.
 - All fields are checked before use. Host-only types are accepted only from the host. Request types are accepted only by the host and only from a player in the lobby.
