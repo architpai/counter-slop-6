@@ -430,16 +430,28 @@ The modifier index is a uniform random integer in [0, allowed) where allowed = 1
 8. Play the wave sound.
 9. If n ≤ 5, show tip number n for 7 s. Tips (with the current device's key labels): 1 "hold <grapple> to reel in · tap it again to let go mid-swing"; 2 "block with <block> and some of their bullets go back at them"; 3 "kills in the air are worth more · stay off the floor"; 4 "<grenade> lobs a grenade · pickups give you more"; 5 "<dash> in the air dashes · <jump> on a wall jumps off it" (the double jump is disabled, PI 6.10).
 10. Player grenades += 1, capped at max grenades (5).
-11. Spawn 7 pickups at random pickup spots: the first 5 are ammo, the last 2 are health.
-12. Checkpoint: if n ≥ 5, n mod 5 = 0, and n > stored checkpoint → store n and show kill feed "CHECKPOINT · WAVE n".
+11. Distribute five ammo and two health pickups across shuffled sites. Use vacant locations first and use every location before repeating one.
+12. On waves 2 and 4 of each five-wave cycle, choose a random pickup site 10–42 m from the player if one exists. The optional relay tip takes precedence over the normal wave tip.
 
-### Wave update (each frame with scaled dt, only in state `play`, solo)
+### Wave update
 
-1. If intermission > 0: if `confirm` was pressed this frame set intermission = 0, else subtract dt; HUD timer text "next wave in " + ceil(intermission), with " · Enter to skip" appended on keyboard (no pad skip: every pad button already has a gameplay meaning). When it reaches 0: clear the timer text and start wave (current + 1). Stop here.
-2. If the queue has entries and enemies alive < maxAlive: spawn timer −= dt. When ≤ 0: spawn timer = max(0.7, 2.2 − 0.13 × wave); pop the front type; spawn it at the position from section 13. If the spawned enemy is a boss: HP multiplier = 1 + 0.35 × floor((wave − 5) / 15); its hp and max hp = round(type hp × multiplier).
-3. If the queue is empty and no enemy is alive: intermission = 8; message main "WAVE w CLEARED", sub "catch your breath · +" + 200 × w, 2.5 s; add score 200 × w with no label (combo multiplier applies); wave-clear sound; `player.heal(40)`.
-4. HUD wave = wave, enemies left = alive + queue length.
-5. On a boss wave, once the boss is dead and fewer than 10 enemies are left, the HUD marks the rest (hud-audio-ui.md 3.10, straggler arrows). On any other wave it marks them at 5 or fewer left, and the centre message calls it out once ("5 LEFT · go get them").
+1. During the eight-second break, count down to the next wave. Enter skips the remaining time. Resolve any pending upgrade as the next wave starts.
+2. A living player within 2.5 m of the yellow relay with line of sight charges it in two seconds. Leaving drains charge at half speed. Activation awards 500 base points once. For the rest of the wave, jumping from the green ring gives an initial vertical speed of 19 m/s.
+3. While the queue has entries and the active count is below the cap, count down to the next spawn. Reset the interval to max(0.7, 2.2 − 0.13 × wave) seconds. Outside boss waves, multiply it by 1.25 when a solo player has less than 30% health, otherwise by 0.7 when no enemies remain on the map. Apply the co-op interval adjustment separately.
+4. When the queue and active count both reach zero, end the relay, heal 40 HP, award 200 × wave base points and start the break. Clearing a new boss wave saves its number and unlocks a start on the following wave.
+5. The HUD count includes queued enemies. Wait until all remaining enemies have spawned before showing arrows. On boss waves, mark fewer than ten after the boss falls. On other waves, mark the last min(5, wave + 1) and announce their count once.
+
+### Run upgrades
+
+After waves 2 and 5 of each five-wave cycle, offer up to three distinct upgrades below rank three. Press 1–3, use D-pad left, down or right, or tap a card. An unanswered offer grants its first option. Once all five reach rank three, each subsequent offer awards 500 base points instead. Starting a new run resets ranks, including when starting from a checkpoint.
+
+| Upgrade | Effect per rank |
+|---|---|
+| Resilience | Regenerate 3 more HP per second |
+| Second wind | Start regenerating 0.6 seconds sooner |
+| Slipstream | Increase air dash recharge rate by 20% |
+| Flow state | Extend the streak window by one second |
+| Updraft | Restore 5 HP on an airborne scoring bonus |
 
 ## 13. Solo mode: enemy spawn placement
 
@@ -456,11 +468,11 @@ The chosen position is copied (never the list entry itself).
 
 **Add score (points, label)**: multiplier = 1 + 0.25 × min(combo, 9); awarded = round(points × multiplier); score += awarded; if a label is given, push "<label> +awarded" to the kill feed; refresh the score HUD with score and combo.
 
-**Combo**: on each enemy kill, combo += 1 and the combo timer = 3.5 s. The timer decays by scaled dt; at 0 the combo returns to 0. The HUD shows "combo xN" only when N > 1. In FFA nothing increments the combo, so the multiplier is 1.
+**Combo** increases by one per kill. Each kill resets the timer to 3.5 seconds plus one second per Flow state rank. It counts down in game time and clears the combo at zero. The HUD shows both streak and score multiplier from the second kill onward. In FFA nothing increments the combo, so the multiplier is 1.
 
 **On enemy kill** (called by the enemy manager with the enemy, the hit info, and an "overkill" flag):
 
-1. kills += 1; combo += 1; combo timer = 3.5.
+1. kills += 1; combo += 1; combo timer = 3.5 + Flow state rank.
 2. label = the enemy display name for a boss, otherwise **none**; points = enemy score value. A plain kill only moves the score; the feed is for the special cases below ("RECRUIT +100" six times a wave was noise). " · AIRBORNE" on a label-less kill becomes just "AIRBORNE".
 3. Apply in this order (later label assignments replace earlier ones; point bonuses add up):
    - critical (headshot): label "HEADSHOT", +60.
@@ -729,7 +741,7 @@ Kinds: `ammo` and `health`.
 **Collect**:
 
 - ammo: every gun gains round(0.4 × its max reserve) reserve ammo; grenades += 1 capped at 5; kill feed "+AMMO · +GRENADE".
-- health: `player.heal(35)`; kill feed "TACO · +35 HP" on the Mexico map, else "+35 HP".
+- Health pickups stay on the ground at full health. Otherwise restore up to 35 HP and display the amount gained, rounded up. Mexico labels these pickups TACO and Shibuya labels them ONIGIRI.
 - Pickup sound; burst at the mesh (blue for ammo, green for health; 12 particles, speed 4, life 0.3).
 
 **Remove**: take the mesh out of the scene and the record out of the list.

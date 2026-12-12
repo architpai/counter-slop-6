@@ -146,7 +146,7 @@ export function updateMovement(p: Player, dt: number): void {
       p.detachGrapple(true);
     } else if (b.onGround || p.coyote > 0) {
       p.jumpBuffer = p.coyote = 0;
-      v.y = JUMP_SPEED * mobility;
+      v.y = p.launchReady ? 19 : JUMP_SPEED * mobility;
       b.onGround = false;
       p.airJumps = AIR_JUMPS;
       if (p.sliding) {

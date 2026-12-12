@@ -625,3 +625,20 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .boot-error { position: fixed; inset: 0; display: grid; place-content: center; gap: 1rem; padding: 2rem; background: var(--bg, #131a26); color: var(--fg, #f2f5fa); font: 400 16px/1.6 var(--font-body), system-ui, sans-serif; pointer-events: auto; text-align: center; }
 .boot-error pre { white-space: pre-wrap; overflow-wrap: anywhere; opacity: .8; }
 .boot-error button { justify-self: center; padding: 10px 20px; border: 1px solid var(--line, #35405a); border-radius: 8px; background: var(--panel-2, #1c2434); color: inherit; font: inherit; cursor: pointer; }
+
+.screen-open :is(.upgrade-offer, .relay) { display: none; }
+.relay { left: 0; top: 0; transform: var(--relay); color: var(--signal); }
+.relay::before { content: ''; position: absolute; width: 12px; height: 12px; border: 2px solid currentColor; box-shadow: 0 0 4px #111; transform: translate(-50%, -50%) rotate(45deg); }
+.relay span { position: absolute; top: 13px; transform: translateX(-50%); white-space: nowrap; padding: 3px 6px; font-size: 12px; background: #101821de; }
+.upgrade-offer { z-index: 35; left: 50%; top: 61%; transform: translateX(-50%); text-align: center; width: min(650px, 82vw); }
+.upgrade-offer strong { background: var(--signal); color: var(--ink); text-shadow: none; font-size: 13px; padding: 3px 10px; letter-spacing: .06em; }
+.upgrade-offer > div { display: flex; justify-content: center; gap: 5px; margin-top: 6px; }
+.upgrade-offer button { pointer-events: auto; touch-action: manipulation; cursor: pointer; flex: 0 1 33%; padding: 10px 5px; color: white; background: #101821ef; font: inherit; border: 1px solid var(--line); border-top: 3px solid var(--cool); }
+.upgrade-offer button:first-child, .upgrade-offer button:hover { border-color: var(--signal); }
+.upgrade-offer kbd { color: var(--signal); font: inherit; margin-right: 8px; }
+.upgrade-offer small { display: block; margin-top: 3px; font-size: 13px; color: #cedbeb; }
+@media (max-height: 530px), (max-width: 700px) {
+  .upgrade-offer { top: 55%; width: 72vw; }
+  .upgrade-offer button { font-size: 13px; padding: 5px 3px; }
+  .upgrade-offer small, .upgrade-offer strong { font-size: 11px; }
+}

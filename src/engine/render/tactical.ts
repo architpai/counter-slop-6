@@ -46,7 +46,12 @@ let loading: Promise<void> | null = null;
 
 /** One immutable asset source for the page lifetime, including StrictMode remounts. */
 export function loadTacticalModels(): Promise<void> {
-  return loading ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/tactical.glb').then(gltf => {
+  // This self-contained GLB needs no progress stream. Read the response directly so
+  // Chromium records the completed download before the synchronous model setup.
+  return loading ??= fetch('/models/tactical.glb').then(async response => {
+    if (!response.ok) throw new Error(`Character model download failed (HTTP ${response.status})`);
+    const data = await response.arrayBuffer();
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '/models/');
     for (const [kind, parts] of Object.entries(TACTICAL_MODELS)) {
       for (const part of parts) {
         if (!gltf.scene.getObjectByName(`${kind}__${part}-surface`)) {

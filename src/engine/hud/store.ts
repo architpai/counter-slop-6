@@ -26,6 +26,7 @@
  * The net effect: a frame in which nothing discrete changed costs a handful of
  * `style.setProperty` calls and no React work at all.
  */
+import type { Upgrade } from '../game/survival';
 import { key as keyLabel } from './labels';
 import type { HudView, SlotView, MobileState } from './view';
 import type { BoardModel, PvpModel, ScreenView, UiAction } from './screens';
@@ -38,7 +39,7 @@ const count = (value: unknown): number => Math.max(0, Math.floor(number(value)))
 
 /** Every independently subscribable slice. One listener set per key. */
 export type HudKey =
-  | 'ammo' | 'slots' | 'grenades' | 'health' | 'score' | 'wave' | 'modifier'
+  | 'upgrades' | 'relay' | 'ammo' | 'slots' | 'grenades' | 'health' | 'score' | 'wave' | 'modifier'
   | 'timer' | 'weapon' | 'boss' | 'focus' | 'crosshair' | 'scope' | 'grapple'
   | 'message' | 'tip' | 'killFeed' | 'damage' | 'hitmarker' | 'pvp' | 'board'
   | 'screen' | 'device' | 'mobile' | 'gameplay' | 'breath' | 'execMarks' | 'stragglers' | 'marks' | 'spectate' | 'fps' | 'qualityPrompt';
@@ -71,6 +72,8 @@ export interface HitmarkerState { kill: boolean; crit: boolean; blocked: boolean
 
 /** Snapshot type for each subscription key. */
 export interface HudState {
+  upgrades: readonly Upgrade[] | null;
+  relay: string | null;
   ammo: AmmoState;
   slots: readonly SlotView[];
   grenades: number;
@@ -112,7 +115,7 @@ export interface HudState {
  * The per-frame variables, written on their readers (`hostRef`) instead of the root. The root keeps their defaults
  * (`.game-hud` in globals.css) and every other variable (`--scope-*`).
  */
-const HOSTED = /^--(?:spread|health|breath|focus|boss|exec-\d+|straggler-\d+|mark-\d+)$/;
+const HOSTED = /^--(?:relay|spread|health|breath|focus|boss|exec-\d+|straggler-\d+|mark-\d+)$/;
 export const isHostedVar = (name: string): boolean => HOSTED.test(name);
 
 const KILL_LIFE = 1.7;
@@ -140,6 +143,8 @@ export class HudStore implements HudView {
   #disposed = false;
 
   // ---- slices. Replaced on change, never mutated, so snapshots stay stable.
+  upgrades: readonly Upgrade[] | null = null;
+  relay: string | null = null;
   ammo: AmmoState = { magazine: '30', reserve: '/120', reloading: false, tally: 30, label: '' };
   slots: readonly SlotView[] = [];
   grenades = 0;
@@ -428,6 +433,18 @@ export class HudStore implements HudView {
     this.#emit('execMarks');
   }
 
+  setUpgrades(offer: readonly Upgrade[] | null): void {
+    if (offer === this.upgrades) return;
+    this.upgrades = offer;
+    this.#emit('upgrades');
+  }
+  setRelay(mark: { x: number; y: number } | null, distance = 0, progress = 0): void {
+    if (mark) this.#setVar('--relay', `translate(${Math.round(mark.x)}px, ${Math.round(mark.y)}px)`);
+    const label = mark ? (progress > 0 ? `LINKING · ${progress}%` : `RELAY · ${distance}m`) : null;
+    if (this.relay === label) return;
+    this.relay = label;
+    this.#emit('relay');
+  }
   setStragglers(marks: readonly { x: number; y: number; a: number }[]): void {
     marks.forEach((m, i) => this.#setVar(`--straggler-${i}`, `translate(${Math.round(m.x)}px, ${Math.round(m.y)}px) rotate(${m.a.toFixed(2)}rad)`));
     if (marks.length === this.stragglers) return;

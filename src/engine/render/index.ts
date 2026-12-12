@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { installDisplays } from './displays';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -347,6 +348,9 @@ export class Renderer {
   /** The streamer's current sets are on the materials. */
   _texturesWorn = false;
   /** The current level's key, arena flag and bounds: which bake it takes, if any (R3); its dressing and drones (R6, `_dress`). */
+  private displays: ReturnType<typeof installDisplays> | null = null;
+  relaySignal = 0;
+  get exposure(): number { return this._quality.look === 'realistic' ? REAL_EXPOSURE * 2 ** (this._mood.realistic?.exposure ?? 0) : 1; }
   _level: (Pick<Level, 'key' | 'arena' | 'bounds'> & Partial<Pick<Level, 'dressing' | 'movers'>>) | null = null;
   /**
    * The current level's bake, once its geometry is checked against the
@@ -877,7 +881,7 @@ export class Renderer {
       dome.needsUpdate = true;
     }
     this.post.setGrade((realistic ? mood.realistic?.grade : undefined) ?? mood.grade ?? GRADE.neutral);
-    this.post.setExposure(realistic ? REAL_EXPOSURE * 2 ** (mood.realistic?.exposure ?? 0) : 1);
+    this.post.setExposure(this.exposure);
     signsMat().emissiveIntensity = realistic ? mood.realistic?.signGlow ?? 0 : 0;
     const fill = realistic ? mood.realistic?.fill ?? 1 : 1;
     GRID_UNIFORMS.probeGridFloor.value = GRID_FLOOR * fill;
@@ -956,7 +960,9 @@ export class Renderer {
    * arena flag and bounds) and a bake for it, light them with it.
    */
   setSurfaces(surfaces: readonly LevelSurface[],
-    level: (Pick<Level, 'key' | 'arena' | 'bounds'> & Partial<Pick<Level, 'dressing' | 'movers'>>) | null = null): void {
+    level: (Pick<Level, 'key' | 'arena' | 'bounds'> & Partial<Pick<Level, 'dressing' | 'movers' | 'displays'>>) | null = null): void {
+    this.displays?.dispose();
+    this.displays = level?.displays?.length ? installDisplays(this.scene, level.displays) : null;
     this._surfaces = surfaces;
     this._level = level;
     this._surfaceSets = setsFor(surfaces.flatMap(s => s.materials.filter(tag => tag !== null)));
@@ -1750,6 +1756,8 @@ export class Renderer {
   }
 
   dispose(): void {
+    this.displays?.dispose();
+    this.displays = null;
     this._disposed = true;
     usePropSource(null, this.weapons);
     useOperatorSource(null, this.operators);
@@ -1788,6 +1796,7 @@ export class Renderer {
   }
 
   render(time: number, fx: PostFX): void {
+    this.displays?.update(time, this._quality.look === 'realistic', this.relaySignal);
     this._frame++;
     this._landSky();
     if (this._skyLoading === null && this.skyPending) this._requestSky();

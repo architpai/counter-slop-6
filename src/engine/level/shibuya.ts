@@ -180,6 +180,21 @@ function trainCar(b: LevelBuilder, axis: 'x' | 'z', a1: number, a2: number, c: n
     if (s1 - s0 < 0.8) continue;
     for (const side of [-1, 1]) box((s0 + s1) / 2, s1 - s0, c + side * (width / 2 - t - 0.2), 0.38, y, 0.45, seat);
   }
+  // Suspended hand straps, ventilator grilles and the inset over-door route strip.
+  for (const s of [-1, 1]) {
+    const at = c + s * (width / 2 - 0.55);
+    box((a1 + a2) / 2, length - 0.5, at, 0.045, y + 2.48, 0.045, STEEL_DETAIL);
+    for (let along = a1 + 0.8; along < a2 - 0.4; along += 0.72) {
+      box(along, 0.028, at, 0.04, y + 2.22, 0.26, DARK);
+      box(along, 0.14, at, 0.04, y + 2.17, 0.05, PLASTIC('block'));
+    }
+    for (const d of doorsAt) {
+      const wall = c + s * (width / 2 - 0.14);
+      box(a1 + d + 0.65, 1.5, wall, 0.035, y + 2.26, 0.26, DARK);
+      for (let i = 0; i < 6; i++) box(a1 + d + 0.1 + i * 0.22, 0.13, wall - s * 0.03, 0.04, y + 2.36, 0.06, PLASTIC('accent'));
+    }
+  }
+  for (let along = a1 + 1; along < a2 - 1; along += 2) box(along, 1.25, c, 0.48, y + 2.86, 0.04, STEEL_DETAIL);
   // The band outside, under the windows.
   for (const side of [-1, 1]) {
     box((a1 + a2) / 2, length, c + side * (width / 2 + 0.02), 0.04, y + 0.45, 0.35, band);
@@ -262,7 +277,7 @@ function vending(b: LevelBuilder, x: number, z: number, face: 'n' | 's' | 'w' | 
 }
 
 /** A bright billboard screen on a facade: a dark frame and a panel standing proud of the wall. */
-function screen(b: LevelBuilder, face: 'n' | 's' | 'w' | 'e', plane: number, a1: number, a2: number, y: number, h: number, panel: BuildOpts['mat']) {
+function screen(b: LevelBuilder, face: 'n' | 's' | 'w' | 'e', plane: number, a1: number, a2: number, y: number, h: number, panel: BuildOpts['mat'], reflection?: 'left' | 'right') {
   const alongX = face === 'n' || face === 's', out = face === 'n' || face === 'w' ? -1 : 1, mid = (a1 + a2) / 2, len = a2 - a1;
   const at = (depth: number, offset: number) => plane + out * (offset + depth / 2);
   if (alongX) {
@@ -272,6 +287,12 @@ function screen(b: LevelBuilder, face: 'n' | 's' | 'w' | 'e', plane: number, a1:
     b.box(at(0.5, 0), y - 0.3, mid, 0.5, h + 0.6, len + 0.6, { ...DARK, noCollide: true });
     b.box(at(0.05, 0.5), y, mid, 0.05, h, len, lit(PLASTIC(panel)));
   }
+  // The original emissive panel stays in the light bake. The display face sits just ahead of it.
+  (b.level.displays ??= []).push({
+    reflection, x: alongX ? mid : at(0, 0.565), y: y + h / 2, z: alongX ? at(0, 0.565) : mid,
+    yaw: alongX ? (out > 0 ? 0 : Math.PI) : out * Math.PI / 2, width: len, height: h,
+    colour: panel === 'magenta' || panel === 'violet' || panel === 'accent' ? panel : 'cyan',
+  });
   // A neon frame round the panel, in the colour that sets it off.
   const rim: BuildOpts['mat'] = panel === 'cyan' || panel === 'water' ? 'magenta' : 'cyan', front = at(0.06, 0.52);
   for (const yy of [y - 0.32, y + h + 0.26]) tube(b, alongX, front, a1 - 0.3, a2 + 0.3, yy, rim);
@@ -459,6 +480,23 @@ function crossing(b: LevelBuilder) {
   car(b, 12, 4, false, TONE.ACCENT);
   b.box(-17, 0, -6, 2.1, 2.3, 5.2, { ...RENDER, tint: 0xf4f6f8 });
   b.box(-17, 0.6, -8.66, 1.9, 0.8, 0.04, GLASS);
+  // Van door seams, mirrors, wheel arches and pressed steel hubs.
+  for (const s of [-1, 1]) {
+    const side = -17 + s * 1.07;
+    b.box(side, 1.14, -7.48, 0.04, 0.86, 1.63, GLASS);
+    b.box(side, 0.28, -6.53, 0.04, 1.86, 0.036, DARK);
+    b.box(side, 0.93, -6.9, 0.055, 0.08, 0.25, DARK);
+    b.box(side + s * 0.08, 1.34, -8.2, 0.16, 0.31, 0.18, DARK);
+    b.box(-17 + s * 0.73, 0.51, -3.38, 0.2, 0.43, 0.06, PLASTIC('hot'));
+    b.box(-17 + s * 0.5, 1.16, -3.38, 0.87, 0.83, 0.04, GLASS);
+    for (const z of [-7.6, -4.44]) for (const hub of [false, true]) {
+      const radius = hub ? 0.21 : 0.43;
+      b.mesh(new THREE.CylinderGeometry(radius, radius, 0.055, 12).rotateZ(Math.PI / 2),
+        [side + s * (hub ? 0.05 : 0), 0.43, z], hub ? STEEL_DETAIL : DARK);
+    }
+  }
+  b.box(-17, 0.25, -3.37, 0.045, 1.96, 0.04, DARK);
+  b.box(-17, 0.12, -3.36, 2.1, 0.18, 0.1, DARK);
   // Crowd barriers, yellow and black.
   for (const [x1, z1, x2, z2] of [[-12, 6, -6, 6], [6, -13, 12, -13], [20, -14, 20, -10]] as const) {
     b.rail(x1, z1, x2, z2, 0, { mat: 'accent', material: 'painted-metal' });
@@ -480,6 +518,18 @@ function bus(b: LevelBuilder, x: number, z: number) {
   b.box(x - 5.52, 1.2, z, 0.04, 1.6, 2.2, GLASS);
   b.box(x, 0.65, z - 1.27, 11, 0.25, 0.05, SIGN(TONE.HEAL));
   b.box(x, 0.65, z + 1.27, 11, 0.25, 0.05, SIGN(TONE.HEAL));
+  for (const side of [-1, 1]) {
+    const edge = z + side * 1.305;
+    for (let i = -4; i <= 4; i++) b.box(x + i * 1.12, 1.38, edge, 0.085, 1.14, 0.04, STEEL_DETAIL);
+    for (const dx of [-4.55, 1.7]) {
+      b.box(x + dx, 0.34, edge + side * 0.03, 1.12, 2.32, 0.04, DARK);
+      for (const offset of [-0.26, 0.26]) b.box(x + dx + offset, 1.12, edge + side * 0.06, 0.45, 1.37, 0.04, GLASS);
+    }
+    for (const dx of [-3.6, 3.4]) b.mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 12).rotateX(Math.PI / 2),
+      [x + dx, 0.5, edge], STEEL_DETAIL);
+    b.box(x - 5.53, 0.67, z + side * 0.86, 0.07, 0.24, 0.43, PLASTIC('block'));
+  }
+  b.box(x - 5.53, 2.83, z, 0.06, 0.27, 1.9, DARK);
   for (const dx of [-3.6, 3.4]) for (const s of [-1, 1]) {
     b.mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 10).rotateX(Math.PI / 2), [x + dx, 0.5, z + s * 1.15], { ...DARK, material: 'plastic' });
   }
@@ -490,6 +540,24 @@ function car(b: LevelBuilder, x: number, z: number, alongZ: boolean, tone: numbe
   b.box(x, 0.25, z, w, 0.8, d, { tone, material: 'painted-metal' });
   b.collider(x, 0, z, w, 0.25, d);
   b.box(x, 1.05, z, alongZ ? 1.55 : 2.6, 0.6, alongZ ? 2.6 : 1.55, { tone: TONE.DARK, material: 'glass' });
+  const trim = (a: number, side: number, y: number, l: number, d: number, h: number, look: Look) =>
+    alongZ ? b.box(x + side, y, z + a, d, h, l, look) : b.box(x + a, y, z + side, l, h, d, look);
+  trim(0, 0, 1.6, 2.64, 1.6, 0.055, STEEL_DETAIL);
+  for (const s of [-1, 1]) {
+    trim(0, s * 0.78, 1.02, 0.1, 0.04, 0.6, STEEL_DETAIL);
+    trim(0, s * 0.88, 0.78, 4.55, 0.025, 0.065, PLASTIC('block'));
+    trim(-1.08, s * 0.89, 1.12, 0.22, 0.25, 0.12, DARK);
+    trim(-2.31, s * 0.61, 0.7, 0.05, 0.39, 0.19, PLASTIC('block'));
+    trim(2.31, s * 0.62, 0.68, 0.05, 0.42, 0.2, PLASTIC('hot'));
+    for (const a of [-1.5, 1.5]) for (const hub of [false, true]) {
+      const r = hub ? 0.18 : 0.36, offset = s * (hub ? 0.94 : 0.84);
+      const wheel = new THREE.CylinderGeometry(r, r, hub ? 0.04 : 0.18, 12);
+      b.mesh(alongZ ? wheel.rotateZ(Math.PI / 2) : wheel.rotateX(Math.PI / 2),
+        [x + (alongZ ? offset : a), 0.36, z + (alongZ ? a : offset)], hub ? STEEL_DETAIL : DARK);
+    }
+  }
+  trim(-2.31, 0, 0.45, 0.05, 0.7, 0.33, DARK);
+  trim(2.31, 0, 0.46, 0.05, 0.45, 0.22, PLASTIC('block'));
   // The roof lamp of a Tokyo taxi.
   b.box(x, 1.65, z, 0.5, 0.2, 0.2, lit(PLASTIC('accent'), LAMP));
 }
@@ -568,13 +636,22 @@ function qfront(b: LevelBuilder) {
   windowBands(b, outer, 10.6, 18, 3.2, ['s']);
   parapet(b, outer, 18, CAST);
   // The giant screen over the crossing, and a smaller one on the corner.
-  screen(b, 's', -18, -24, -8, 10.6, 6.8, 'cyan');
+  screen(b, 's', -18, -24, -8, 10.6, 6.8, 'cyan', 'left');
   screen(b, 'w', -26, -32, -22, 11, 5, 'violet');
   // The café: a counter along the north wall and its tables at the glazing.
   b.box(-11, CAFE, -34.6, 8, 1.1, 0.8, { mat: 'dark', material: 'painted-wood' });
   for (const [x, z] of [[-22, -20.6], [-17, -20.6], [-12, -20.6], [-24.4, -25], [-24.4, -30], [-13, -26], [-18, -30]] as const) {
     b.box(x, CAFE, z, 0.9, 0.75, 0.9, { mat: 'wood', material: 'painted-wood' });
   }
+  // Small, repeated stock on the shelf faces and shop valance.
+  for (const x of [-20, -14]) for (const s of [-1, 1]) {
+    for (let row = 0; row < 4; row++) {
+      b.box(x, 0.14 + row * 0.39, -28 + s * 0.53, 4, 0.07, 0.1, DARK);
+      for (let i = 0; i < 13; i++) b.box(x - 1.8 + i * 0.3, 0.21 + row * 0.39, -28 + s * 0.52,
+        0.24, 0.2 + (i % 3) * 0.04, 0.055, PLASTIC((['cyan', 'accent', 'block', 'hot'] as const)[(row + Math.floor(i / 3)) % 4]));
+    }
+  }
+  for (let i = 0; i < 20; i++) b.box(-21.7 + 0.6 * i, 4.25, -17.96, 0.6, 0.34, 0.15, PLASTIC(i % 2 ? 'block' : 'cyan'));
   // The shop below: shelves and a till.
   for (const x of [-20, -14]) b.box(x, 0.08, -28, 4, 1.6, 1, { mat: 'blockAlt', material: 'painted-metal' });
   b.box(-10, 0.08, -24, 2.4, 1.05, 1, { mat: 'dark', material: 'painted-wood' });
@@ -585,7 +662,7 @@ function neBlock(b: LevelBuilder) {
   b.box(17, 0, -29, 22, 14, 22, { ...TILED_FACADE, tint: 0xf4f1ea });
   windowBands(b, rect, 2.2, 14, 3.4, ['s']);
   b.box(17, 0.3, -17.96, 18, 2.8, 0.06, GLASS);
-  screen(b, 's', -18, 9, 25, 5.6, 7, 'magenta');
+  screen(b, 's', -18, 9, 25, 5.6, 7, 'magenta', 'right');
   screen(b, 'w', 6, -36, -26, 6, 6, 'accent');
   parapet(b, rect, 14, CAST, { n: [[24.4, 26.2]] });
   // The roof deck: benches and a water tank for cover.
@@ -813,6 +890,10 @@ function stationDetail(b: LevelBuilder, [x1, z1, x2, z2]: Rect) {
   paint(b, -16, KERB, (z1 + 32) / 2, 0.3, 32 - z1, YELLOW_PAINT);
   paint(b, 2, KERB, (z1 + z2) / 2, 0.3, z2 - z1, YELLOW_PAINT);
   paint(b, -7, KERB, 31.8, 18, 0.3, YELLOW_PAINT);
+  for (const x of [-8, 6, 24]) {
+    for (let i = -2; i < 3; i++) b.box(x + 0.5 * i, F3 + 0.45, 34, 0.46, 0.045, 0.56, PLASTIC('violet'));
+    for (const dx of [-1.25, 0, 1.25]) b.box(x + dx, F3 + 0.46, 34, 0.05, 0.13, 0.47, STEEL_DETAIL);
+  }
   // Platform screen doors along the Ginza platform's edge, open where the train's doors are.
   const doors: Gap[] = [-12, 4.6].flatMap(a => [2.5, 7.3, 12.1].map((d): Gap => [a + d - 0.15, a + d + 1.45]));
   b.wall('x', -14, 22, GINZA_Z - 1.55, F3, 1.3, 0.16, doors, { mat: 'metal', material: 'painted-metal', tint: 0xeef1f3 });
@@ -1180,6 +1261,15 @@ function skyline(b: LevelBuilder) {
       neon[edge].push(new THREE.BoxGeometry(0.5, h, 0.5).translate(cx!, base + h / 2, cz!));
     }
     const facesX = Math.abs(x) > Math.abs(z), size = Math.min(facesX ? d : w, 24) * 0.7, adH = Math.min(h * 0.22, 26);
+    (b.level.displays ??= []).push({
+      skyline: true, x: facesX ? x + sx * (w / 2 + 0.47) : x, y: base + h * 0.55,
+      z: facesX ? z : z + sz * (d / 2 + 0.47),
+      yaw: facesX ? sx * Math.PI / 2 : sz > 0 ? 0 : Math.PI, width: size, height: adH, colour: ad,
+    });
+    for (let pane = 1; pane < 9; pane++) {
+      solid.push(new THREE.BoxGeometry(0.19, h, 0.18).translate(x - w / 2 + w * pane / 9, base + h / 2, z + sz * (d / 2 + 0.06)));
+      solid.push(new THREE.BoxGeometry(0.18, h, 0.19).translate(x + sx * (w / 2 + 0.06), base + h / 2, z - d / 2 + d * pane / 9));
+    }
     neon[ad].push((facesX ? new THREE.BoxGeometry(0.3, adH, size) : new THREE.BoxGeometry(size, adH, 0.3))
       .translate(facesX ? x + sx * (w / 2 + 0.3) : x, base + h * 0.55, facesX ? z : z + sz * (d / 2 + 0.3)));
     for (let y = base + bands, k = 0; y + 2 < base + h; y += bands, k++) {

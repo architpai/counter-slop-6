@@ -219,3 +219,21 @@ test('a denied Gamepad API is a silent no-op', () => {
   input.update(0.016);
   assert(!input.usingGamepad, 'an iframe that denies the API still runs the frame');
 });
+
+test.each([[14, 0], [13, 1], [15, 2]] as const)('D-pad button %i selects one upgrade and stays reserved until release', (button, index) => {
+  const pad = makePad();
+  pads = [pad];
+  press(pad, button);
+  input.update(0.016);
+  expect(input.upgradeChoice(3)).toBe(index);
+  expect(input.anyPressed()).toBe(false);
+  input.update(0.016);
+  expect(input.upgradeChoice(0)).toBe(-1);
+  expect(input.anyPressed()).toBe(false);
+  press(pad, button, 0);
+  input.update(0.016);
+  input.upgradeChoice(0);
+  press(pad, button);
+  input.update(0.016);
+  expect(input.anyPressed()).toBe(true);
+});

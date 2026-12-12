@@ -96,7 +96,7 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
   const screens: string[] = [], loads: boolean[] = [], damage: number[] = [];
   const body = new Body(new Vector3(0, 0, 15), 0.35, 1.75); body.onGround = true;
   const player = {
-    name: id, alive: true, hp: 120, maxHp: 120, shieldT: 0, team: 0, dashLock: false, isLocal: true, body,
+    name: id, alive: true, hp: 120, maxHp: 120, regenRate: 11, regenDelay: 4.5, shieldT: 0, team: 0, dashLock: false, isLocal: true, body,
     get center() { return body.pos.clone().add(new Vector3(0, 1, 0)); }, get eye() { return body.pos.clone().add(new Vector3(0, 1.6, 0)); },
     forward: new Vector3(0, 0, -1), right: new Vector3(1, 0, 0), yaw: 0, pitch: 0, wi: 0, weapon: { kind: 'rifle' }, weapons: [],
     grapple: { mode: 'idle', hook: new Vector3() }, sword: { active: false, cooldown: 0, addBlood: noop }, holdingSword: false,
@@ -137,7 +137,7 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
     pickups: [new Vector3(5, 0, 5)], rings: [], movers: [], animated: [], breakables: [], meshes: [], surfaces: [], dressing: null,
     arenaSpawns: [], teamSpawns: [], shadow: { center: new Vector3(), radius: 40 } };
   const hud = {
-    kill: vi.fn(), message: vi.fn(), tip: noop, hitmarker: vi.fn(), setMarks: noop, setSpectate: vi.fn(), setBoss: noop, setModifier: vi.fn(), setWave: vi.fn(), setTimer: vi.fn(),
+    kill: vi.fn(), setUpgrades: noop, setRelay: noop, message: vi.fn(), tip: noop, hitmarker: vi.fn(), setMarks: noop, setSpectate: vi.fn(), setBoss: noop, setModifier: vi.fn(), setWave: vi.fn(), setTimer: vi.fn(),
     setScore: noop, setPvpScore: vi.fn(), setBoard: noop, setGameplayVisible: noop, hideScreen: noop, setExecMarks: noop, key: () => 'F',
   };
   const ctx = {
@@ -162,6 +162,7 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
     breakables: { breakProp: noop }, saveCheckpoint: vi.fn((n: number) => { settings.checkpoint = n; }),
     loadLevel: (arena: boolean) => { loads.push(arena); },
     resetRun() {
+      app.solo.run.reset(); player.regenRate = 11; player.regenDelay = 4.5;
       enemies.clear(); enemies.mirror = false; app.pickups.clear(); player.reset(level.playerStart);
       gs.score = gs.kills = gs.combo = gs.wave = gs.intermission = gs.spawnT = 0; gs.queue.length = 0; gs.over = null; gs.teamMatch = null;
     },
@@ -218,7 +219,7 @@ test('co-op is an online mode with its own discovery slots, a four-player lobby 
   expect(publicCode('coop', 3)).toBe('COP3');
   expect(playerCap('coop')).toBe(COOP.MAX_PLAYERS);
   expect(playerCap('ffa')).toBe(NET.MAX_PLAYERS);
-  expect(NET.PREFIX_LIVE).toContain('v3');
+  expect(NET.PREFIX_LIVE).toContain('v4');
 });
 
 test('the co-op state is checked field by field before it is used', () => {
@@ -228,6 +229,7 @@ test('the co-op state is checked field by field before it is used', () => {
   expect(validEnvelope({ t: 'start', d: { map: 'downtown', mode: 'coop', spawns: { host: 0, ann: 1 }, coop: state }, from: 'host' })).toBe(true);
   expect(validEnvelope({ t: 'lobby', d: { hostId: 'host', players: [], isPublic: true, mode: 'coop', teams: {} }, from: 'host' })).toBe(true);
   for (const bad of [
+    { ...state, site: -2 }, { ...state, progress: 1.01 }, { ...state, progress: NaN },
     { ...state, wave: 0 }, { ...state, wave: 1.5 }, { ...state, left: -1 }, { ...state, inter: 61 }, { ...state, score: -1 },
     { ...state, dead: ['a', 'a'] }, { ...state, dead: ['a', 'b', 'c', 'd', 'e'] }, { ...state, dead: [7] }, { ...state, label: 'x'.repeat(97) },
     { ...state, speed: 0 }, { ...state, damage: Number.NaN }, { ...state, extra: 1 }, (({ sub: _sub, ...rest }) => rest)(state), null, [state],
@@ -342,10 +344,18 @@ test('clients read wave start, wave clear and the next wave from the host state'
   expect(host.gs.intermission).toBeGreaterThan(0);
   expect(ann.gs.intermission).toBeGreaterThan(0);
   expect(ann.hud.message).toHaveBeenCalledWith('WAVE 5 CLEARED', expect.any(String), 2.5);
+  expect(ann.app.solo.run.offer).toHaveLength(3);
+  expect(host.app.solo.run.offer).toHaveLength(3);
+  const chosen = ann.app.solo.run.offer[1]!;
+  ann.app.solo.run.select(1);
+  ann.app.solo.run.select(0);
+  expect(ann.app.solo.run.ranks[chosen]).toBe(1);
   expect(ann.player.hp, 'the wave-clear heal reaches the client').toBe(90);
   expect(ann.app.saveCheckpoint, 'a cleared boss wave is a checkpoint for each player').toHaveBeenCalledWith(5);
   expect(ann.hud.setTimer).toHaveBeenLastCalledWith(expect.stringContaining('next wave in'));
   t.run(8.2);
+  expect(Object.values(host.app.solo.run.ranks).reduce((n, rank) => n + rank)).toBe(1);
+  expect(Object.values(ann.app.solo.run.ranks).reduce((n, rank) => n + rank)).toBe(1);
   expect(host.gs.wave).toBe(6);
   expect(ann.gs.wave).toBe(6);
   expect(ann.hud.message).toHaveBeenCalledWith('WAVE 6', expect.any(String), 2.6);
@@ -871,4 +881,71 @@ test('a player who returns at a wave clear and goes down again soon after is cou
   expect(host.app.coop.state!.dead).toEqual(['ann']);
   expect(ann.app.coop.isDown('ann')).toBe(true);
   expect(host.app.scores.get('ann')?.deaths).toBe(2);
+});
+
+test('an upgrade never exceeds rank three and a full build pays the team once', () => {
+  const t = party();
+  t.start();
+  for (const p of t.peers) {
+    const run = p.app.solo.run;
+    for (let i = 0; i < 15; i++) {
+      p.gs.wave = Math.floor(i / 2) * 5 + (i % 2 ? 5 : 2);
+      run.clear();
+      expect(new Set(run.offer).size).toBe(run.offer.length);
+      expect(run.offer.length).toBeGreaterThan(0);
+      for (const key of run.offer) expect(run.ranks[key]).toBeLessThan(3);
+      run.select(0);
+    }
+    expect(Object.values(run.ranks)).toEqual([3, 3, 3, 3, 3]);
+    expect(p.player.regenRate).toBe(20);
+    expect(p.player.regenDelay).toBeCloseTo(2.7);
+    p.gs.wave = 40;
+    run.clear();
+    expect(run.offer).toHaveLength(0);
+  }
+  expect(t.host.gs.score).toBe(500);
+  expect(t.ann.gs.score).toBe(0);
+  t.tick();
+  expect(t.ann.gs.score).toBe(500);
+});
+
+test('a teammate can finish charging the relay and only the host awards its points', () => {
+  const t = party(), { host, ann } = t;
+  host.settings.startWave = 2;
+  t.start();
+  host.gs.spawnT = 20;
+  host.player.body.pos.set(5, 0, 5);
+  t.run(1);
+  expect(ann.app.solo.run.site).toBe(0);
+  expect(ann.app.solo.run.progress).toBeGreaterThan(0);
+  host.player.body.pos.set(0, 0, 15);
+  t.run(0.6);
+  expect(host.app.solo.run.progress).toBeLessThan(0.5);
+  ann.player.body.pos.set(5, 0, 5);
+  host.remotes.get('ann')!.body.pos.copy(ann.player.body.pos);
+  t.run(3);
+  for (const p of t.peers) {
+    expect(p.app.solo.run.progress).toBe(1);
+    expect(p.gs.score).toBe(500);
+  }
+  host.gs.queue.length = 0;
+  t.run(0.25);
+  for (const p of t.peers) expect(p.app.solo.run.site).toBe(-1);
+});
+
+test('supplies use distinct sites and a healthy player leaves shared healing for a teammate', () => {
+  const t = party(), { host, ann } = t;
+  for (const p of t.peers) p.ctx.level.pickups = Array.from({ length: 10 }, (_, i) => new Vector3(i * 3, 0, 0));
+  t.start();
+  const items = host.app.pickups.items;
+  expect(new Set(items.map(p => p.mesh.position.x)).size).toBe(10);
+  const health = items.find(p => p.kind === 'health')!;
+  host.player.body.pos.set(health.mesh.position.x, 0, 0);
+  t.tick();
+  expect(items).toContain(health);
+  host.player.hp = 112;
+  t.tick();
+  expect(host.player.hp).toBe(120);
+  expect(host.hud.kill).toHaveBeenCalledWith('+8 HP');
+  expect(ann.app.pickups.items.some(p => p.id === health.id)).toBe(false);
 });

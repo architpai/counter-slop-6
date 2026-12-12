@@ -288,3 +288,22 @@ test('a blocked context and resume', async () => {
   assert(audio.musicPlaying && timers.size === 1, 'Resume recovers a requested music track');
   audio.music(false);
 });
+
+test('surface resonance, indoor reflections and independently muted ambience and effects', () => {
+  const a = new Audio();
+  a.init();
+  const ctx = a.ctx;
+  if (!(ctx instanceof Context)) throw new Error('the double was not installed');
+  a.mix(100, 100, 0);
+  a.environment('house', true);
+  expect(sources(ctx)).toHaveLength(0);
+  a.footstep(1, 'wood');
+  expect(sources(ctx)).toHaveLength(3);
+  a.mix(100, 0, 100);
+  a.footstep(1, 'metal');
+  expect(sources(ctx)).toHaveLength(3);
+  a.environment('downtown', false);
+  expect(sources(ctx)).toHaveLength(4);
+  a.environment('downtown', false);
+  expect(sources(ctx)).toHaveLength(4);
+});

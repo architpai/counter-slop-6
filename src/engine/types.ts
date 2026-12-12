@@ -437,7 +437,15 @@ export interface LevelDressing {
   decals: DecalPlacement[];
 }
 
+export interface DisplayPanel {
+  reflection?: 'left' | 'right';
+  skyline?: boolean;
+  x: number; y: number; z: number; yaw: number; width: number; height: number;
+  colour: 'cyan' | 'magenta' | 'violet' | 'accent';
+}
+
 export interface Level {
+  displays?: DisplayPanel[];
   key: LevelKey;
   arena: boolean;
   playerStart: THREE.Vector3;

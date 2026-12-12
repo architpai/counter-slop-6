@@ -329,6 +329,21 @@ export class Input {
     }
   }
 
+  #reserved = new Set<Action>();
+  /** Keep the selected control reserved until release, even when the offer closes. */
+  upgradeChoice(count: number): number {
+    for (const key of this.#reserved) {
+      if (!this.down(key)) this.#reserved.delete(key);
+      else this.consume(key);
+    }
+    if (!count) return -1;
+    const keys: Action[] = this.usingGamepad ? ['prevWeapon', 'mark', 'nextWeapon'] : ['slot1', 'slot2', 'slot3'];
+    const index = keys.findIndex((key, i) => i < count && this.pressed(key));
+    const key = keys[index];
+    if (key) { this.#reserved.add(key); this.consume(key); }
+    return index;
+  }
+
   down(action: Action): boolean { return this.#current.has(action); }
   pressed(action: Action): boolean {
     return this.down(action) && (this.touch.edges.has(action) || !this.#previous.has(action)

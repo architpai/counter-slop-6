@@ -74,7 +74,9 @@ export function createPickups(ctx: Ctx): PickupsApi {
       player.addAmmoAll(0.4); player.grenades = Math.min(player.maxGrenades, player.grenades + 1);
       ctx.hud.kill('+AMMO · +GRENADE');
     } else {
-      player.heal(35); ctx.hud.kill(ctx.level.key === 'mexico' ? 'TACO · +35 HP' : ctx.level.key === 'shibuya' ? 'ONIGIRI · +35 HP' : '+35 HP');
+      const gained = Math.ceil(player.heal(35));
+      const food = ctx.level.key === 'mexico' ? 'TACO · ' : ctx.level.key === 'shibuya' ? 'ONIGIRI · ' : '';
+      ctx.hud.kill(`${food}+${gained} HP`);
     }
     ctx.audio.pickup(); ctx.effects.strokeBurst(p.mesh.position, p.kind === 'ammo' ? TONE.PRIMARY : TONE.HEAL, 12, 4, { life: 0.3 });
   }
@@ -84,7 +86,7 @@ export function createPickups(ctx: Ctx): PickupsApi {
       const p = items[i]; if (p === undefined) continue;
       p.phase += dt;
       p.mesh.position.y = p.baseY + 0.12 * Math.sin(2.5 * p.phase); p.mesh.rotation.y += 1.8 * dt;
-      if (player !== null && player.alive && p.mesh.position.distanceTo(player.center) < 1.5) {
+      if (player !== null && player.alive && (p.kind !== 'health' || player.hp < player.maxHp) && p.mesh.position.distanceTo(player.center) < 1.5) {
         collect(p); remove(p.id);
         if (ctx.net.active) ctx.net.send(ctx.net.isHost ? 'taken' : 'take', { id: p.id });
       } else if (!ctx.net.active || ctx.net.isHost) {

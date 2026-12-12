@@ -39,7 +39,7 @@ function setup() {
     effects: { shake: 0, strokeBurst: noop, tracer: noop, blood: noop, sparks: noop, debris: noop, bloodPool: noop,
       fountain: noop, explosion: noop, particle: noop, bulletImpact: noop, smoke: noop, muzzleFlash: noop },
     audio: new Proxy({}, { get: () => noop }),
-    hud: { kill: vi.fn(), setBoss: noop, hitmarker: noop, setModifier: noop, message: vi.fn(), key: () => 'F', tip: noop, setWave: noop, setTimer: noop },
+    hud: { kill: vi.fn(), setUpgrades: noop, setRelay: noop, setBoss: noop, hitmarker: noop, setModifier: noop, message: vi.fn(), key: () => 'F', tip: noop, setWave: noop, setTimer: noop },
     input: { rumble: noop, pressed: () => false },
   } as unknown as Ctx;
   const m = ctx.enemies = new EnemyManager(ctx);
@@ -63,7 +63,7 @@ test('a checkpoint is saved when a boss wave is cleared, not when it starts', ()
   clear(10); expect(settings.checkpoint).toBe(10);
   expect(vi.mocked(ctx.hud.kill).mock.lastCall?.[0]).toBe('CHECKPOINT · WAVE 11');
   clear(5); expect(settings.checkpoint).toBe(10);
-  expect(ctx.hud.kill).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(ctx.hud.kill).mock.calls.filter(([line]) => line.startsWith('CHECKPOINT'))).toHaveLength(1);
 });
 
 test('roster keeps unlocking, six bosses repeat at 30 waves, mutation messages avoid boss waves', () => {

@@ -9,7 +9,9 @@ Key `shibuya`, name **SHIBUYA**, blurb "the scramble crossing". The code is
 `src/engine/level/shibuya.ts` (geometry and markers) and `shibuya-dressing.ts` (the realistic tiers' detail); the
 spec is `docs/spec/levels.md` section 11.
 
-![The crossing from over the Hachikō plaza (Ultra)](shibuya/crossing.webp)
+The crossing signs share a poster texture. Medium, High and Ultra animate the panels and reflect the two main signs on wet asphalt. Low keeps the posters still. The yellow footer tracks relay progress on every preset.
+
+![The crossing on High](screenshots/shibuya.webp)
 ![The 1O9 fork, QFRONT and the NE block's screen (Ultra)](shibuya/fork.webp)
 
 ## Size and limits
