@@ -525,6 +525,12 @@ export class Audio {
     this.#tone({ type: 'square', freq: rand(600, 800), end: 300, duration: 0.12, gain: 0.2, pos });
     this.#noise({ type: 'highpass', freq: 3000, duration: 0.05, gain: 0.3, pos });
   }
+  glass(pos: Vector3): void {
+    this.#noise({ type: 'highpass', freq: 2300, duration: 0.18, gain: 0.36, pos });
+    for (const [i, freq] of [2640, 4080, 3320, 4860, 2830].entries()) {
+      this.#tone({ freq, end: freq * 0.95, delay: i * i * 0.028, duration: 0.16, gain: 0.09 / (i + 1), pos });
+    }
+  }
   smash(pos: Vector3, big = false): void {
     this.#noise({ freq: big ? 900 : 1600, end: 200, duration: big ? 0.28 : 0.14, gain: big ? 0.7 : 0.45, pos });
     this.#noise({ type: 'highpass', freq: 3500, duration: 0.05, gain: 0.35, pos });

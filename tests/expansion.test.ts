@@ -283,3 +283,53 @@ test('past wave 30 the plain mod ramps enemy speed and damage, capped at +60%', 
   solo.startWave(80); expect(m.mods.damage).toBe(1.6); expect(m.mods.speed).toBe(1.6);
   randomSpy.mockRestore();
 });
+
+test('a walker searches the last sighting until a nearby witness supplies a fresh position', () => {
+  const { ctx, m, spawn, player } = setup();
+  const walker = spawn('grunt');
+  groundThink(m, walker, 0.1);
+  expect(walker.lastSeen.toArray()).toEqual([0, 0, 15]);
+  ctx.world.addBox(new Vector3(-1, 0, 4), new Vector3(3, 5, 6));
+  ctx.world.finalize();
+  player.body.pos.x = 5;
+  groundThink(m, walker, 0.01);
+  expect(walker.lastSeen.toArray()).toEqual([0, 0, 15]);
+  groundThink(m, walker, 0.3);
+  expect(walker.hasLOS).toBe(false);
+  expect(walker.lastSeen.toArray()).toEqual([0, 0, 15]);
+  const witness = spawn('grunt', new Vector3(7,0,0));
+  groundThink(m, witness, 0.05);
+  groundThink(m, walker, 0.05);
+  expect(walker.lastSeen.toArray()).toEqual([5, 0, 15]);
+  witness.hasLOS = false;
+  for (let i = 0; i < 32; i++) groundThink(m, walker, 0.1);
+  expect(walker.memoryT).toBe(0);
+});
+
+test('a co-op walker prefers a visible player and drops stale perception after switching', () => {
+  const { ctx, m, spawn, player } = setup();
+  player.body.pos.set(0, 0, 5);
+  ctx.world.addBox(new Vector3(-2,0,2), new Vector3(2,4,3));
+  ctx.world.finalize();
+  const other = { ...player, body: new Body(new Vector3(8,0,0), 0.35, 1.75), center: new Vector3(8,1,0) };
+  ctx.game.targets = () => [player, other] as unknown as Target[];
+  const walker = spawn('grunt');
+  walker.memoryT = 2;
+  m._pickTarget(walker, 0.1);
+  expect(walker.target).toBe(other);
+  expect(walker.memoryT).toBe(0);
+  other.alive = false;
+  m._pickTarget(walker, 0.1);
+  expect(walker.target).toBe(player);
+});
+
+test('a stalled route is reconsidered even if wall contacts keep resetting', () => {
+  const { ctx, m, spawn } = setup();
+  const walker = spawn('grunt', new Vector3(0, 0, -18));
+  const paths = vi.spyOn(ctx.nav, 'findPath');
+  groundThink(m, walker, 0.05);
+  expect(paths).toHaveBeenCalledTimes(1);
+  walker.pathT = 5;
+  for (let i = 0; i < 13; i++) groundThink(m, walker, 0.1);
+  expect(paths).toHaveBeenCalledTimes(2);
+});

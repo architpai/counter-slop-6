@@ -350,6 +350,8 @@ export class Renderer {
   /** The current level's key, arena flag and bounds: which bake it takes, if any (R3); its dressing and drones (R6, `_dress`). */
   private displays: ReturnType<typeof installDisplays> | null = null;
   relaySignal = 0;
+  cloudCover = 0;
+  private clearSun = 2;
   get exposure(): number { return this._quality.look === 'realistic' ? REAL_EXPOSURE * 2 ** (this._mood.realistic?.exposure ?? 0) : 1; }
   _level: (Pick<Level, 'key' | 'arena' | 'bounds'> & Partial<Pick<Level, 'dressing' | 'movers'>>) | null = null;
   /**
@@ -894,7 +896,7 @@ export class Renderer {
       // Blue hour (tools/blender/sky.py `twilight`): no direct sun, the sky lights everything.
       if (peak > 0) this.sun.color.setRGB(sun[0] / peak, sun[1] / peak, sun[2] / peak, THREE.LinearSRGBColorSpace);
       else this.sun.color.setRGB(0, 0, 0);
-      this.sun.intensity = peak;
+      this.sun.intensity = this.clearSun = peak;
       uniforms.sunColor.value.copy(this.sun.color);
       uniforms.skyMap.value = sky.background;
       uniforms.skyScale.value = background;
@@ -920,7 +922,7 @@ export class Renderer {
     fogColor?.set(fog);
     this.three.setClearColor(fog);
     this.sun.color.set(mood.sun ?? LIGHT.sun);
-    this.sun.intensity = mood.sunIntensity ?? 2.0;
+    this.sun.intensity = this.clearSun = mood.sunIntensity ?? 2.0;
     // Realistic tiers keep the (empty) probe while the sky streams; see `probe`.
     this.probe.visible = realistic;
     this.probe.sh.zero();
@@ -962,7 +964,7 @@ export class Renderer {
   setSurfaces(surfaces: readonly LevelSurface[],
     level: (Pick<Level, 'key' | 'arena' | 'bounds'> & Partial<Pick<Level, 'dressing' | 'movers' | 'displays'>>) | null = null): void {
     this.displays?.dispose();
-    this.displays = level?.displays?.length ? installDisplays(this.scene, level.displays) : null;
+    this.displays = level?.displays?.length ? installDisplays(this.scene, level.displays, level.key) : null;
     this._surfaces = surfaces;
     this._level = level;
     this._surfaceSets = setsFor(surfaces.flatMap(s => s.materials.filter(tag => tag !== null)));
@@ -1796,6 +1798,7 @@ export class Renderer {
   }
 
   render(time: number, fx: PostFX): void {
+    this.sun.intensity = this.clearSun * (1 - 0.28 * this.cloudCover);
     this.displays?.update(time, this._quality.look === 'realistic', this.relaySignal);
     this._frame++;
     this._landSky();

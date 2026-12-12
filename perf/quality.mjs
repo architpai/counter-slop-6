@@ -67,6 +67,13 @@ export function viewsFor(map) {
   if (map === 'shibuya') views.push(
     { name: 'shibuya-crossing', kind: 'static', pos: [-4, 5, 17], target: [0, 6, -17], fov: 65 },
     { name: 'shibuya-platform', kind: 'static', pos: [-12, 15, 35.5], target: [8, 15, 38], fov: 68 });
+  if (map === 'house') views.push(
+    { name: 'house-porch', kind: 'static', pos: [3, 2, 26], target: [0, 4, 10], fov: 58 },
+    { name: 'house-lounge', kind: 'static', pos: [-6, 1.8, 8], target: [-9, 1.4, 3], fov: 66 });
+  if (map === 'mexico') views.push(
+    { name: 'mexico-market', kind: 'static', pos: [13, 1.8, 12], target: [16, 1.7, 22], fov: 60 },
+    { name: 'mexico-fountain', kind: 'static', pos: [-9, 3, 11], target: [0, 2.5, 0], fov: 61 });
+  if (map === 'downtown') views.push({ name: 'downtown-tower', kind: 'static', pos: [-7, 3, 37], target: [0, 7, 3], fov: 62 });
   if (map === 'downtown') views.push({ name: 'downtown-low-angle', kind: 'static', pos: [-30, 12, 22], target: [0, 3, 0], fov: 55 });
   for (const v of INDOOR[map] ?? []) views.push({ name: v.name, kind: 'static', pos: v.eye, target: [v.grunt[0], v.grunt[1] + 1.2, v.grunt[2]], fov: 70, grunt: v.grunt });
   if (map === 'downtown') {

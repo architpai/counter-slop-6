@@ -52,6 +52,8 @@ export interface BuildOpts {
   separate?: boolean;
   /** A separate piece the level moves (the drones): left out of the baked lighting. */
   moving?: boolean;
+  /** Stationary trim lit by the probe grid, outside the static lightmap. */
+  probeLit?: boolean;
   noCollide?: boolean;
   /**
    * It glows: neon, screens, lit windows. Unlit in its surface colour on Low;
@@ -63,7 +65,7 @@ export interface BuildOpts {
   /**
    * How strongly a glowing piece lights the bake round it (render/lightmap.ts `glowEmitters`), in place of `glow`:
    * a thin neon tube or a lamp's head is small, so it must shine far brighter into the bake than it is drawn to
-   * light the street the way the eye expects.
+   * light the street the way the eye expects. Zero keeps a small accent out of the bake.
    */
   light?: number;
   noNav?: boolean;
@@ -248,13 +250,13 @@ export class LevelBuilder {
     if (Array.isArray(pos)) object.position.fromArray(pos);
     else object.position.copy(pos);
     if (opts.rotation) object.rotation.copy(opts.rotation);
-    if (!opts.flatOnly && !opts.moving && !real) this._piece(geometry, object, material, key, !!opts.noCollide);
+    if (!opts.flatOnly && !opts.moving && !opts.probeLit && !real) this._piece(geometry, object, material, key, !!opts.noCollide);
     if (opts.separate) {
       object.geometry = surfaceGeometry(geometry, material, opts.tint, opts.ownUVs);
       const colours = object.geometry.userData.colours as Float32Array | null;
       delete object.geometry.userData.colours;
-      this.level.surfaces.push({ mesh: object, surf: key, materials: [opts.flatOnly ? null : material], static: !opts.moving, moving: opts.moving,
-        ...(real ? { realOnly: true } : {}), ...(opts.glow ? { glow: opts.glow } : {}), ...(opts.light ? { light: opts.light } : {}), ...(colours ? { colours } : {}) });
+      this.level.surfaces.push({ mesh: object, surf: key, materials: [opts.flatOnly ? null : material], static: !opts.moving && !opts.probeLit, moving: opts.moving,
+        ...(real ? { realOnly: true } : {}), ...(opts.glow ? { glow: opts.glow } : {}), ...(opts.light !== undefined ? { light: opts.light } : {}), ...(colours ? { colours } : {}) });
       return this.addObject(object);
     }
     object.updateMatrix();
@@ -438,6 +440,14 @@ export class LevelBuilder {
     if (!geometry) return;
     const mesh = this.addObject(new THREE.Mesh(geometry, cloudMat()));
     mesh.castShadow = mesh.receiveShadow = false;
+  }
+
+  /** Glass occupies the clear opening. Its triangles share one animated batch per map. */
+  windowPane(axis: 'x' | 'z', along: number, fixed: number, bottom: number, width: number, height: number): void {
+    const x = axis === 'x';
+    const centre = new THREE.Vector3(x ? along : fixed, bottom + height / 2, x ? fixed : along);
+    const half = new THREE.Vector3(x ? width : 0.035, height, x ? 0.035 : width).multiplyScalar(0.5);
+    (this.level.windows ??= []).push({ min: centre.clone().sub(half), max: centre.add(half) });
   }
 
   breakable(kind: BreakableKind, x: number, y: number, z: number, w: number, h: number, d: number,

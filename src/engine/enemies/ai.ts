@@ -86,6 +86,18 @@ export function approachPoint(m: EnemyManager, e: EnemyRecord, target: Vector3, 
 
 export function follow(m: EnemyManager, e: EnemyRecord, target: Vector3, speed: number, dt: number, exact = false): void {
   e.pathT -= dt;
+  // Compare actual progress, including a crowd wedged in a doorway where hitWall
+  // can alternate every frame. Discarding the old route forces a fresh A* search.
+  e.routeSampleT -= dt;
+  if (e.routeSampleT <= 0) {
+    if (e.path && e.body.onGround && target.distanceToSquared(e.body.pos) > 4 &&
+        e.routeSample.distanceToSquared(e.body.pos) < 0.16) {
+      e.slotAngle += e.strafeDir * Math.PI / 2;
+      e.slotT = 0; e.path = null; e.pathT = 0;
+    }
+    e.routeSample.copy(e.body.pos);
+    e.routeSampleT = 1.15;
+  }
   const approach = exact ? target : approachPoint(m, e, target, dt);
   const stale = !e.path || e.pathIndex >= e.path.length || (e.pathT <= 0 && (!e.pathGoal || e.pathGoal.distanceTo(approach) > 3.5 || !e.path.complete));
   if (stale && (e.pathT <= 0 || !e.path)) {
@@ -332,8 +344,39 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
   const dist = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
   const anchors = e.figure.anchors as EyeAnchors;
   (anchors.head || anchors.torso).getWorldPosition(eye);
+  const checkSight = e.losT <= dt;
   see(m, e, eye, target, dt);
   e.attackCd -= dt;
+  if (!s.boss && !s.stationary && e.type !== 'turret' && s.weapon !== 'bomb') {
+    if (e.hasLOS) {
+      // Only sample a position when the sight ray actually ran.
+      if (checkSight) e.lastSeen.copy(target.body.pos);
+      e.memoryT = 2.8;
+    } else if (e.memoryT > 0 && e.attackT <= 0 && !e.cover) {
+      // Discard the previous approach route when switching to an exact location.
+      if (e.memoryT === 2.8) { e.path = null; e.pathT = 0; }
+      e.memoryT = Math.max(0, e.memoryT - dt);
+      e.aimAmt = damp(e.aimAmt, 0, 6, dt);
+      e.burstLeft = 0; e.aimT = 0; e.aimPoint = null;
+      if (e.laser) e.laser.visible = false;
+      // A nearby companion with current sight can update the search. Never
+      // relay a second-hand sighting, or a group could refresh it forever.
+      for (const other of m.list) {
+        if (!other.alive || other === e || other.target !== target || !other.hasLOS || other.memoryT <= 0 ||
+            other.body.pos.distanceToSquared(pos) > 100 || Math.abs(other.body.pos.y - pos.y) > 2) continue;
+        e.lastSeen.copy(other.lastSeen);
+        break;
+      }
+      if (e.lastSeen.distanceToSquared(pos) > 1.2) follow(m, e, e.lastSeen, s.speed, dt, true);
+      else {
+        // Pause, glance from side to side, then widen the search.
+        stop(e, 8, dt);
+        e.memoryT = Math.min(e.memoryT, 0.85);
+        e.yawTo = e.yaw + 0.32 * e.strafeDir * Math.cos(e.memoryT * 6);
+      }
+      return;
+    }
+  }
   if (s.weapon === 'bomb') {
     if (e.fuseT >= 0) {
       const previous = e.fuseT; e.fuseT -= dt; stop(e, 4, dt); e.yawTo = yaw;

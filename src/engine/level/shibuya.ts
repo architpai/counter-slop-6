@@ -1,3 +1,4 @@
+import { unbakedDetail, type Look } from './detail';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TONE } from '../render/index';
@@ -51,7 +52,6 @@ const TREADS: BuildOpts = { mat: 'metal', material: 'tread-plate' };
  * Hundreds of small faces, each a lightmap chart with its own padding, took a third of the atlas and halved the map's
  * lightmap resolution; probe-lit and merged per look (`unbakedDetail`), like the skyline, they cost a draw call each.
  */
-type Look = BuildOpts & { unbaked?: true };
 const PAINT: BuildOpts = { mat: 'block', noCollide: true, material: 'road-paint' };
 const YELLOW_PAINT: BuildOpts = { mat: 'accent', noCollide: true, material: 'road-paint' };
 const GLASS: Look = { tone: TONE.DARK, noCollide: true, material: 'glass', unbaked: true };
@@ -339,45 +339,6 @@ function wires(b: LevelBuilder, from: Point, to: Point, sag: number, n = 8) {
     const y = from[1] + (to[1] - from[1]) * t - sag * Math.sin(Math.PI * t);
     b.mesh(new THREE.BoxGeometry(len + 0.04, 0.04, 0.04), [from[0] + dx * (i + 0.5), y, from[2] + dz * (i + 0.5)], { ...DARK, rotation });
   }
-}
-
-/**
- * The builder as the map sees it: a piece whose look is `unbaked` goes to the detail meshes instead of the merged,
- * baked level. Every primitive (box, wall, sphere, cylinder) draws through `mesh`, so only `mesh` is wrapped.
- */
-function unbakedDetail(b: LevelBuilder): { builder: LevelBuilder; flush(): void } {
-  const groups = new Map<string, { opts: BuildOpts; parts: THREE.BufferGeometry[] }>();
-  const builder = new Proxy(b, {
-    get(target, prop, receiver) {
-      if (prop !== 'mesh') return Reflect.get(target, prop, receiver);
-      return (geometry: THREE.BufferGeometry, pos: THREE.Vector3 | [number, number, number], opts: Look = {}): THREE.Mesh => {
-        if (!opts.unbaked) return target.mesh(geometry, pos, opts);
-        const { unbaked: _, rotation, ...look } = opts;
-        const moved = new THREE.Object3D();
-        if (Array.isArray(pos)) moved.position.fromArray(pos);
-        else moved.position.copy(pos);
-        if (rotation) moved.rotation.copy(rotation);
-        moved.updateMatrix();
-        geometry.applyMatrix4(moved.matrix);
-        const key = JSON.stringify([look.mat, look.surface, look.tone, look.material, look.tint, look.glow, look.light]);
-        let group = groups.get(key);
-        if (!group) groups.set(key, group = { opts: look, parts: [] });
-        group.parts.push(geometry);
-        return new THREE.Mesh(geometry);
-      };
-    },
-  });
-  return {
-    builder,
-    flush() {
-      for (const { opts, parts } of groups.values()) {
-        const geometry = mergeGeometries(parts.map(g => (g.index ? g.toNonIndexed() : g)), false);
-        for (const part of parts) part.dispose();
-        if (!geometry) throw new Error('Shibuya detail could not be merged.');
-        b.mesh(geometry, [0, 0, 0], { ...opts, noCollide: true, separate: true, moving: true });
-      }
-    },
-  };
 }
 
 export function buildShibuya(level: LevelBuilder) {

@@ -1,0 +1,65 @@
+// Run after npm run build. Exercise the renderer lifecycle and a real physics step.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { serve } from '../perf/serve.mjs';
+
+const server = await serve(0);
+const browser = await chromium.launch({ args: process.platform === 'darwin' ? ['--use-gl=angle', '--use-angle=metal'] : [] });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  page.on('pageerror', err => errors.push(err.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('cs6_map', 'house');
+    localStorage.setItem('cs6_music', '0');
+    localStorage.setItem('cs6_gfx', JSON.stringify({ v: 1, preset: 'low', custom: null, fpsCounter: false, auto: null }));
+  });
+  await page.goto('http://127.0.0.1:' + server.address().port);
+  await page.waitForFunction(() => window.__game);
+  await page.locator('[data-act="start"]').click();
+  const read = () => page.evaluate(() => {
+    const { level, ctx, world } = window.__game;
+    const glass = level.breakables.filter(p => p.kind === 'window' && p.alive);
+    return [level.key, glass.length, world.boxes.filter(b => b.data.breakable?.kind === 'window').length,
+      ctx.scene.children.filter(o => o.name === 'Window glass').length,
+      ctx.scene.children.filter(o => o.name === 'Local weather' && o.visible).length];
+  });
+  assert.deepEqual(await read(), ['house',16,16,1,0]);
+  await page.keyboard.down('KeyW');
+  await page.evaluate(() => {
+    const g = window.__game;
+    const pane = g.level.breakables[0];
+    window.beforeWindowBreak = g.level;
+    g.gs.spawnT = 100;
+    g.player.body.pos.set(pane.pos.x, pane.box.min.y + 0.025, pane.pos.z + 0.39);
+    g.player.body.vel.set(0,0,-9);
+  });
+  await page.waitForFunction(() => !window.__game.level.breakables[0].alive);
+  await page.keyboard.up('KeyW');
+  assert.deepEqual(await read(), ['house',15,15,1,0]);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.jumpToWave(1);
+    g.hud.onUiAction('gfxPreset', 'high', new Event('click'));
+  });
+  await page.waitForFunction(() => window.__game.ctx.scene.getObjectByName('Local weather')?.visible);
+  assert.deepEqual(await read(), ['house',16,16,1,1]);
+  assert.equal(await page.evaluate(() => window.beforeWindowBreak === window.__game.level), true);
+  for (const [key, count] of [['downtown',6], ['mexico',0], ['shibuya',0], ['house',16]]) {
+    await page.evaluate(map => {
+      const g = window.__game;
+      g.hud.onUiAction('pickMap', map, new Event('click'));
+      g.jumpToWave(2);
+    }, key);
+    await page.waitForFunction(map => window.__game.level.key === map && window.__game.gs.time > 0.2, key);
+    assert.deepEqual(await read(), [key,count,count,count ? 1 : 0,1]);
+  }
+  await page.evaluate(() => window.__game.beginTraining());
+  assert.deepEqual(await read(), ['training',0,0,0,0]);
+  assert.deepEqual(errors, []);
+  console.log('Passed window contact, break, restart, preset change, four map switches and training cleanup');
+} finally {
+  await browser.close();
+  server.close();
+}

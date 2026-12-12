@@ -49,6 +49,9 @@ function wall(b: LevelBuilder, axis: 'x' | 'z', a1: number, a2: number, fixed: n
     axis === 'x' ? w : thickness + 0.08, h, axis === 'x' ? thickness + 0.08 : w, trim);
   for (const [from, to, bottom = 0, top = height] of gaps) {
     if (top >= height) continue;
+    if (opts.mat === 'siding' && bottom > 0) {
+      b.windowPane(axis, sc((from + to) / 2), sc(fixed), sc(base + bottom), sc(to - from), sc(top - bottom));
+    }
     for (const edge of [from - 0.06, to + 0.06]) strip(edge, bottom, 0.12, top - bottom);
     strip((from + to) / 2, top, to - from + 0.24, 0.12);
     if (bottom > 0) strip((from + to) / 2, bottom - 0.12, to - from + 0.24, 0.12);

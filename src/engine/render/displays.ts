@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { DisplayPanel } from '../types';
+import type { DisplayPanel, LevelKey } from '../types';
 
 const posters = {
   cyan: ['NIGHT', 'LINE', '01    SHIBUYA   /   LAST TRAIN', '#14faff'],
@@ -11,7 +11,7 @@ const posters = {
 const colours = Object.keys(posters) as DisplayPanel['colour'][];
 
 /** Draw the four original shop posters once. The animation only changes shader uniforms. */
-function artwork(): THREE.CanvasTexture {
+function artwork(key: LevelKey): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024; canvas.height = 512;
   const c = canvas.getContext('2d')!;
@@ -21,6 +21,11 @@ function artwork(): THREE.CanvasTexture {
     c.save();
     c.translate((i % 2) * 512, Math.floor(i / 2) * 256);
     c.beginPath(); c.rect(0, 0, 512, 256); c.clip();
+    if (key !== 'shibuya') {
+      localArtwork(c, key, i);
+      c.restore();
+      return;
+    }
     c.fillStyle = neon; c.fillRect(0, 0, 512, 256);
     c.fillStyle = ink;
     for (let j = 0; j < 13; j++) c.fillRect(0, j * 17, 8 + j, 6);
@@ -63,7 +68,7 @@ function artwork(): THREE.CanvasTexture {
 
 const shared = `
   uniform sampler2D art;
-  uniform float clock, power, signal;
+  uniform float clock, power, signal, sweepStrength;
   varying vec2 coord;
   varying vec2 cell;
   varying vec3 worldPos;
@@ -72,7 +77,7 @@ const shared = `
     float glint = max(0., 1. - abs(p.x + p.y * .24 - fract(clock * .17 + origin.y) * 2. + .4) * 7.);
     float bars = 1. - smoothstep(.05, .07, abs(p.y - .084));
     float sweep = smoothstep(.35, .95, cos(22. * p.x - clock * 4.));
-    colour *= 1. + .38 * glint + bars * sweep * .55;
+    colour *= 1. + sweepStrength * (.38 * glint + bars * sweep * .55);
     return mix(colour, vec3(1., .66, .03), signal * bars);
   }
 `;
@@ -120,9 +125,9 @@ const reflectionShader = shared + `
   }
 `;
 
-export function installDisplays(scene: THREE.Scene, panels: DisplayPanel[]) {
-  const texture = artwork();
-  const uniforms = { art: { value: texture }, clock: { value: 0 }, power: { value: 1 }, signal: { value: 0 } };
+export function installDisplays(scene: THREE.Scene, panels: DisplayPanel[], key: LevelKey = 'shibuya') {
+  const texture = artwork(key);
+  const uniforms = { art: { value: texture }, clock: { value: 0 }, power: { value: 1 }, signal: { value: 0 }, sweepStrength: { value: 0 } };
   const pieces = panels.map(p => {
     const g = new THREE.PlaneGeometry(p.width, p.height).rotateY(p.yaw).translate(p.x, p.y, p.z);
     // From across town only the poster's large circular emblem is legible.
@@ -147,7 +152,9 @@ export function installDisplays(scene: THREE.Scene, panels: DisplayPanel[]) {
   if (reflection) scene.add(reflection);
   return {
     update(time: number, realistic: boolean, signal: number) {
-      uniforms.power.value = realistic ? 24 : 1;
+      signs.visible = realistic || key === 'shibuya';
+      uniforms.power.value = realistic ? (key === 'shibuya' ? 24 : 1.45) : 1;
+      uniforms.sweepStrength.value = realistic && key !== 'mexico' ? 1 : 0;
       uniforms.clock.value = realistic ? time : 0;
       uniforms.signal.value = signal;
       if (reflection) reflection.visible = realistic;
@@ -170,4 +177,57 @@ function wetCrossing(left: DisplayPanel, right: DisplayPanel, uniforms: Record<s
     vertexShader: vertexShader.replace('cell = tile;', 'cell = vec2(0.);'), fragmentShader: reflectionShader,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
+}
+
+/** Each map packs four pieces of original artwork into the same 1024 x 512 layout. */
+function localArtwork(c: CanvasRenderingContext2D, key: LevelKey, i: number) {
+  const paper = '#fff4d6';
+  const fill = (colour: string, x: number, y: number, w: number, h: number) => {
+    c.fillStyle = colour; c.fillRect(x,y,w,h);
+  };
+  const text = (s: string, x: number, y: number, size: number, colour: string) => {
+    c.fillStyle = colour; c.font = '900 ' + size + 'px Arial, sans-serif'; c.fillText(s, x,y,512 - x * 2);
+  };
+  if (key === 'house') {
+    if (i === 0) {
+      // A local station broadcasting a colour test.
+      [paper,'#efc539','#48deda','#76cc65','#e96b92','#d33f3f','#4150c1'].forEach((colour,n) =>
+        fill(colour,n*74,0,75,256));
+      fill('#141f34',0,92,512,76);
+      text('CH 06    •    ON AIR',43,146,48,paper);
+      for (let y = 0; y < 256; y += 5) fill('#00000022',0,y,512,1);
+    } else {
+      fill('#f9b766',0,0,512,256);
+      c.fillStyle = paper; c.beginPath(); c.arc(364,105,67,0,2*Math.PI); c.fill();
+      for (const [j, ink] of ['#d36045','#8b4656','#2a4550','#13363e'].entries()) {
+        c.fillStyle = ink; c.beginPath(); c.moveTo(0,256);
+        for (let x = 0; x <= 514; x += 2) c.lineTo(x, 99 + j*37 + 29*Math.sin(x/77+j) + 8*Math.sin(x/21));
+        c.lineTo(514,256); c.fill();
+      }
+    }
+    return;
+  }
+  if (key === 'mexico') {
+    const ink = ['#9b2443','#00655a','#21468c','#aa4235'][i]!;
+    fill(ink,0,0,512,256);
+    fill(paper,9,9,494,238); fill(ink,15,15,482,226);
+    c.textAlign = 'center'; c.fillStyle = paper; c.font = 'italic 900 91px Georgia, serif';
+    c.fillText(['FRUTA','LIMÓN','PLAZA','MERCADO'][i]!,256,157,452);
+    for (const y of [44,207]) for (let x = 48; x < 490; x += 52) {
+      c.save(); c.translate(x,y); c.rotate(Math.PI/4);
+      fill('#ffc33f',-11,-11,22,22); fill(ink,-5,-5,10,10); c.restore();
+    }
+    return;
+  }
+  const ink = '#0c2539', gold = '#ffc126';
+  fill([ink,gold,'#ca4725','#006456'][i]!,0,0,512,256);
+  const type = i === 1 ? ink : paper;
+  if (i < 2) {
+    text(i === 0 ? '06' : 'LIFT',24,174,194,type);
+    text(i === 0 ? 'TOWER    /    SOUTH' : 'ROOF ACCESS',30,229,33,type);
+  } else {
+    text(i === 2 ? 'PORT 86' : '↑  NORTH',24,155,108,type);
+    text(i === 2 ? 'FREIGHT   •   420 664' : 'EXPRESS    /    03',29,216,38,type);
+  }
+  for (let x = 0; x < 512; x += 29) fill(type,x,10,17,8);
 }

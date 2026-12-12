@@ -1,6 +1,8 @@
 import { Vector3 } from 'three';
 import { MIX_DEFAULTS, type Mix } from './hud/screens';
 import { clamp, randInt, store, SKEY } from './util';
+import { installWeather } from './render/weather';
+import { installWindows } from './render/windows';
 import { beaconRing } from './render/beacon';
 import { Renderer } from './render/index';
 import { Benchmark, DynamicResolution, EFFECTS_SCALE, FrameLimiter, Quality, probeDevice, targetFrameMs } from './render/quality';
@@ -27,7 +29,7 @@ import { createFFA } from './game/ffa';
 import { createCoop } from './game/coop';
 import { createUI } from './game/ui';
 import { createPickups } from './game/pickups';
-import { createBreakables } from './game/breakables';
+import { createBreakables, placeWindows, restoreWindows } from './game/breakables';
 import type { Ctx, GameHooks, GameState, Level, LevelKey, Lobby, Pickup, RemotePlayer, ScoreRow } from './types';
 import type { SoloApi } from './game/solo';
 import type { TrainingApi } from './game/training';
@@ -208,6 +210,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     return Number.isInteger(n) && n >= 1 ? n : 1;
   })();
 
+  let weather: ReturnType<typeof installWeather> = null;
+  let windows: ReturnType<typeof installWindows> | null = null;
+  let panes: Level['breakables'] = [];
+
   /**
    * Build a level and its nav grid without touching `ctx`.
    *
@@ -225,6 +231,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     nav.build();
     const bossNav = new NavGrid(world, level.bounds, 1, BOSS_CLEARANCE, BOSS_HEADROOM);
     bossNav.build();
+    weather?.dispose(); windows?.dispose();
+    weather = installWeather(scene, world, level);
+    panes = placeWindows(level, world);
+    windows = panes.length ? installWindows(scene, panes) : null;
     audio.setTune(resolved);
     return { level, nav, bossNav };
   }
@@ -405,7 +415,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     settings.music = on; store.set(SKEY.MUSIC, on); audio.music(on);
   };
   app.resetRun = () => {
-    if (ctx.level.breakables.some(b => !b.alive)) loadLevel(loadedArena, loadedKey, true);
+    if (ctx.level.breakables.some(b => !b.alive && b.kind !== 'window')) loadLevel(loadedArena, loadedKey, true);
+    else restoreWindows(panes, world);
     app.solo.run.reset();
     enemies.clear(); enemies.mirror = false; effects.clear(); app.pickups.clear();
     // Co-op is PvE: it keeps the solo health values.
@@ -673,6 +684,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     // Hidden for this render only: hit tests skip a hidden figure.
     const watched = app.ffa.watchedFigure();
     if (watched) watched.visible = false;
+    renderer.cloudCover = weather?.update(gs.time, renderer.exposure, quality.values.look === 'realistic', gs.wave, run.progress) ?? 0;
+    windows?.update(gs.time, renderer.exposure, game.playing());
     renderer.relaySignal = run.progress;
     renderer.render(gs.time, fx);
     if (watched) watched.visible = true;
@@ -746,6 +759,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     world.clear();
     hud.dispose();
     ring.dispose();
+    weather?.dispose(); windows?.dispose();
     renderer.dispose();
   }
 

@@ -758,10 +758,13 @@ Kinds: `ammo` and `health`.
 
 ## 29. Breakable props
 
-Only the Mexico map builds breakables. Each prop has: id (its index in the list), kind, a group of meshes, hit points, center position (base + half height), alive flag, an tone color, and a physics collider tagged with the prop.
+Mexico builds the plaza props. The House has 16 exterior panes and Downtown has six stairwell panes. Each prop has a stable list index as its ID, a kind, a group, hit points, a center position, an alive flag, a color and a tagged collider.
+
+Panes are installed after both navigation grids are built so routes through the openings remain usable. A player or ground enemy moving toward a pane at 2 m/s or faster along its normal can shatter it on contact. The collider disappears immediately. The map shares one instanced glass mesh and each broken pane releases 80 animated triangles. The existing `brk` message carries the ID to other players. A late join removes broken panes silently, without replaying the shards. Restarting the run restores them.
 
 | Kind | Footprint (w × h × d) | HP |
 |---|---|---|
+| window | opening size, 0.035 thick | 1 |
 | pot (small) | 0.9 × 0.9 × 0.9 | 1 |
 | pot (big) | 1.2 × 1.3 × 1.2 | 1 |
 | crate | 1.1 × 1.1 × 1.1 | 30 |
@@ -778,6 +781,7 @@ Only the Mexico map builds breakables. Each prop has: id (its index in the list)
 **Break (prop, direction, local, quiet)**:
 
 1. Ignore if dead. Mark dead; remove its collider from the world.
+   For glass, mark the pane broken, play the glass sound unless quiet, broadcast a local non-quiet break and return.
 2. d = the given direction normalized if its length² > 0.01, else random (x, z uniform in [−1, 1], y = 1) normalized.
 3. quiet → just remove the group from the scene, stop (used to sync late joiners).
 4. Every child mesh detaches into the scene as debris: velocity = d × uniform[2, 6) + (uniform[−3, 3), uniform[2.5, 6.5), uniform[−3, 3)); angular velocity uniform [−9, 9) per axis; radius 0.14; no blood; life uniform [6, 9). Remove the group.

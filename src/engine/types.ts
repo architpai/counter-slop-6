@@ -318,7 +318,7 @@ export interface Animated {
   update(time: number): void;
 }
 
-export type BreakableKind = 'potS' | 'potL' | 'crate' | 'barrel' | 'cactus' | 'pinata';
+export type BreakableKind = 'potS' | 'potL' | 'crate' | 'barrel' | 'cactus' | 'pinata' | 'window';
 
 export interface Breakable {
   /** Index in `level.breakables`. */
@@ -446,6 +446,7 @@ export interface DisplayPanel {
 
 export interface Level {
   displays?: DisplayPanel[];
+  windows?: { min: THREE.Vector3; max: THREE.Vector3 }[];
   key: LevelKey;
   arena: boolean;
   playerStart: THREE.Vector3;

@@ -111,7 +111,7 @@ const layers: [string, number, (a: Audio) => void][] = [
   ['focusIn', 2, a => a.focusIn()], ['focusSlash', 4, a => a.focusSlash()], ['explosion', 3, a => a.explosion(ZERO)],
   ['fuse', 1, a => a.fuse(ZERO)], ['flyerDive', 2, a => a.flyerDive(ZERO)], ['flyerBuzz', 1, a => a.flyerBuzz(ZERO)],
   ['stomp', 2, a => a.stomp(ZERO)], ['bossRoar', 2, a => a.bossRoar(ZERO)], ['shieldHit', 2, a => a.shieldHit(ZERO)],
-  ['smash', 3, a => a.smash(ZERO)], ['remoteShot', 3, a => a.remoteShot('rifle', ZERO)], ['enemyShot', 2, a => a.enemyShot(ZERO)],
+  ['glass', 6, a => a.glass(ZERO)], ['smash', 3, a => a.smash(ZERO)], ['remoteShot', 3, a => a.remoteShot('rifle', ZERO)], ['enemyShot', 2, a => a.enemyShot(ZERO)],
   ['enemyShotgun', 2, a => a.enemyShotgun(ZERO)], ['enemySniper', 2, a => a.enemySniper(ZERO)], ['sniperAim', 1, a => a.sniperAim(ZERO)],
 ];
 

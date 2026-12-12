@@ -88,6 +88,11 @@ def humanoid_pieces(kind, spec, rest):
             add(Gr.plate_carrier(vest == 'heavy'), carrier, f'carrier-{vest}')
             add(Gr.mag_pouches(3, 0.176 if vest == 'carrier' else 0.196), carrier, f'pouches-{vest}')
             add(Gr.admin_pouch(z=0.18 if vest == 'carrier' else 0.2), carrier, f'admin-{vest}')
+        # The narrow trims sample the existing fabric and metal swatches. The
+        # two densest layouts keep their own cuffs and panels within 26k faces.
+        if kind not in ('shield', 'breacher'):
+            for obj, bone, zone in Gr.tailoring(kind, vest, spec.get('knees')):
+                out.append(Piece(obj, bone, zone, 'tailoring', swatch=obj.data.materials[0].name))
         if spec.get('radio'):
             add(Gr.radio(-1), 'vest', 'radio')
         if spec.get('knees'):

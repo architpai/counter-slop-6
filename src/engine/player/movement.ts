@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { breakWindowsOnContact } from '../game/breakables';
 import { clamp } from '../util';
 import { TONE } from '../render/index';
 import type { Player } from './index';
@@ -232,6 +233,7 @@ export function integrateMovement(p: Player, dt: number): void {
   b.noSnap = p.grapple.mode === 'on' || b.vel.y > 0.5;
   if (b.vel.lengthSq() > 48 * 48) b.vel.setLength(48);
   const groundY = b.pos.y, wasGround = b.onGround;
+  breakWindowsOnContact(p.ctx, b, dt);
   world.moveBody(b, dt);
   // A ground-to-ground height change is a stair step: hide the pop, the camera eases it out.
   const stepped = b.pos.y - groundY;

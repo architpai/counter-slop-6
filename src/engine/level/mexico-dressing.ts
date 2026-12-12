@@ -22,7 +22,7 @@ import type { DressMap, Wall } from './dressing';
  * none of it (level/dressing.ts).
  */
 /** The houses as level/mexico.ts builds them: x, z, width, depth, height, which way the door faces. */
-const HOUSES: readonly (readonly [number, number, number, number, number, 1 | -1])[] = [
+export const HOUSES: readonly (readonly [number, number, number, number, number, 1 | -1])[] = [
   [-40, -20, 11, 9, 6, 1], [-40, -4, 9, 8, 5, 1], [-40, 14, 12, 10, 7.5, 1],
   [40, -18, 12, 9, 7, -1], [40, 0, 9, 8, 5.5, -1], [40, 16, 11, 10, 6.5, -1],
 ];

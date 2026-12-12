@@ -8,6 +8,7 @@ import { buildMexico } from './mexico';
 import { buildHouse } from './house';
 import { buildShibuya } from './shibuya';
 import { buildTraining } from './training';
+import { addLandmarks } from './landmarks';
 import { assignBossPerch } from './boss-perch';
 import { dressDowntown } from './downtown-dressing';
 import { dressHouse } from './house-dressing';
@@ -48,6 +49,7 @@ export function buildLevel(scene: THREE.Scene, world: World, key: unknown = 'dow
   // The realistic tiers' detail (R6): visual only, built after the colliders it reads. Its trim is level geometry and
   // baked, so every tier builds it (a match may switch to a realistic tier without a rebuild; Low never draws it); its
   // kit props, cables and decals are made the first time a realistic look reads `level.dressing`.
+  addLandmarks(builder);
   const dress = DRESS[builder.level.key];
   dress?.(builder, 'trim');
   const level = builder.finish();

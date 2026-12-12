@@ -6,9 +6,11 @@ A tactical survival shooter, allegedly. Runs in the browser, no install.
 
 ![Shibuya crossing on High](docs/screenshots/shibuya.webp)
 
-![Downtown](docs/screenshots/downtown.png)
+![Downtown lift tower on High](docs/screenshots/downtown.webp)
 
-![The House](docs/screenshots/house.png)
+![The House on High](docs/screenshots/house.webp)
+
+![Mexico fruit market on High](docs/screenshots/mexico.webp)
 
 ![Main menu](docs/screenshots/menu.png)
 
@@ -20,6 +22,13 @@ A tactical survival shooter, allegedly. Runs in the browser, no install.
 - Enemies lead their shots, take cover between bursts, fan out and dodge grenades.
 - Play with a mouse and keyboard, a controller or touch controls. Settings → Audio & motion saves your music, effects, ambience, camera motion and flash levels.
 - Graphics presets (Settings → Graphics, auto-picked for your device): Low keeps the flat low-poly look for phones; Medium, High and Ultra go realistic (self-made Blender textures, baked light, haze, light shafts on Ultra), each setting adjustable under Advanced.
+
+## What to look for
+
+- Run through a window in The House or the Downtown stairwells. Enemies can break the glass too. The opening stays clear for everyone until the next run.
+- On Medium or higher, rain falls around Shibuya’s covered walkways, leaves drift past the porch at The House, paper blows across Downtown and confetti floats through Mexico. Wind picks up on boss waves. Activate the relay in Mexico to see the fountain surge and turn green.
+- On Medium or higher, look for tinted goggles, patches and knee pads on the [third-person player and enemy models](docs/screenshots/operators.webp). Watch their posture change as they move.
+- Duck around a corner and nearby enemies will briefly search the last place they saw you. A companion who can still see you can pass along a fresh sighting. In co-op, enemies weigh visibility when choosing whom to follow.
 
 ## Survival and training
 
@@ -55,6 +64,7 @@ npm run dev        # http://localhost:3000
 npm run typecheck && npm test   # tsc + vitest
 npm run build                   # static export to out/
 node tests/survival.check.mjs   # after building, check survival, touch controls and training
+node tests/environment.check.mjs # after building, check glass, weather, restarts and map changes
 npm run smoke                   # boots the engine in headless Chromium against a running dev server
 ```
 
