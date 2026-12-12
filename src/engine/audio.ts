@@ -1,6 +1,7 @@
 import { clamp, rand } from './util';
 import { TUNES, scheduleStep } from './audio.tunes';
 import type { TuneKey } from './audio.tunes';
+import type { SurfaceFamily } from './render/impacts';
 import type { Vector3 } from 'three';
 
 declare global {
@@ -34,6 +35,7 @@ interface Cue {
   delay?: number;
   /** World position: makes the voice positional. Absent means centred. */
   pos?: Vector3;
+  ambient?: boolean;
   /** Music bus. Bypasses the positional stage. */
   output?: MusicBus;
   /** Absolute start time. Absent means now. */
@@ -59,6 +61,11 @@ export class Audio {
   #right = { x: 1, z: 0 };
   #tune: TuneKey = 'downtown';
   #intensity = 0;
+  #effects = 1;
+  #musicVolume = 1;
+  #ambientVolume = 0.65;
+  #nextAmbient = 0;
+  #indoor = false;
   #musicWanted = false;
   #musicBus: MusicBus | null = null;
   /** `Window.setInterval` handle, a number. Never `NodeJS.Timeout`. */
@@ -131,7 +138,7 @@ export class Audio {
   }
 
   setTune(key: string): void {
-    const tune: TuneKey = key === 'mexico' ? 'mexico' : 'downtown';
+    const tune: TuneKey = key === 'mexico' || key === 'shibuya' ? key : 'downtown';
     if (tune === this.#tune) return;
     const running = this.#musicTimer !== null;
     this.#tune = tune;
@@ -147,6 +154,31 @@ export class Audio {
     else this.#stopMusic();
   }
 
+  mix(music: number, effects: number, ambience: number): void {
+    this.#musicVolume = music / 100;
+    this.#effects = effects / 100;
+    this.#ambientVolume = ambience / 100;
+    const now = this.#ctx?.currentTime ?? 0;
+    this.#musicBus?.node.gain.setTargetAtTime(0.05 * this.#musicVolume, now, 0.04);
+    this.#reel?.gain.gain.setTargetAtTime(0.05 * this.#effects, now, 0.04);
+  }
+
+  /** Gentle overlapping swells. Scheduled only during play, with no extra audio timers. */
+  environment(map: string, indoors: boolean): void {
+    this.#indoor = indoors;
+    const ctx = this.#ctx;
+    if (!ctx || ctx.state !== 'running' || !this.#ambientVolume || ctx.currentTime < this.#nextAmbient) return;
+    this.#nextAmbient = ctx.currentTime + 2.8;
+    const city = map === 'shibuya' || map === 'downtown';
+    this.#noise({ ambient: true, type: 'bandpass', freq: indoors ? 200 : city ? 330 : 780,
+      end: indoors ? 120 : city ? 145 : 410, Q: 0.6, attack: 1.25, duration: 4.6, gain: indoors ? 0.025 : 0.045 });
+    if (map === 'shibuya' && Math.floor(ctx.currentTime / 2.8) % 5 === 0) {
+      for (const [i, freq] of [659, 784, 988, 880].entries()) {
+        this.#tone({ ambient: true, freq, delay: i * 0.21, duration: 0.65, gain: indoors ? 0.013 : 0.006 });
+      }
+    }
+  }
+
   setIntensity(v: number): void { this.#intensity = Number.isFinite(v) ? clamp(v, 0, 1) : 0; }
 
   #startMusic(): void {
@@ -154,7 +186,7 @@ export class Audio {
     const master = this.#master;
     if (this.#musicTimer !== null || context?.state !== 'running' || !master) return;
     const node = context.createGain();
-    node.gain.value = 0.05;
+    node.gain.value = 0.05 * this.#musicVolume;
     node.connect(master);
     this.#musicBus = { node, voices: 0, stopped: false };
     this.#nextStep = 0;
@@ -197,6 +229,7 @@ export class Audio {
   #voice(...[options, noise]: VoiceArgs): void {
     const { freq, end, duration, Q = 1, attack, highpass, delay = 0, pos, output, at } = options;
     let { gain } = options;
+    if (!output) gain *= options.ambient ? this.#ambientVolume : this.#effects;
     const context = this.#ctx;
     const master = this.#master;
     if (context?.state !== 'running' || !master || !(gain > 0)) return;
@@ -288,7 +321,7 @@ export class Audio {
     filter.Q.value = 0.7;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.setTargetAtTime(0.05, context.currentTime, 0.12);
+    gain.gain.setTargetAtTime(0.05 * this.#effects, context.currentTime, 0.12);
     source.connect(filter);
     filter.connect(gain);
     gain.connect(master);
@@ -380,7 +413,14 @@ export class Audio {
     this.#tone({ type: 'square', freq: 300, end: 200, duration: 0.08, gain: 0.25 });
   }
   grappleRelease(): void { this.#tone({ type: 'sawtooth', freq: 900, end: 300, duration: 0.12, gain: 0.12 }); }
-  footstep(vol: number): void { this.#noise({ freq: rand(400, 800), duration: 0.07, gain: 0.12 * vol }); }
+  footstep(vol: number, surface: SurfaceFamily = 'masonry'): void {
+    const pitch = { masonry: 680, metal: 1550, glass: 1950, soil: 380, wood: 490 }[surface];
+    const freq = pitch * rand(0.84, 1.16);
+    this.#noise({ freq, duration: surface === 'soil' ? 0.13 : 0.07, gain: 0.12 * vol });
+    if (surface === 'metal' || surface === 'wood') this.#tone({ freq: surface === 'metal' ? 810 : 160,
+      end: surface === 'metal' ? 760 : 92, duration: 0.12, gain: 0.035 * vol });
+    if (this.#indoor) this.#noise({ freq: freq * 0.7, delay: 0.055, duration: 0.14, gain: 0.038 * vol });
+  }
   jump(): void {
     this.#tone({ type: 'triangle', freq: 260, end: 480, duration: 0.1, gain: 0.1 });
     this.#noise({ freq: 600, duration: 0.05, gain: 0.1 });
@@ -484,6 +524,12 @@ export class Audio {
   shieldHit(pos: Vector3): void {
     this.#tone({ type: 'square', freq: rand(600, 800), end: 300, duration: 0.12, gain: 0.2, pos });
     this.#noise({ type: 'highpass', freq: 3000, duration: 0.05, gain: 0.3, pos });
+  }
+  glass(pos: Vector3): void {
+    this.#noise({ type: 'highpass', freq: 2300, duration: 0.18, gain: 0.36, pos });
+    for (const [i, freq] of [2640, 4080, 3320, 4860, 2830].entries()) {
+      this.#tone({ freq, end: freq * 0.95, delay: i * i * 0.028, duration: 0.16, gain: 0.09 / (i + 1), pos });
+    }
   }
   smash(pos: Vector3, big = false): void {
     this.#noise({ freq: big ? 900 : 1600, end: 200, duration: big ? 0.28 : 0.14, gain: big ? 0.7 : 0.45, pos });

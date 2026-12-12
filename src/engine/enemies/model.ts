@@ -269,6 +269,11 @@ export function animate(e: EnemyRecord, dt: number): void {
   const blob = e.stats.kind === 'blob';
   p.hips.position.y = (blob ? 0.5 : 0.86) + Math.abs(c) * 0.07 * w - (e.body.onGround ? 0 : 0.05);
   p.torso.rotation.set(e.flinch * (blob ? 0.4 : 0.35), 0, 0);
+  if (!blob && e.body.onGround) {
+    const lateral = e.body.vel.x * Math.cos(e.yaw) - e.body.vel.z * Math.sin(e.yaw);
+    p.torso.rotation.z = clamp(-lateral * 0.015, -0.13, 0.13) + c * w * 0.032;
+    p.torso.rotation.x += 0.085 * w + (1 - w) * 0.017 * Math.sin(e.age * 2.6 + e.phase);
+  }
   p.thighL.rotation.x = e.body.onGround ? 0.9 * s * w : -0.5;
   p.thighR.rotation.x = e.body.onGround ? -0.9 * s * w : 0.6;
   p.shinL.rotation.x = e.body.onGround ? Math.max(0, c) * 1.1 * w : 1;
@@ -321,7 +326,10 @@ export function animate(e: EnemyRecord, dt: number): void {
     p.thighR.rotation.x = 0.9;
   }
   if (p.head !== p.torso && e.target) {
-    delta.subVectors(e.target.center, e.center);
+    if (!e.hasLOS && e.memoryT > 0) {
+      delta.subVectors(e.lastSeen, e.body.pos);
+      if (delta.lengthSq() < 1.2) delta.set(Math.sin(e.yawTo), 0, Math.cos(e.yawTo));
+    } else delta.subVectors(e.target.center, e.center);
     p.head.rotation.y = clamp(wrapAngle(Math.atan2(delta.x, delta.z) - e.yaw) - p.torso.rotation.y, -1.1, 1.1);
     p.head.rotation.x = clamp(-Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * 0.8, -0.6, 0.6);
     p.head.rotation.z = s * 0.04 * w + (e.fuseT >= 0 ? Math.sin(30 * e.age) * 0.3 : 0);

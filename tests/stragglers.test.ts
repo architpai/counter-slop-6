@@ -3,6 +3,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { showStragglers, stragglerMark } from '@/engine/game/stragglers';
 
 test('stragglers show on boss waves with the boss down and fewer than ten left, on other waves at five left', () => {
+  expect(showStragglers(1, 5, false)).toBe(false);
+  expect(showStragglers(1, 2, false)).toBe(true);
   expect(showStragglers(5, 9, false)).toBe(true);
   expect(showStragglers(5, 10, false)).toBe(false);
   expect(showStragglers(5, 9, true)).toBe(false);

@@ -283,7 +283,7 @@ For each enemy, in list order, with frame time dt (the game clamps dt to ≤ 0.0
 
 1. age += dt.
 2. Dead enemies: run the corpse update (section 13.4) and skip the rest.
-3. **Target selection**: the retarget timer counts down; if the current target is alive and the timer is > 0, keep it. Otherwise set the timer to 0.5 and pick the alive target whose feet position is nearest (squared distance) to the enemy body. If nobody is alive, fall back to the local player (who is dead) — the enemy then "wanders" (stands still).
+3. **Target selection** runs every 0.5 s or immediately if the target dies. Choose the living player with the lowest squared distance to the enemy. With multiple players, the host adds 196 to the score for a blocked view, including smoke, then multiplies the current target’s score by 0.8 to discourage rapid switches. A change clears cached sight, memory and the current route. With no living target, ground enemies stand still.
 4. Flash timer counts down; when it expires the solid-fill flash turns off. Flinch decays toward 0 with an exponential damp of rate 9 (value ← lerp(value, 0, 1 − e^(−9 dt))).
 5. If in **spawn**: apply the growth animation, place the model, sync hit spheres, and if age ≥ 0.6 switch to hunt at full scale. Skip the rest.
 6. If stunned and the enemy has a laser, hide the laser.
@@ -338,7 +338,7 @@ Horizontal velocity damps toward 0 with rate 6; aim amount damps toward 0 with r
 
 Inputs: the target feet position and desired speed. The nav subsystem (section 18.3) supplies A* paths over a 1 m grid; a boss asks the boss grid (0.95 clearance, 5.1 headroom) and every other type the walker grid. A boss that has hopped after 0.9 s stuck also zeroes its slot timer so the next approach point is a different bearing.
 
-1. Path timer −= dt. Compute the approach point (6.3); that is the goal handed to the pathfinder.
+1. Decrease the path timer by dt. Every 1.15 s of following, check whether a grounded walker with a route has moved less than 0.4 m while over 2 m from the goal. If so, clear the route, try a different bearing and retry within the frame’s pathfinding budget. Use the approach point (6.3) unless following an exact destination such as a sighting.
 2. The path is **stale** if there is no path, the path index is past the end, or (path timer ≤ 0 and (there is no recorded path goal, or the recorded goal is > 3.5 from the new approach point, or the path was flagged incomplete)).
 3. If stale and (path timer ≤ 0 or no path): path timer = 0.8 + random(0 – 0.6); request a path from the body position to the approach point. If a non-empty path returns: store it, index 0, record the goal; then skip leading waypoints while (index < last) and the waypoint is within 0.7 horizontally and < 1 vertically of the body.
 4. Current waypoint: if within 0.5 horizontally and < 1.2 vertically, advance the index; the goal is the next waypoint if any. Otherwise the goal is the current waypoint. If there is no goal, the goal is the approach point itself.
@@ -358,6 +358,8 @@ Common preamble each frame for a hunting ground enemy with a live target:
 - **Line of sight** is re-evaluated when its timer expires: timer = 0.12 + random(0 – 0.1); LOS = an unobstructed ray from the enemy eye (section 4.3) to the target's centre, ignoring "see-through" geometry (world boxes flagged no-shoot, e.g. railings).
 - Attack cooldown −= dt.
 - yawTo = atan2(dx, dz).
+
+Mobile ground enemies using the ordinary chase logic remember a visible player’s position for 2.8 s. When they lose sight, they follow that position. A companion with direct sight of the same player within 10 m and a height difference of at most 2 m can update the location. A secondhand report cannot extend the timer. At the remembered location they pause and look around for up to 0.85 s. They resume normal behavior when the timer expires or they regain sight. Bosses, bombers and stationary enemies skip this search.
 
 Then branch on weapon class.
 

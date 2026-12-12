@@ -353,6 +353,14 @@ function Loadout({ model, onAction, children }: { model: WeaponSettingsModel; on
   </section>;
 }
 
+function MixControl({ setting, label, value, onAction }: { setting: string; label: string; value: number; onAction: Act }) {
+  const [level, setLevel] = useState(value);
+  return <label className="settings-row">{label}<input type="range" data-act="mix" min={0} max={100} step={5}
+    value={level} style={fill(level, 0, 100)} onChange={event => {
+      setLevel(Number(event.target.value)); onAction('mix', setting + ':' + event.target.value, event.nativeEvent);
+    }} /><output>{level}%</output></label>;
+}
+
 function Sensitivity({ act, label, value, onAction }: {
   act: 'sens' | 'touchSens' | 'acogSens' | 'sniperSens'; label: string; value: number; onAction: Act;
 }) {
@@ -467,6 +475,12 @@ function Settings({ model, onAction }: { model: SettingsModel; onAction: Act }) 
         */}
         <label className="settings-row"><input type="checkbox" data-act="invert" key={`invert-${model.invert}`} defaultChecked={model.invert} onChange={event => onAction('invert', event.target.checked ? '1' : '0', event.nativeEvent)} /> invert vertical look</label>
         <label className="settings-row"><input type="checkbox" data-act="music" key={`music-${model.music}`} defaultChecked={model.music} onChange={event => onAction('music', event.target.checked ? '1' : '0', event.nativeEvent)} /> music <span className="dim">(M)</span></label>
+        {model.mix && <details className="sensitivity-settings graphics-advanced">
+          <summary>Audio &amp; motion</summary>
+          {([['musicVolume', 'Music volume'], ['effectsVolume', 'Effects volume'], ['ambience', 'Ambience'],
+            ['motion', 'Camera shake & roll'], ['flash', 'Screen flash']] as const).map(([key, label]) =>
+            <MixControl key={key} setting={key} label={label} value={model.mix![key]} onAction={onAction} />)}
+        </details>}
         <fieldset className="settings-row optic-picker gore-picker" aria-label="Blood">
           <legend>Blood</legend>
           {(['off', 'reduced', 'full'] as const).map(level => <button type="button" className="screen-button" key={level}
@@ -744,7 +758,8 @@ function DeadScreen({ model, onAction }: { model: DeadModel; onAction: Act }) {
   return (
     <>
       <Title text="ELIMINATED" />
-      <p className="screen-stats">you survived <b>{waves}</b> {waves === 1 ? 'wave' : 'waves'} · <b>{count(model.kills)}</b> kills · score <b>{count(model.score)}</b> · {model.newBest ? <b>NEW BEST</b> : `best ${count(model.best)}`}</p>
+      <p className="screen-stats">reached wave <b>{waves}</b> · <b>{model.cleared ?? 0}</b> cleared this run · <b>{count(model.kills)}</b> kills · score <b>{count(model.score)}</b> · {model.newBest ? <b>NEW BEST</b> : `best ${count(model.best)}`}<br />
+        {Math.floor((model.seconds ?? 0) / 60)}:{String((model.seconds ?? 0) % 60).padStart(2, '0')} in play · best streak <b>{model.streak ?? 0}</b> · relays <b>{model.relays ?? 0}</b></p>
       <StartWave model={model} onAction={onAction} />
       {/* A click on the background no longer restarts: a player still firing as they die would skip this screen. */}
       <div className="screen-actions" data-ui-block="">

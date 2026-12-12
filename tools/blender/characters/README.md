@@ -6,16 +6,19 @@ and texture is made by the Python scripts in this folder, run headless in Blende
 downloaded: no model, image, scan or HDRI is read from disk. Low keeps the optimised flat models
 (`public/models/tactical.glb`, `tools/characters/README.md`) and never loads any of this.
 
+The humanoid outfits share trim colors for cuffs, knee pads, pockets and unit markings. The player has split tinted goggles. The denser shield and breacher kits retain their existing geometry to stay within the triangle budget. These changes apply to third-person figures.
+
+![Player from the front and back, with a grunt on the right](../../../docs/screenshots/operators.webp)
+
 ## Regenerate everything
 
 ```sh
-npm run operators                    # model, weight, key and bake every kind in Blender, then pack and encode (about 8 minutes)
+BLENDER=tools/blender/msi.sh npm run operators  # model, weight, key and bake every kind in Blender, then pack and encode (about 8 minutes)
 npm run operators -- --pack          # pack and encode the last build again, without Blender
-npm run operators -- --quick         # bake with a few samples, to check the pipeline
+BLENDER=tools/blender/msi.sh npm run operators -- --quick  # bake with a few samples, to check the pipeline
 ```
 
-`tools/characters/operators.mjs` needs Blender 5.x (`BLENDER=/path/to/blender`, default
-`/opt/homebrew/bin/blender`) and the dev dependencies `ktx2-encoder`, `@gltf-transform/*` and
+`tools/characters/operators.mjs` uses Blender 5.x on the MSI through the wrapper above and the dev dependencies `ktx2-encoder`, `@gltf-transform/*` and
 `meshoptimizer`. It runs `build.py` into `tools/characters/.build/` (git-ignored: `model.glb`,
 the maps as raw RGBA8 at 2048, 1024 and 512, `meta.json`, and a front, three-quarter and back
 preview of every kind with its baked maps, `preview-<kind>-<n>.png`), then writes
@@ -25,7 +28,7 @@ simplified to 42 %, the masks locked), `public/characters/<size>/<set>-<map>.ktx
 game and `tests/operators.test.ts` read. Commit those. One kind alone, without baking (seconds):
 
 ```sh
-blender --background --factory-startup --python tools/blender/characters/build.py -- --no-bake --preview --only grunt,medic --out /tmp/op
+tools/blender/msi.sh --background --factory-startup --python tools/blender/characters/build.py -- --no-bake --preview --only grunt,medic --out tools/characters/.build/preview
 ```
 
 ## The scripts

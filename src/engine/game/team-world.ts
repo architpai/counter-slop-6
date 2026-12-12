@@ -31,7 +31,16 @@ export function teamLayout(level: Level): TeamLayout {
         [[50, 0, 2], [50, 0, 6], [50, 0, 10], [50, 0, 14]],
       ],
     };
-    default: throw new Error('Team matches require Downtown, House or Mexico.');
+    case 'shibuya': return {
+      // West team on Dōgenzaka beside the 1O9 fork, east team under the JR tracks; the flag in the crossing.
+      // Every route is level street: round the 1O9's south side and straight across the crossing.
+      neutral: [-4, 0, -1], bases: [[-44, 0, 10], [37, 0, -1]],
+      spawns: [
+        [[-56, 0, 8], [-56, 0, 11.5], [-53, 0, 8], [-53, 0, 11.5]],
+        [[37, 0, -14], [37, 0, -11], [37, 0, 8], [37, 0, 11]],
+      ],
+    };
+    default: throw new Error('Team matches require Downtown, House, Mexico or Shibuya.');
   }
 }
 

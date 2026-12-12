@@ -1,3 +1,4 @@
+import { surfaceAt, SURFACE_FAMILY } from '../render/impacts';
 import { Vector3 } from 'three';
 import { clamp, damp, lerp, Spring } from '../util';
 import { VIEW_MODEL_FOV } from '../render/index';
@@ -77,6 +78,8 @@ export function initCamera(p: Player): void {
   p.ctx.camera.rotation.order = 'YXZ';
 }
 
+const underfoot = new Vector3(), down = new Vector3(0, -1, 0);
+
 export function updateBob(p: Player, dt: number): void {
   const speed = Math.hypot(p.body.vel.x, p.body.vel.z);
   const moving = p.body.onGround && speed > 0.6 && !p.sliding;
@@ -86,7 +89,10 @@ export function updateBob(p: Player, dt: number): void {
     p.stepDistance += speed * dt;
     if (p.stepDistance > (p.sprinting ? 2.5 : 2)) {
       p.stepDistance = 0;
-      p.ctx.audio.footstep(clamp(speed / 8, 0.3, 1));
+      underfoot.copy(p.body.pos).y += 0.25;
+      const floor = p.ctx.world.raycast(underfoot, down, 0.85);
+      const material = floor && surfaceAt(floor.box.data, floor.point, floor.normal).data?.material;
+      p.ctx.audio.footstep(clamp(speed / 8, 0.3, 1), material ? SURFACE_FAMILY[material] : 'masonry');
     }
   }
   p.bobY = Math.abs(Math.sin(p.bobPhase)) * 0.03 * p.bobAmt;
@@ -109,7 +115,8 @@ export function updateCamera(p: Player, dt: number): void {
     p.eyeHeight = damp(p.eyeHeight, p.crouching ? CROUCH_EYE : EYE_HEIGHT, 14, dt);
     p.roll = damp(p.roll, -p.move.x * 0.022 + (p.sliding ? -0.08 : 0), 9, dt);
   }
-  const shake = Math.min(effects.shake, 1.2);
+  const motion = p.motion ?? 1;
+  const shake = Math.min(effects.shake, 1.2) * motion;
   effects.shake = damp(effects.shake, 0, 7, dt);
   // A jolt from a known source tips the view away from it, then springs back.
   if (effects.shakePush > 0) {
@@ -126,12 +133,12 @@ export function updateCamera(p: Player, dt: number): void {
   p.shakeYaw.update(dt);
   p.shakeT += dt * SHAKE_HZ;
   const noise = (seed: number): number => shakeNoise(p.shakeT, seed) * SHAKE_MATCH * shake;
-  camera.position.copy(p.eye).addScaledVector(p.right, p.bobX + noise(0) * 0.07);
+  camera.position.copy(p.eye).addScaledVector(p.right, p.bobX * motion + noise(0) * 0.07);
   camera.position.y += noise(1) * 0.07;
   camera.rotation.set(
-    p.pitch + p.recoilPitch.value + p.shakePitch.value + noise(2) * 0.035,
-    p.yaw + p.recoilYaw.value + p.shakeYaw.value + noise(3) * 0.035,
-    p.roll + p.headshotRoll.value + Math.sin(p.bobPhase * 0.5) * 0.004 * p.bobAmt,
+    p.pitch + p.recoilPitch.value + p.shakePitch.value * motion + noise(2) * 0.035,
+    p.yaw + p.recoilYaw.value + p.shakeYaw.value * motion + noise(3) * 0.035,
+    (p.roll + p.headshotRoll.value + Math.sin(p.bobPhase * 0.5) * 0.004 * p.bobAmt) * motion,
     'YXZ',
   );
   // The sword's guard does not zoom.

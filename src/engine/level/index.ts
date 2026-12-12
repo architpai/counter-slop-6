@@ -6,11 +6,14 @@ import { LevelBuilder } from './build';
 import { buildDowntown } from './downtown';
 import { buildMexico } from './mexico';
 import { buildHouse } from './house';
+import { buildShibuya } from './shibuya';
 import { buildTraining } from './training';
+import { addLandmarks } from './landmarks';
 import { assignBossPerch } from './boss-perch';
 import { dressDowntown } from './downtown-dressing';
 import { dressHouse } from './house-dressing';
 import { dressMexico } from './mexico-dressing';
+import { dressShibuya } from './shibuya-dressing';
 
 /** One row of the map picker. */
 export interface LevelEntry {
@@ -27,6 +30,7 @@ export const LEVELS: LevelEntry[] = [
   { key: 'downtown', name: 'DOWNTOWN', blurb: 'streets, rooftops and fire escapes' },
   { key: 'house', name: 'THE HOUSE', blurb: 'a suburban home · basement to rooftop' },
   { key: 'mexico', name: 'MEXICO', blurb: 'a sun-baked plaza · piñatas, tacos and mariachi' },
+  { key: 'shibuya', name: 'SHIBUYA', blurb: 'the scramble crossing' },
 ];
 
 export function validKey(key: unknown): LevelKey {
@@ -40,10 +44,12 @@ export function buildLevel(scene: THREE.Scene, world: World, key: unknown = 'dow
   if (builder.level.key === 'training') buildTraining(builder);
   else if (builder.level.key === 'house') buildHouse(builder);
   else if (builder.level.key === 'mexico') buildMexico(builder);
+  else if (builder.level.key === 'shibuya') buildShibuya(builder);
   else buildDowntown(builder);
   // The realistic tiers' detail (R6): visual only, built after the colliders it reads. Its trim is level geometry and
   // baked, so every tier builds it (a match may switch to a realistic tier without a rebuild; Low never draws it); its
   // kit props, cables and decals are made the first time a realistic look reads `level.dressing`.
+  addLandmarks(builder);
   const dress = DRESS[builder.level.key];
   dress?.(builder, 'trim');
   const level = builder.finish();
@@ -66,7 +72,7 @@ export function buildLevel(scene: THREE.Scene, world: World, key: unknown = 'dow
   return level;
 }
 
-const DRESS: Partial<Record<LevelKey, DressMap>> = { downtown: dressDowntown, house: dressHouse, mexico: dressMexico };
+const DRESS: Partial<Record<LevelKey, DressMap>> = { downtown: dressDowntown, house: dressHouse, mexico: dressMexico, shibuya: dressShibuya };
 
 /** A world of these colliders alone, for the dressing's scans. */
 function collidersOf(boxes: World['boxes']): World {

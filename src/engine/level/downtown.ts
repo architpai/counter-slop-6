@@ -65,6 +65,9 @@ export function buildDowntown(b: LevelBuilder) {
   if (arena) buildArena(b);
   else buildTower(b);
   buildA(b);
+  // The inward-facing stairwell windows, clear of landings and roof links.
+  for (const z of [7.5, 15.5]) for (const y of [5, 9]) b.windowPane('z', z, -25, y, 3, 2);
+  for (const z of [7.5, 16.5]) b.windowPane('z', z, 24, 7, 3, 3);
   buildB(b);
   buildHighway(b);
   buildHouses(b);

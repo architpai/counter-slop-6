@@ -3,7 +3,7 @@
 The shared harness of the performance loop. Read `perf/LOG.md` first: its rules bind every round.
 
 Everything runs on the production build: `next build` with `output: 'export'` writes `out/`, which `perf/serve.mjs`
-serves on `http://127.0.0.1:4173/` (`next start` refuses an export). The scripts start that server themselves.
+serves on `http://127.0.0.1:4173/` (`next start` refuses an export). The scripts start that server themselves. Set `PERF_PORT` to use a different local port.
 Chrome is Playwright's headless chromium, ANGLE Metal, vsync and the frame-rate limit off, 1920x1080 at DPR 1.
 
 Never run two of these at once, and never while something else heavy runs (a build, `npm test`, another agent's
@@ -15,7 +15,7 @@ bench or capture): the timings must be clean.
 # 1. Build (≈5 s). Every bench/capture reads out/, so rebuild after every source change.
 npm run build
 
-# 2. Benchmark: all 4 maps x 4 presets, path + fight scenarios, ≈13 min. Label rounds rN-<what>; iteration runs
+# 2. Benchmark: four maps plus Training x four presets, path + fight scenarios. Label rounds rN-<what>; iteration runs
 #    scratch-<what> (gitignored).
 node perf/bench.mjs --label r3-shadows
 #   --maps downtown,house  --presets high,ultra  --repeat N  --frames 900

@@ -51,6 +51,8 @@ export class Player implements Target {
   _idle: boolean;
   name: string;
   team: number;
+  motion = 1;
+  launchReady = false;
   maxHp: number;
   hp: number;
   regenDelay: number;
@@ -234,7 +236,7 @@ export class Player implements Target {
   get speed(): number { return this.body.vel.length(); }
   /** A live vector, rewritten every read: copy it before storing. */
   get eye(): Vector3 {
-    if (!this._idle) this._eye.set(this.body.pos.x, this.body.pos.y + this.eyeHeight + this.stepOffset + this.landDip.value * 0.07 + this.bobY, this.body.pos.z);
+    if (!this._idle) this._eye.set(this.body.pos.x, this.body.pos.y + this.eyeHeight + this.stepOffset + (this.landDip.value * 0.07 + this.bobY) * this.motion, this.body.pos.z);
     return this._eye;
   }
   /** A live vector, rewritten every read: copy it before storing. */

@@ -222,7 +222,7 @@ export type BoxFilter = (box: Box) => boolean;
 
 // ------------------------------------------------------------------ 5.6 level
 
-export type LevelKey = 'downtown' | 'mexico' | 'house' | 'training';
+export type LevelKey = 'downtown' | 'mexico' | 'house' | 'shibuya' | 'training';
 
 /** Sky and light colours a level asks the renderer for. Missing fields keep the default. */
 export interface Mood {
@@ -241,7 +241,9 @@ export interface Mood {
   sunDisc?: boolean;
   /**
    * Towards the sun, any length: the disc and the shadow-casting light both use
-   * it. Keep it 30° or more above the horizon, or shadows outgrow the shadow box.
+   * it. Keep it 30° or more above the horizon, or shadows outgrow the shadow box
+   * (Shibuya's blue hour is 10° up, but its sun is weak on Low and absent on the
+   * realistic tiers).
    */
   sunDir?: readonly [number, number, number];
   /** Colour grade in the composite pass. */
@@ -252,10 +254,18 @@ export interface Mood {
    * the sun and hemisphere colours and the fog colour on those tiers.
    */
   sky?: string;
-  /** The realistic tiers' own exposure and grade (the Blender skies are all clear daylight). */
+  /** The realistic tiers' own exposure and grade (the Blender skies are clear daylight, bar Shibuya's blue hour). */
   realistic?: {
     /** Exposure in stops on top of the default (render/index.ts REAL_EXPOSURE), per map mood. */
     exposure?: number;
+    /** The kit's signs glow with their own atlas at this strength (lit shop signs at night); none without it. */
+    signGlow?: number;
+    /**
+     * A fill on what the probe grid lights (the figures, the gun, the props): its floors, a share of the open sky's
+     * light (render/materials.ts `GRID_FLOOR`), times this. 1 without it; a night map's exposure is far down, and
+     * without fill the gun and the enemies away from the neon read as black.
+     */
+    fill?: number;
     grade?: Grade;
     /** Aerial perspective and light shafts (R8, render/atmosphere.ts); none without it. */
     atmosphere?: Atmosphere;
@@ -308,7 +318,7 @@ export interface Animated {
   update(time: number): void;
 }
 
-export type BreakableKind = 'potS' | 'potL' | 'crate' | 'barrel' | 'cactus' | 'pinata';
+export type BreakableKind = 'potS' | 'potL' | 'crate' | 'barrel' | 'cactus' | 'pinata' | 'window';
 
 export interface Breakable {
   /** Index in `level.breakables`. */
@@ -344,6 +354,10 @@ export interface LevelSurface {
   static: boolean;
   /** A piece the level moves (the drones, `BuildOpts.moving`): it casts no shadow on the realistic tiers. */
   moving?: boolean;
+  /** It glows (`BuildOpts.glow`): unlit on Low, emissive at this strength on the realistic tiers. */
+  glow?: number;
+  /** How strongly it lights the bake (`BuildOpts.light`); `glow` without it. */
+  light?: number;
   /**
    * Drawn on the realistic tiers only (`BuildOpts.realOnly`: bevelled trim,
    * kerbs, backdrops); Low hides the whole mesh, so it looks as it always did.
@@ -361,7 +375,7 @@ export interface LevelSurface {
 type Vec3 = readonly [number, number, number];
 
 /** Which kit a map dresses with (tools/blender/props/, `public/props/<family>.glb`). */
-export type PropFamily = 'downtown' | 'house' | 'mexico';
+export type PropFamily = 'downtown' | 'house' | 'mexico' | 'japan';
 
 /**
  * One piece of the realistic tiers' detail kit on a map (docs/VISUALS.md,
@@ -423,7 +437,16 @@ export interface LevelDressing {
   decals: DecalPlacement[];
 }
 
+export interface DisplayPanel {
+  reflection?: 'left' | 'right';
+  skyline?: boolean;
+  x: number; y: number; z: number; yaw: number; width: number; height: number;
+  colour: 'cyan' | 'magenta' | 'violet' | 'accent';
+}
+
 export interface Level {
+  displays?: DisplayPanel[];
+  windows?: { min: THREE.Vector3; max: THREE.Vector3 }[];
   key: LevelKey;
   arena: boolean;
   playerStart: THREE.Vector3;

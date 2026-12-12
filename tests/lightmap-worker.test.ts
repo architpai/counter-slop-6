@@ -12,7 +12,7 @@ import type { LayoutTicket } from '@/engine/render/lightmapJob';
 import type { Level } from '@/engine/types';
 
 /** Every map and variant with its own bake (tests/lightmaps.test.ts `MAPS`). */
-const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['training', false]] as const;
+const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['shibuya', false], ['training', false]] as const;
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const done of cleanup.splice(0)) done(); });
 

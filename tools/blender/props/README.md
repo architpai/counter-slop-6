@@ -24,7 +24,7 @@ npm run props -- --pack             # pack and encode the last build again, with
 dependencies. It:
 
 1. runs `blender --background --factory-startup --python <script>.py -- --out tools/props/.build` for
-   `common.py`, `downtown.py`, `house.py`, `mexico.py` (the pieces: `pieces.json` and `mesh.bin`,
+   `common.py`, `downtown.py`, `house.py`, `mexico.py`, `japan.py` (the pieces: `pieces.json` and `mesh.bin`,
    triangles per piece and texture set) and `atlas.py` (raw RGBA8 atlases at 256, 128 and 64 texels a
    cell and a `meta.json`), into `tools/props/.build/` (git-ignored);
 2. packs `public/props/<family>.glb` for each map family: the common pieces and the family's own, one
@@ -77,6 +77,7 @@ and open `/tmp/props/common/preview.png` (a Workbench contact sheet).
 | `downtown.py` | shop awning, roof antenna, water tank, five skyline blocks with window bands (backdrop) |
 | `house.py` | hatchback, wheelie bin, picket fence, hedge, mailbox, barbecue, clown garden gnome, push mower, hose reel, tree, far treeline clump and distant house (backdrop) |
 | `mexico.py` | viga, canal, niche with a candle, ristra of chillies, tin lantern, hanging flower pot, clay jar, grain sacks, crate of fruit, loose stones, three faceted, stepped and banded mesas (backdrop) |
-| `atlas.py` | `signs` 8 × 4 and `grime` 8 × 4 |
+| `japan.py` | mamachari bicycle, A-frame shop board (a `signs` cell), red paper lantern (chōchin), noren curtain (a `signs` cell), Japan Post box, FRP panel water tank, TV aerial, kei truck, potted plants (Shibuya's family `japan`) |
+| `atlas.py` | `signs` 8 × 6 (Shibuya's shop signs, noren prints, menu board, station name board and street notices in rows 4-5) and `grime` 8 × 4 |
 
 Where they go is each map's dressing (`src/engine/level/*-dressing.ts`, docs/ARCHITECTURE.md §6.5).

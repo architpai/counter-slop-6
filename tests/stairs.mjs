@@ -1,4 +1,4 @@
-// Every Downtown and House staircase must be climbable by walking straight at it, and the eye
+// Every Downtown, House and Shibuya staircase must be climbable by walking straight at it, and the eye
 // must ease over each step rather than pop. Run against `npm run dev`.
 //   node tests/stairs.mjs [url]
 import { chromium } from 'playwright';
@@ -23,6 +23,20 @@ const houseCases = [
   ['front well', [-11.8, -3.6, 6], Math.PI, 0],
   ['driveway', [13.5, -3.6, 7], Math.PI, 0],
 ].map(([name, pos, yaw, top]) => [name, pos.map(v => v * S), yaw, top * S]);
+// Shibuya: the station's three flights, QFRONT's, the JR and Mark City stairs, each fire stair's first flight, the
+// river walk's terrace and its east stair.
+const shibuyaCases = [
+  ['station W', [-12.4, 0.15, 42.3], Math.PI / 2, 7],
+  ['station E', [16.4, 0.15, 42.3], -Math.PI / 2, 7],
+  ['station 3F', [-20.6, 7, 30.5], -Math.PI / 2, 13.5],
+  ['qfront cafe', [-24.6, 0.08, -34.4], -Math.PI / 2, 5],
+  ['jr north', [31, 0, -39.4], 0, 7],
+  ['mark city', [-29.4, 0.15, 15], Math.PI / 2, 7],
+  ['center gai', [-32.8, 0, -46.4], Math.PI / 2, 5.5],
+  ['ne block', [26.6, 0, -42.4], Math.PI / 2, 7],
+  ['terrace', [2, -3.5, 55.4], 0, 0],
+  ['river east', [33.4, -3, 48.5], -Math.PI / 2, 0],
+];
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const url = process.argv[2] ?? 'http://localhost:3000/';
@@ -55,6 +69,14 @@ await page.click('.screen-button[data-act="start"]');
 await page.waitForTimeout(1500);
 console.log('-- house');
 await run(houseCases);
+await page.evaluate(() => localStorage.setItem('cs6_map', 'shibuya'));
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForFunction(() => window.__game !== undefined);
+await page.waitForTimeout(1000);
+await page.click('.screen-button[data-act="start"]');
+await page.waitForTimeout(1500);
+console.log('-- shibuya');
+await run(shibuyaCases);
 await page.evaluate(() => localStorage.setItem('cs6_map', 'downtown'));
 await browser.close();
 process.exit(failed ? 1 : 0);

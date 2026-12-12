@@ -994,11 +994,13 @@ interface LevelSurface {
   static: boolean;                              // baked with the level (R3)
   moving?: boolean;                             // a drone
   realOnly?: boolean;                           // R6 trim, kerbs, rock shells: drawn on the realistic tiers only, hidden on Low
+  glow?: number;                                // BuildOpts.glow: unlit on Low, emissive at this strength on the realistic tiers
+  light?: number;                               // BuildOpts.light: its strength as a light in the bake (render/lightmap.ts glowEmitters)
   colours?: Float32Array;                       // V16 tints and the shells' strata, per vertex; put on the geometry only by a realistic look
 }
 
 // R6: visual only. Nothing here is a collider, a nav surface or a target.
-type PropFamily = 'downtown' | 'house' | 'mexico';      // which kit glb the map dresses with
+type PropFamily = 'downtown' | 'house' | 'mexico' | 'japan';// which kit glb the map dresses with
 interface PropPlacement { piece: string; x: number; y: number; z: number; yaw: number;
   scale: [number, number, number]; tint: number /* sRGB over the piece's colours */; cell: number /* signs atlas cell */ }
 interface CablePlacement { from: Vec3; to: Vec3; sag: number; radius: number }
@@ -1510,7 +1512,9 @@ export interface BuildOpts { mat?: string; noCollide?: boolean; noNav?: boolean;
                              noShoot?: boolean; noGrapple?: boolean; tag?: any;
                              material?: MaterialTag; flatOnly?: boolean;    // R2: what it is made of; Low only
                              realOnly?: boolean; tint?: number;             // R6: realistic tiers only; a per-building shade
-                             ownUVs?: boolean }                             // R6: the geometry brings its UVs (a displaced shell)
+                             ownUVs?: boolean;                              // R6: the geometry brings its UVs (a displaced shell)
+                             glow?: number;                                 // neon, screens, lit windows; a separate piece only
+                             light?: number }                               // how strongly it lights the bake, in place of glow
 ```
 
 `buildLevel` must:

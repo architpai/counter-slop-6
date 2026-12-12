@@ -605,7 +605,8 @@ try {
           camera.fov = 75; camera.updateProjectionMatrix();
           camera.lookAt(eye.clone().add(sun)); camera.updateMatrixWorld();
           const view = { eye: eye.toArray().map(n => +n.toFixed(1)), thin };
-          if (!renderer.post.config.shafts) return view;
+          // A map with no shafts in its mood (Shibuya's blue hour: the sun is under the horizon) has nothing to judge.
+          if (!renderer.post.config.shafts || !(g.level.mood?.realistic?.atmosphere?.shafts > 0)) return view;
           const context = renderer.three.getContext(), w = context.drawingBufferWidth, h = context.drawingBufferHeight;
           const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0 };
           const frame = () => {

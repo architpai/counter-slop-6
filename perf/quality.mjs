@@ -44,7 +44,7 @@ const FIGHT_FRAMES = 370;
 const FIGHT_WARMUP = 400;
 /** The smoke view's shot: its grenade (thrown at 0) blows up at 138. */
 const SMOKE_FRAMES = 150;
-const FP_YAW = { downtown: 0, house: 0, mexico: Math.PI / 2, training: 0 };
+const FP_YAW = { downtown: 0, house: 0, mexico: Math.PI / 2, shibuya: 0, training: 0 };
 const INDOOR = {
   house: [
     { name: 'indoor-house-ground', eye: [8.5, 1.6, -4.8], grunt: [4.5, 0, -4.2] },
@@ -64,6 +64,16 @@ const TILE_WARN = 0.98;
 export function viewsFor(map) {
   const views = [{ name: `${map}-fp`, kind: 'fp', yaw: FP_YAW[map], pitch: -0.04, frames: FP_FRAMES },
     { name: `${map}-overview`, kind: 'static', overview: true, fov: 60 }];
+  if (map === 'shibuya') views.push(
+    { name: 'shibuya-crossing', kind: 'static', pos: [-4, 5, 17], target: [0, 6, -17], fov: 65 },
+    { name: 'shibuya-platform', kind: 'static', pos: [-12, 15, 35.5], target: [8, 15, 38], fov: 68 });
+  if (map === 'house') views.push(
+    { name: 'house-porch', kind: 'static', pos: [3, 2, 26], target: [0, 4, 10], fov: 58 },
+    { name: 'house-lounge', kind: 'static', pos: [-6, 1.8, 8], target: [-9, 1.4, 3], fov: 66 });
+  if (map === 'mexico') views.push(
+    { name: 'mexico-market', kind: 'static', pos: [13, 1.8, 12], target: [16, 1.7, 22], fov: 60 },
+    { name: 'mexico-fountain', kind: 'static', pos: [-9, 3, 11], target: [0, 2.5, 0], fov: 61 });
+  if (map === 'downtown') views.push({ name: 'downtown-tower', kind: 'static', pos: [-7, 3, 37], target: [0, 7, 3], fov: 62 });
   if (map === 'downtown') views.push({ name: 'downtown-low-angle', kind: 'static', pos: [-30, 12, 22], target: [0, 3, 0], fov: 55 });
   for (const v of INDOOR[map] ?? []) views.push({ name: v.name, kind: 'static', pos: v.eye, target: [v.grunt[0], v.grunt[1] + 1.2, v.grunt[2]], fov: 70, grunt: v.grunt });
   if (map === 'downtown') {

@@ -1,4 +1,9 @@
+import { Vector3 } from 'three';
+import { MIX_DEFAULTS, type Mix } from './hud/screens';
 import { clamp, randInt, store, SKEY } from './util';
+import { installWeather } from './render/weather';
+import { installWindows } from './render/windows';
+import { beaconRing } from './render/beacon';
 import { Renderer } from './render/index';
 import { Benchmark, DynamicResolution, EFFECTS_SCALE, FrameLimiter, Quality, probeDevice, targetFrameMs } from './render/quality';
 import { World } from './physics';
@@ -13,6 +18,7 @@ import { figureTemplate } from './render/figure';
 import { EnemyManager } from './enemies/index';
 import { Player } from './player/index';
 import { makeGameState } from './game/state';
+import { scoreMultiplier } from './game/survival';
 import { createSolo } from './game/solo';
 import { CHARGE_FULL, EXEC_SLOW } from './game/execution';
 import { createTraining } from './game/training';
@@ -23,7 +29,7 @@ import { createFFA } from './game/ffa';
 import { createCoop } from './game/coop';
 import { createUI } from './game/ui';
 import { createPickups } from './game/pickups';
-import { createBreakables } from './game/breakables';
+import { createBreakables, placeWindows, restoreWindows } from './game/breakables';
 import type { Ctx, GameHooks, GameState, Level, LevelKey, Lobby, Pickup, RemotePlayer, ScoreRow } from './types';
 import type { SoloApi } from './game/solo';
 import type { TrainingApi } from './game/training';
@@ -40,6 +46,7 @@ export interface Settings {
   mapKey: LevelKey;
   best: number;
   music: boolean;
+  mix: Mix;
   /** Highest boss wave cleared in solo (a multiple of 5); a run can start at any unlocked one + 1. */
   checkpoint: number;
   /** The pinned first wave of every new solo run: 1, or the wave after a cleared boss wave. */
@@ -176,6 +183,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     best: store.getNum(SKEY.BEST, 0),
     checkpoint: store.getNum(SKEY.CHECKPOINT, 0),
     startWave: store.getNum(SKEY.START_WAVE, 1),
+    mix: { ...MIX_DEFAULTS },
     music: store.getStr(SKEY.MUSIC, '1') !== '0',
     name: store.getStr(SKEY.NAME, '').trim().slice(0, 14) || `recruit${randInt(10, 99)}`,
     sens: clamp(store.getNum(SKEY.SENS, 100), 25, 250),
@@ -189,6 +197,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     invert: store.getBool(SKEY.INVERT, false),
   };
 
+  for (const key of Object.keys(settings.mix) as (keyof Mix)[]) {
+    settings.mix[key] = clamp(store.getNum('cs6_' + key, MIX_DEFAULTS[key]), 0, 100);
+  }
+  audio.mix(settings.mix.musicVolume, settings.mix.effectsVolume, settings.mix.ambience);
   let loadedKey: LevelKey | null = null, loadedArena = false;
 
   // Dev only: `?wave=12` on localhost starts every solo run at that wave. Ignored on any other host.
@@ -197,6 +209,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     const n = Number(new URLSearchParams(window.location.search).get('wave'));
     return Number.isInteger(n) && n >= 1 ? n : 1;
   })();
+
+  let weather: ReturnType<typeof installWeather> = null;
+  let windows: ReturnType<typeof installWindows> | null = null;
+  let panes: Level['breakables'] = [];
 
   /**
    * Build a level and its nav grid without touching `ctx`.
@@ -215,6 +231,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     nav.build();
     const bossNav = new NavGrid(world, level.bounds, 1, BOSS_CLEARANCE, BOSS_HEADROOM);
     bossNav.build();
+    weather?.dispose(); windows?.dispose();
+    weather = installWeather(scene, world, level);
+    panes = placeWindows(level, world);
+    windows = panes.length ? installWindows(scene, panes) : null;
     audio.setTune(resolved);
     return { level, nav, bossNav };
   }
@@ -270,7 +290,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     hitstop(d, s) { gs.hitstopT = Math.max(gs.hitstopT, d); gs.hitstopScale = s; },
     charge: amount => app.solo.addCharge(amount),
     addScore(points, label = null) {
-      const awarded = Math.round(points * (1 + 0.25 * Math.min(gs.combo, 9)));
+      const awarded = Math.round(points * scoreMultiplier(gs.combo));
       gs.score += awarded; app.coop.points(awarded);
       if (label) hud.kill(label, awarded);
       hud.setScore(gs.score, gs.combo);
@@ -320,6 +340,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   // ---- actors 10
   const enemies = ctx.enemies = new EnemyManager(ctx);
   const player = ctx.player = new Player(ctx);
+  player.motion = settings.mix.motion / 100;
   // The characters' programs compile and first draw at the menu, not with a wave's first spawns.
   const characters = figureTemplate();
   if (characters) renderer.prewarm(characters);
@@ -394,7 +415,9 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     settings.music = on; store.set(SKEY.MUSIC, on); audio.music(on);
   };
   app.resetRun = () => {
-    if (ctx.level.breakables.some(b => !b.alive)) loadLevel(loadedArena, loadedKey, true);
+    if (ctx.level.breakables.some(b => !b.alive && b.kind !== 'window')) loadLevel(loadedArena, loadedKey, true);
+    else restoreWindows(panes, world);
+    app.solo.run.reset();
     enemies.clear(); enemies.mirror = false; effects.clear(); app.pickups.clear();
     // Co-op is PvE: it keeps the solo health values.
     const online = gs.mode === 'ffa' && !app.coop.active();
@@ -527,6 +550,9 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   app.showScreen('main');
 
   // ---- frame loop
+  const ring = beaconRing(scene);
+  const up = new Vector3(0, 1, 0);
+  let roomCheck = 0;
   let lockTipT = 0.5, healT = 2, boardLatch = false;
   const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0 };
 
@@ -535,6 +561,9 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     lastStep = nowMs;
     syncTouch();
     input.update(dt);
+    const run = app.solo.run;
+    const selected = input.upgradeChoice(gs.state === 'play' && !gs.menu ? run.offer.length : 0);
+    if (selected >= 0) run.select(selected);
 
     const { state } = gs;
     const confirm = input.pressed('jump') || input.pressed('confirm');
@@ -581,6 +610,11 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
         player.dashLock = gs.teamMatch.breakLeft > 0;
         if (input.down('fire') || input.down('melee') || input.down('grenade')) player.shieldT = 0;
       }
+      if (gs.state === 'play' && (gs.mode === 'solo' || app.coop.active())) {
+        run.seconds += dt;
+        if (player.dashCd > 0) player.dashCd -= sdt * 0.2 * run.ranks.dash;
+      }
+      player.launchReady = run.progress === 1 && run.inRange(player);
       player.update(sdt);
       // Co-op enemies run on real time on every peer: hit-stop is one player's, not the party's.
       enemies.update(app.coop.active() ? dt : sdt);
@@ -610,6 +644,11 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
 
     for (const a of ctx.level.animated) a.update(gs.time);
     audio.setListener(player.eye, player.right);
+    roomCheck -= dt;
+    if (gs.state === 'play' && !gs.menu && roomCheck <= 0) {
+      roomCheck = 0.35;
+      audio.environment(ctx.level.key, !!world.raycast(player.eye, up, 9));
+    }
 
     const w = player.weapon;
     hud.setAmmo(w.mag, w.reserve, w.magSize, w.reloading);
@@ -632,15 +671,22 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
       else { hud.setBoss(null); gs.boss = null; }
     }
     app.solo.markStragglers();
+    run.marker();
+    const training = gs.mode === 'training';
+    const point = training ? app.training.next : ctx.level.pickups[run.site];
+    ring.draw(game.playing() ? point : undefined, gs.time, run.progress, renderer.exposure, training ? 1.7 : 2.5);
     audio.setIntensity(clamp((enemies.alive + gs.queue.length + 2 * ctx.remotes.size) / 12, 0, 1) * (gs.intermission > 0 ? 0.25 : 1));
 
-    fx.hurt = player.hurtFx; fx.flash = player.flashFx; fx.slow = scale < 1 ? 1 : 0;
+    fx.hurt = player.hurtFx; fx.flash = player.flashFx * settings.mix.flash / 100; fx.slow = scale < 1 ? 1 : 0;
     fx.lowHp = player.alive && player.hp < 30 ? 1 - player.hp / 30 : 0;
     // An online match plays on under its menu (`app.pause`): still live for the renderer.
     renderer.setLive(game.playing() && (!gs.menu || gs.mode === 'ffa'));
     // Hidden for this render only: hit tests skip a hidden figure.
     const watched = app.ffa.watchedFigure();
     if (watched) watched.visible = false;
+    renderer.cloudCover = weather?.update(gs.time, renderer.exposure, quality.values.look === 'realistic', gs.wave, run.progress) ?? 0;
+    windows?.update(gs.time, renderer.exposure, game.playing());
+    renderer.relaySignal = run.progress;
     renderer.render(gs.time, fx);
     if (watched) watched.visible = true;
   }
@@ -712,6 +758,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     disposeLevel(scene, ctx.level);
     world.clear();
     hud.dispose();
+    ring.dispose();
+    weather?.dispose(); windows?.dispose();
     renderer.dispose();
   }
 

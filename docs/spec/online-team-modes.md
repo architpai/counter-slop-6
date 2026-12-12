@@ -1,6 +1,6 @@
 # Online team modes
 
-> A fourth online mode, co-op survival, is defined in [Online co-op survival](online-coop.md). It advances the namespace to v3 and adds `COP0..7` discovery. The statement "no bots" below applies to the three PvP modes.
+> A fourth online mode, co-op survival, is defined in [Online co-op survival](online-coop.md). It adds `COP0..7` discovery and defines the current v4 namespace. The statement "no bots" below applies to the three PvP modes.
 
 This change extends the online game described in [Game loop](game-loop.md), [Networking](networking.md), and [HUD, audio and UI](hud-audio-ui.md). It replaces their FFA-only statements. Unchanged combat, weapons, movement, solo survival, and training follow the existing specifications.
 

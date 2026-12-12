@@ -55,8 +55,11 @@ BOUNCES = 4
 # The sun's angular diameter (degrees): soft bounce from sunlit edges.
 SUN_ANGLE = 0.53
 LUMA = np.array([0.2126, 0.7152, 0.0722])
-# Scales are rounded up to two significant digits; the lightmap keeps its brightest 0.05 % clipped.
+# Scales are rounded up to two significant digits; the lightmap keeps its brightest 0.05 % clipped. A map whose
+# glowing pieces light the bake (`add_emitters`) clips its brightest 1 %: the walls a hand's breadth from a neon
+# tube, which would otherwise set the scale and leave every dark street a few levels of the eight bits.
 CLIP_PERCENTILE = 99.95
+EMITTER_CLIP_PERCENTILE = 99.0
 # The AO map stores ratios up to this: bounce lifts shade above the open sky's, most on faces
 # looking down at sunlit ground (eaves, a balcony's underside), where the sky probe is dim.
 AO_SCALE = 4.0
@@ -93,10 +96,13 @@ def reset(gpu):
     device = 'CPU'
     if gpu:
         prefs = bpy.context.preferences.addons['cycles'].preferences
-        for kind in ('METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
+        # CYCLES_DEVICE picks one (CUDA on the MSI: tools/blender/msi.sh), as tools/blender/effects/lib.py does.
+        wanted = os.environ.get('CYCLES_DEVICE', '').upper()
+        kinds = [] if wanted == 'CPU' else [wanted] if wanted else ['METAL', 'OPTIX', 'CUDA', 'HIP', 'ONEAPI']
+        for kind in kinds:
             try:
                 prefs.compute_device_type = kind
-            except TypeError:
+            except (TypeError, ValueError):
                 continue
             prefs.get_devices()
             gpus = [d for d in prefs.devices if d.type == kind]
@@ -137,6 +143,9 @@ def add_world(scene, sky):
 def add_sun(scene, data):
     sun = np.array(data['sun'], dtype=np.float64)
     peak = float(sun.max())
+    if peak <= 0:
+        # Blue hour (tools/blender/sky.py `twilight`): the sun is under the horizon, the sky is the only light.
+        return None
     light = bpy.data.lights.new('sun', 'SUN')
     # Strength is the normal irradiance, as the game's directional light (colour x intensity).
     light.energy = peak
@@ -212,6 +221,37 @@ def add_level(scene, spec, image):
                 setattr(obj, flag, False)
         scene.collection.objects.link(obj)
         objects.append(obj)
+    return objects
+
+
+def add_emitters(scene, spec):
+    """The level's glowing pieces (render/lightmap.ts `glowEmitters`): emission at their radiance, in the scene but
+    never baked, so their colour lights the lightmap and the probes round them. None on a map without glow."""
+    emitters = spec.get('emitters', [])
+    if not emitters:
+        return []
+    raw = np.fromfile(os.path.join(BUILD, spec['name'], 'emitters.bin'), dtype=np.float32)
+    objects, at = [], 0
+    for i, emitter in enumerate(emitters):
+        n = emitter['triangles']
+        points = raw[at:at + 9 * n].reshape(-1, 3)
+        at += 9 * n
+        material = bpy.data.materials.new(f'glow{i}')
+        nodes, links = material.node_tree.nodes, material.node_tree.links
+        nodes.clear()
+        emit = nodes.new('ShaderNodeEmission')
+        peak = max(emitter['colour'])
+        emit.inputs['Color'].default_value = (*(c / peak for c in emitter['colour']), 1)
+        emit.inputs['Strength'].default_value = peak
+        output = nodes.new('ShaderNodeOutputMaterial')
+        links.new(emit.outputs['Emission'], output.inputs['Surface'])
+        mesh = triangle_mesh(f'glow{i}', to_blender(points), 3, np.zeros((len(points), 2)))
+        mesh.materials.append(material)
+        obj = bpy.data.objects.new(f'glow{i}', mesh)
+        scene.collection.objects.link(obj)
+        objects.append(obj)
+    if at != len(raw):
+        raise SystemExit(f'emitters.bin holds {len(raw)} floats, the spec {at}')
     return objects
 
 
@@ -449,6 +489,7 @@ def run(name, quick, gpu):
     light_image = bake_image('lightmap', size, size)
     levels = add_level(scene, spec, light_image)
     level = levels[0]
+    clip = EMITTER_CLIP_PERCENTILE if add_emitters(scene, spec) else CLIP_PERCENTILE
     probe_width, probe_height = probe_layout(spec['grid'])
     probe_image = bake_image('probes', probe_width, probe_height)
     probes = add_probes(scene, spec['grid'], probe_image)
@@ -463,10 +504,12 @@ def run(name, quick, gpu):
     timings['indirect'] = time.time() - t
     # Pass 2: direct light with the sun hidden: the sky's own.
     t = time.time()
-    sun.hide_render = True
+    if sun:
+        sun.hide_render = True
     bake(scene, [*levels, probes], level, {'DIRECT'}, max(4, int(SAMPLES_DIRECT * scale)))
     direct, probe_direct = pixels(light_image), pixels(probe_image)
-    sun.hide_render = False
+    if sun:
+        sun.hide_render = False
     timings['direct'] = time.time() - t
 
     # Probes: ambient cubes, cells inside geometry filled from their neighbours.
@@ -498,7 +541,7 @@ def run(name, quick, gpu):
         flat[:, grow] = total[:, grow] / count[grow][None, :, None]
         valid |= grow
     flat, lit = flat[:6], flat[6, ..., 0]
-    probe_scale = round_up(float(np.percentile(flat.max(axis=-1), CLIP_PERCENTILE)))
+    probe_scale = round_up(float(np.percentile(flat.max(axis=-1), clip)))
     encoded = srgb(flat / probe_scale).reshape(6 * ny * nz * nx, 3)
     alpha = np.broadcast_to(lit[None], (6, ny, nz, nx)).reshape(6 * ny * nz * nx)
     write_rgba(os.path.join(folder, 'probes.rgba'), encoded[None, ...], alpha[None, ...])
@@ -538,7 +581,7 @@ def run(name, quick, gpu):
 
     # Encodings.
     content = light[known] @ LUMA
-    scale_light = round_up(float(np.percentile(light[known].max(axis=1), CLIP_PERCENTILE)))
+    scale_light = round_up(float(np.percentile(light[known].max(axis=1), clip)))
     probe_sky = sh_irradiance(sky['sh'], normals) @ LUMA / math.pi
     ratio = np.where(filled, (light @ LUMA) / np.maximum(probe_sky, 1e-4), 0)
     levels = [light]
@@ -572,6 +615,10 @@ def run(name, quick, gpu):
 
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    # `--out DIR` is for tools/blender/msi.sh, which copies that folder back; the bake writes to .build/<name> as ever.
+    if '--out' in argv:
+        at = argv.index('--out')
+        argv = argv[:at] + argv[at + 2:]
     names = [a for a in argv if not a.startswith('--')]
     if not names:
         names = sorted(d for d in os.listdir(BUILD) if os.path.exists(os.path.join(BUILD, d, 'mesh.json')))

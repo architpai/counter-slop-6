@@ -9,6 +9,7 @@ import type { SetMaps } from './textures';
 const surfaces = new Map<SurfKey, THREE.MeshLambertMaterial>();
 const characters = new Map<number, THREE.MeshToonMaterial>();
 const unlit = new Map<number, THREE.MeshBasicMaterial>();
+const glows = new Map<SurfKey, THREE.MeshBasicMaterial>();
 const labels = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>();
 const posts = new WeakMap<PostUniforms, THREE.ShaderMaterial>();
 const gradient = new THREE.DataTexture(new Uint8Array(TOON_STEPS), 3, 1, THREE.RedFormat);
@@ -22,6 +23,14 @@ export function surfMat(key: SurfKey): THREE.MeshLambertMaterial {
   if (!Object.hasOwn(SURF, key)) key = 'block';
   let material = surfaces.get(key);
   if (material === undefined) surfaces.set(key, material = new THREE.MeshLambertMaterial({ color: SURF[key], flatShading: true }));
+  return material;
+}
+
+/** A glowing level piece on the flat look (`BuildOpts.glow`): its surface colour, unlit. */
+export function glowMat(key: SurfKey): THREE.MeshBasicMaterial {
+  if (!Object.hasOwn(SURF, key)) key = 'block';
+  let material = glows.get(key);
+  if (material === undefined) glows.set(key, material = new THREE.MeshBasicMaterial({ color: SURF[key] }));
   return material;
 }
 
@@ -156,6 +165,8 @@ export const BAKE_UNIFORMS = {
  * only `probeGridViewFloor` of the open sky's light, so it darkens further
  * indoors while the darkest room's gun stays readable.
  */
+/** The probe grid's floors (above), before a map's `realistic.fill` (render/index.ts `_applyLook`). */
+export const GRID_FLOOR = 0.75, GRID_VIEW_FLOOR = 0.6;
 export const GRID_UNIFORMS = {
   probeGrid: { value: null as THREE.Data3DTexture | null },
   probeGridMix: { value: 0 },
@@ -163,9 +174,11 @@ export const GRID_UNIFORMS = {
   probeGridCells: { value: new THREE.Vector3(1, 1, 1) },
   probeGridCell: { value: 1 },
   probeGridScale: { value: 1 },
-  probeGridFloor: { value: 0.75 },
+  probeGridFloor: { value: GRID_FLOOR },
   probeGridSunFloor: { value: 0.3 },
-  probeGridViewFloor: { value: 0.6 },
+  probeGridViewFloor: { value: GRID_VIEW_FLOOR },
+  /** The map's fill (`realistic.fill`) on the view model's reflections too: a metal gun takes most of its light there. */
+  probeGridViewFill: { value: 1 },
 };
 
 let standInLight: THREE.DataTexture | undefined;
@@ -194,7 +207,7 @@ GRID_UNIFORMS.probeGrid.value = standInGrid();
 export const GRID_GLSL = `
 uniform sampler3D probeGrid;
 uniform vec3 probeGridMin, probeGridCells;
-uniform float probeGridCell, probeGridScale, probeGridMix, probeGridFloor, probeGridSunFloor, probeGridViewFloor;
+uniform float probeGridCell, probeGridScale, probeGridMix, probeGridFloor, probeGridSunFloor, probeGridViewFloor, probeGridViewFill;
 varying vec3 vGridPos;
 vec4 gridFace( vec3 f, float face ) {
 	return texture( probeGrid, vec3( f.x / probeGridCells.x, f.z / probeGridCells.z, ( face * probeGridCells.y + f.y ) / ( 6.0 * probeGridCells.y ) ) );
@@ -236,6 +249,9 @@ if ( probeGridMix > 0.0 ) {
 	#if defined( STANDARD )
 	iblIrradiance *= gridShade;
 	radiance *= gridShade;
+	#ifdef GRID_VIEW_MODEL
+	radiance *= probeGridViewFill;
+	#endif
 	#endif
 }
 #endif`;
@@ -857,10 +873,11 @@ const OVERLAY_TAGS: ReadonlySet<MaterialTag> = new Set(['painted-wood']);
  * the renderer swaps the streamed ones in. Cached per (tag, colour) key, and
  * per kind: `baked` for the static level of a map with a bake (it wears a
  * lightmap, the stand-in until the bake is in, and reads `uv1`), else lit by
- * the probe grid.
+ * the probe grid. `glow` (`BuildOpts.glow`) adds the tag's colour as emission at
+ * that strength: neon, screens and lit windows, which the bloom picks up.
  */
-export function realMat(real: RealMaterial, info: SetInfo, baked = false): THREE.MeshStandardMaterial {
-  const key = baked ? `${real.key}|baked` : real.key;
+export function realMat(real: RealMaterial, info: SetInfo, baked = false, glow = 0): THREE.MeshStandardMaterial {
+  const key = `${real.key}${baked ? '|baked' : ''}${glow ? `|glow${glow}` : ''}`;
   let material = reals.get(key);
   if (material === undefined) {
     const color = new THREE.Color(real.color);
@@ -873,6 +890,7 @@ export function realMat(real: RealMaterial, info: SetInfo, baked = false): THREE
     material.userData.baked = baked;
     material.userData.shadeLift = { value: new THREE.Vector3(...(SHADE_LIFT[real.set] ?? [1, 1, 1])) };
     if (baked) material.lightMap = standInLightmap();
+    if (glow) Object.assign(material, { emissive: new THREE.Color(real.color), emissiveIntensity: glow });
     material.onBeforeCompile = macroVariation;
     material.customProgramCacheKey = macroKey;
     wearMaps(material, standInMaps(real.set, info));
@@ -915,11 +933,14 @@ export function kitMat(set: TextureSet, info: SetInfo, far = false): THREE.MeshS
 let signs: THREE.MeshStandardMaterial | undefined;
 /**
  * The signs and posters (R6): the kit's `signs` atlas (render/props.ts puts
- * it on, a grey texel until then), matte paint, lit by the probe grid.
+ * it on, a grey texel until then), matte paint, lit by the probe grid. The
+ * atlas is its emission map too, at the map's `signGlow` (0 but at Shibuya's
+ * blue hour, render/index.ts `_applyLook`): lit shop signs.
  */
 export function signsMat(): THREE.MeshStandardMaterial {
   if (signs === undefined) {
-    signs = gridLit(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, map: pixel(0.7, 0.7, 0.7, THREE.SRGBColorSpace) }));
+    const map = pixel(0.7, 0.7, 0.7, THREE.SRGBColorSpace);
+    signs = gridLit(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0 }));
     signs.name = 'signs';
   }
   return signs;

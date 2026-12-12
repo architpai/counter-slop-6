@@ -136,6 +136,7 @@ export class RemotePlayer implements Target {
   _yaw: number;
   _pitch: number;
   _phase: number;
+  private breathTime = 0;
   _walk: number;
   /** What a worn operator's clips are told each step (R7), reused. */
   readonly _motion: MotionInput = { ...STILL, still: false };
@@ -394,7 +395,11 @@ export class RemotePlayer implements Target {
       p.upperL.rotation.set((-1.25 - look * 0.85) * aim + s * 0.6 * w * (1 - aim), 0.55 * aim, 0);
       p.foreL.rotation.x = -0.45;
     }
-    p.torso.rotation.set(-0.2 * w + (this.sliding ? 0.5 : 0) + (this.crouching ? 0.25 : 0), -0.3 * aim, 0);
+    this.breathTime += dt * 2.4;
+    const breath = Math.sin(this.breathTime) * (1 - w) * 0.015;
+    const lean = clamp(this.body.vel.x * Math.cos(this._yaw) - this.body.vel.z * Math.sin(this._yaw), -7, 7);
+    p.torso.rotation.set(-0.2 * w + (this.sliding ? 0.5 : 0) + (this.crouching ? 0.25 : 0) + breath,
+      -0.3 * aim + s * 0.07 * w, lean * 0.012 + c * 0.028 * w);
     p.head.rotation.x = clamp(-this._pitch, -0.7, 0.7) * 0.7;
     // A worn operator's clips (R7): the figure's +x is the player's left, as the root turns half round.
     if (!this._figure.rig?.worn) return;

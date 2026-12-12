@@ -111,7 +111,7 @@ const layers: [string, number, (a: Audio) => void][] = [
   ['focusIn', 2, a => a.focusIn()], ['focusSlash', 4, a => a.focusSlash()], ['explosion', 3, a => a.explosion(ZERO)],
   ['fuse', 1, a => a.fuse(ZERO)], ['flyerDive', 2, a => a.flyerDive(ZERO)], ['flyerBuzz', 1, a => a.flyerBuzz(ZERO)],
   ['stomp', 2, a => a.stomp(ZERO)], ['bossRoar', 2, a => a.bossRoar(ZERO)], ['shieldHit', 2, a => a.shieldHit(ZERO)],
-  ['smash', 3, a => a.smash(ZERO)], ['remoteShot', 3, a => a.remoteShot('rifle', ZERO)], ['enemyShot', 2, a => a.enemyShot(ZERO)],
+  ['glass', 6, a => a.glass(ZERO)], ['smash', 3, a => a.smash(ZERO)], ['remoteShot', 3, a => a.remoteShot('rifle', ZERO)], ['enemyShot', 2, a => a.enemyShot(ZERO)],
   ['enemyShotgun', 2, a => a.enemyShotgun(ZERO)], ['enemySniper', 2, a => a.enemySniper(ZERO)], ['sniperAim', 1, a => a.sniperAim(ZERO)],
 ];
 
@@ -287,4 +287,23 @@ test('a blocked context and resume', async () => {
   await Promise.resolve();
   assert(audio.musicPlaying && timers.size === 1, 'Resume recovers a requested music track');
   audio.music(false);
+});
+
+test('surface resonance, indoor reflections and independently muted ambience and effects', () => {
+  const a = new Audio();
+  a.init();
+  const ctx = a.ctx;
+  if (!(ctx instanceof Context)) throw new Error('the double was not installed');
+  a.mix(100, 100, 0);
+  a.environment('house', true);
+  expect(sources(ctx)).toHaveLength(0);
+  a.footstep(1, 'wood');
+  expect(sources(ctx)).toHaveLength(3);
+  a.mix(100, 0, 100);
+  a.footstep(1, 'metal');
+  expect(sources(ctx)).toHaveLength(3);
+  a.environment('downtown', false);
+  expect(sources(ctx)).toHaveLength(4);
+  a.environment('downtown', false);
+  expect(sources(ctx)).toHaveLength(4);
 });

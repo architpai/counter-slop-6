@@ -21,6 +21,8 @@ export const SURF = Object.freeze({
   foliage: 0x4f8766, water: 0x40b7b7, hot: 0xc96557, boss: 0xa887b7, cloud: 0xfbfaf5,
   lawn: 0x829b65, siding: 0xf0e6d2, shingle: 0x3e5262, plaster: 0xd9dcd5,
   adobe: 0xe5bd92, sandstone: 0xbe845d, sand: 0xdbc59c, paving: 0xe1d8c3,
+  /** Shibuya's neon (level/shibuya.ts): hot magenta, electric cyan, violet. */
+  magenta: 0xff3cc8, cyan: 0x2ee6ff, violet: 0x9b5cff,
 });
 export type SurfKey = keyof typeof SURF;
 
@@ -71,12 +73,14 @@ export const GRADE = Object.freeze({
   house: { lift: [0.02, 0.01, 0], gain: [1.02, 0.99, 0.95], saturation: 1.03, contrast: 1.04 },
   /** Sun-baked: warmer and a touch more saturated. */
   mexico: { lift: [0.016, 0.008, 0], gain: [1.02, 1, 0.95], saturation: 1.08, contrast: 1.05 },
+  /** Neon dusk: blue-violet shade, magenta and cyan saturated. */
+  shibuya: { lift: [0.014, 0.008, 0.04], gain: [1.05, 0.96, 1.03], saturation: 1.18, contrast: 1.1 },
   training: { lift: [0, 0.004, 0.012], gain: [1, 1, 1], saturation: 1, contrast: 1.03 },
 } as const satisfies Record<string, Grade>);
 
 /**
  * Grades for the realistic look (R1), applied after AgX. The physical skies
- * are all clear daylight at 30-55 degrees of sun, so each map's mood (a cool
+ * are clear daylight at 30-55 degrees of sun (Shibuya's is blue hour), so each map's mood (a cool
  * morning, a warm afternoon, a sun-baked plaza) comes from here, the mood's
  * exposure and the fog haze (render/index.ts). Saturation stays close to 1:
  * the sky-lit shade is already blue, and more of it turned grey concrete navy
@@ -92,6 +96,7 @@ export const REAL_GRADE = Object.freeze({
   downtown: { lift: [0.004, 0.008, 0.016], gain: [1, 1, 1], saturation: 1.04, contrast: 1.08 },
   house: { lift: [0.02, 0.01, 0], gain: [1.06, 1, 0.9], saturation: 1.05, contrast: 1.06 },
   mexico: { lift: [0.018, 0.008, 0], gain: [1.08, 1.01, 0.87], saturation: 1.04, contrast: 1.06 },
+  shibuya: { lift: [0.01, 0.006, 0.028], gain: [1.06, 0.96, 1.04], saturation: 1.16, contrast: 1.1 },
   training: { lift: [0, 0, 0], gain: [1, 1, 1], saturation: 1.03, contrast: 1.06 },
 } as const satisfies Record<string, Grade>);
 
@@ -108,12 +113,15 @@ export const REAL_GRADE = Object.freeze({
  * 60 m grunt; its arena, wider, from further out), House a warm late
  * afternoon (a warm glow, the strongest shafts through the trees), Mexico a
  * hot haze (the densest, slowest to thin with height, the widest glow),
- * Training neutral.
+ * Shibuya a blue-hour haze from past its 120 m width (at the long view
+ * distance it still reaches the 200 m skyline; no glow and no shafts, as the
+ * sun is under the horizon), Training neutral.
  */
 export const ATMOSPHERE = Object.freeze({
   downtown: { haze: 0.006, falloff: 0.04, start: 110, glow: 0, shafts: 0.5 },
   arena: { haze: 0.006, falloff: 0.04, start: 140, glow: 0, shafts: 0.5 },
   house: { haze: 0.009, falloff: 0.045, start: 80, glow: 0.35, shafts: 0.7 },
   mexico: { haze: 0.014, falloff: 0.025, start: 125, glow: 0.45, shafts: 0.45 },
+  shibuya: { haze: 0.012, falloff: 0.03, start: 146, glow: 0, shafts: 0 },
   training: { haze: 0.005, falloff: 0.05, start: 80, glow: 0.1, shafts: 0.3 },
 } as const satisfies Record<string, Atmosphere>);

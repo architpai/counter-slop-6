@@ -1,6 +1,7 @@
 import { Vector3, Mesh as ThreeMesh, TorusGeometry, RingGeometry, Group as ThreeGroup } from 'three';
 import type { Group, Mesh } from 'three';
 import { clamp, damp, rand, angleLerp, round2, choose, shuffle, TAU } from '../util';
+import { breakWindowsOnContact } from '../game/breakables';
 import { Body, seeThrough } from '../physics';
 import { TONE, unlitMat } from '../render/index';
 import type { Figure, FigureAnchorName, FigurePartName } from '../render/figure';
@@ -60,6 +61,11 @@ export interface EnemyRecord extends Enemy {
   /** Line-of-sight throttle (see `see`); medics reuse it to hold a patient between searches. */
   losT: number;
   hasLOS: boolean;
+  /** Last observed position, never a reference to a moving player's body. */
+  lastSeen: Vector3;
+  memoryT: number;
+  routeSample: Vector3;
+  routeSampleT: number;
   attackCd: number;
   burstLeft: number;
   burstT: number;
@@ -224,6 +230,7 @@ export class EnemyManager {
       id: id ?? this.ids++, type, stats, hp: stats.hp, maxHp: stats.hp, alive: true, state: 'spawn', age: 0,
       body, center: position.clone(), yaw: rand(0, TAU), yawTo: 0, phase: rand(0, TAU), walkAmt: 0, aimAmt: 0,
       flinch: 0, flashT: 0, shots: 0, path: null, pathIndex: 0, pathT: 0, pathGoal: null, losT: 0, hasLOS: false,
+      lastSeen: new Vector3(), memoryT: 0, routeSample: position.clone(), routeSampleT: 0,
       attackCd: rand(0.6, 1.4), burstLeft: 0, burstT: 0, aimT: 0, attackT: 0, attackHit: false, stunDuration: 0, stuckT: 0,
       strafeDir: choose([-1, 1]), strafeT: rand(1, 2), deadT: 0, slotAngle: this.slots++ * GOLDEN, slotRadius: 0, slotT: rand(0, 2),
       approachPoint: new Vector3(), keepMult: rand(0.75, 1.35), backoffT: 0, fuseT: -1, shieldHp: stats.shield ? 2 : 0,
@@ -261,12 +268,24 @@ export class EnemyManager {
     if (e.target?.alive && e.retargetT > 0) return;
     e.retargetT = 0.5;
     let best: Target | null = null, bestD = Infinity;
-    for (const t of this.ctx.game.targets()) {
+    const candidates = this.ctx.game.targets();
+    for (const t of candidates) {
       if (!t.alive) continue;
-      const d = t.body.pos.distanceToSquared(e.body.pos);
+      let d = t.body.pos.distanceToSquared(e.body.pos);
+      if (candidates.length > 1 && !this.mirror) {
+        // A player in another room can be the closest by a few centimetres.
+        // Prefer a visible player and avoid switching every time teammates cross.
+        const visible = this.ctx.world.lineOfSight(e.center, t.center, seeThrough) && !this.hazards.obscures(e.center, t.center);
+        if (!visible) d += 14 * 14;
+        if (t === e.target) d *= 0.8;
+      }
       if (d < bestD) { bestD = d; best = t; }
     }
-    e.target = best || this.ctx.player;
+    if (e.target !== best) {
+      e.target = best;
+      e.hasLOS = false; e.losT = e.memoryT = 0;
+      e.path = null; e.pathT = e.routeSampleT = 0;
+    }
   }
 
   update(dt: number): void {
@@ -301,7 +320,10 @@ export class EnemyManager {
           if (e.stats.flying) flyerThink(this, e, dt);
           else if (e.state !== 'stunned') { if (e.target?.alive) groundThink(this, e, dt); else wander(e, dt); }
         }
-        if (!e.stats.flying) e.body.vel.y -= ENEMY_GRAVITY * dt;
+        if (!e.stats.flying) {
+          e.body.vel.y -= ENEMY_GRAVITY * dt;
+          breakWindowsOnContact(this.ctx, e.body, dt);
+        }
         world.moveBody(e.body, dt);
       }
       if (e.body.pos.y < -6) { this.kill(e, { source: 'fall', dir: up.clone() }); continue; }

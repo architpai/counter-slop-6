@@ -5,6 +5,7 @@ import { GUN_STATS, LOADOUT_SIZE, SWORD_HANDLING, WEAPON_KINDS, isWeaponKind } f
 import type { WeaponKind } from '../weapons/stats';
 import { AMBIENT_OCCLUSION, ANTIALIAS, EFFECTS, FPS_TARGETS, SHADOWS, TEXTURE_QUALITIES, VIEW_DISTANCES, isPreset } from '../render/quality';
 import type { FpsTarget, PresetChoice } from '../render/quality';
+import { MIX_DEFAULTS, type Mix } from '../hud/screens';
 import type { ScreenView, UiAction } from '../hud/screens';
 import type { App } from '../boot';
 
@@ -42,7 +43,7 @@ export function createUI(app: App): UiApi {
   const gfx = () => ({ choice: quality.choice, auto: quality.autoPreset, values: { ...quality.values }, fpsCounter: quality.fpsCounter,
     msaaSoft: ctx.renderer?.msaaDepthReadable ?? true });
   const look = () => ({ sens: settings.sens, touchSens: settings.touchSens, touch: ctx.input.usingTouch, acogSens: settings.acogSens, sniperSens: settings.sniperSens,
-    invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: hud.key('confirm'), gfx: gfx() });
+    mix: settings.mix, invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: hud.key('confirm'), gfx: gfx() });
   /** A pick under way: `LOADOUT_SIZE` slots, some of them empty. Saved (`pickLoadout`) once full. */
   let draft: (WeaponKind | null)[] | null = null;
   const weapons = () => ({ optic: settings.optic, r4cOptic: settings.r4cOptic, choices: LOADOUT_CHOICES,
@@ -123,7 +124,8 @@ export function createUI(app: App): UiApi {
     matchOn: () => ({ confirmKey: hud.key('confirm'), ...app.ffa.onlineInfo() }),
     dead: () => {
       if (gs.score > settings.best) { settings.best = gs.score; store.set(SKEY.BEST, gs.score); newBest = true; }
-      return { waves: gs.wave, kills: gs.kills, score: gs.score, best: settings.best, newBest, checkpoint: settings.checkpoint, startWave: settings.startWave, confirmKey: hud.key('confirm') };
+      const run = app.solo.run;
+      return { waves: gs.wave, cleared: run.cleared, seconds: Math.floor(run.seconds), streak: run.streak, relays: run.relays, kills: gs.kills, score: gs.score, best: settings.best, newBest, checkpoint: settings.checkpoint, startWave: settings.startWave, confirmKey: hud.key('confirm') };
     },
     over: () => ({
       youWin: gs.over?.id === (lobby.mode === 'tdm' || lobby.mode === 'flag' ? `team:${lobby.teams[net.id ?? '']}` : net.id),
@@ -191,6 +193,18 @@ export function createUI(app: App): UiApi {
     loadout: value => toggleLoadout(value),
     loadoutSet: value => setLoadout(value),
     invert: value => { settings.invert = value === '1'; app.applyLook(); },
+    mix: value => {
+      const [key, raw] = (value ?? '').split(':');
+      if (!key || !Object.hasOwn(MIX_DEFAULTS, key) || !raw || !Number.isFinite(Number(raw))) return;
+      const mix = settings.mix;
+      mix[key as keyof Mix] = clamp(Number(raw), 0, 100);
+      store.set('cs6_' + key, mix[key as keyof Mix]);
+      ctx.audio.mix(mix.musicVolume, mix.effectsVolume, mix.ambience);
+      if (ctx.player) ctx.player.motion = mix.motion / 100;
+    },
+    upgrade: value => {
+      if (gs.state === 'play' && !gs.menu && value && /^[012]$/.test(value)) app.solo.run.select(Number(value));
+    },
     music: value => { app.setMusic(value === '1'); },
     gore: value => { if (value === 'off' || value === 'reduced' || value === 'full') { app.setGore(value); redraw(); } },
     // Quality changes redraw through the subscription in `boot`, like every other listener.

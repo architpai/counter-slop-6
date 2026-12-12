@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, choose, rand, wrapAngle } from '../util';
+import { clamp, choose, rand, shuffle, wrapAngle } from '../util';
 import { TYPES, BOSS_ORDER } from '../enemies/index';
 import type { EnemyKind, HitInfo, Target } from '../types';
 import type { EnemyRecord } from '../enemies/index';
@@ -8,6 +8,7 @@ import { ROSTER, MUTATIONS, mutationCount, nextSpawn } from '../enemies/progress
 import { validBossPerch } from '../level/boss-perch';
 import { COOP, coopScale } from './coop-rules';
 import { LAST_FEW, showStragglers, stragglerMark, type StragglerMark } from './stragglers';
+import { Survival } from './survival';
 import { createExecution } from './execution';
 const MODS: ReadonlyArray<readonly [string, number, number]> = [
   ['', 1, 1], ['CAFFEINATED · they move fast', 1.35, 0.85],
@@ -15,6 +16,7 @@ const MODS: ReadonlyArray<readonly [string, number, number]> = [
 ];
 
 export interface SoloApi {
+  run: Survival;
   /** The current wave's HUD modifier line and subtitle, for the co-op state. */
   readonly intro: { label: string; sub: string };
   startWave(n: number): void;
@@ -43,6 +45,7 @@ export function createSolo(app: App): SoloApi {
   // `makeGameState` builds exactly this shape; the declared `FocusState` only
   // names `active`, so the downcast goes through `unknown`.
   const execution = createExecution(app);
+  const run = new Survival(app);
   /** Bearings (player -> spawn) of the last few spawns, so the next one comes from somewhere else. */
   const recentBearings: number[] = [];
   const intro = { label: '', sub: '' };
@@ -55,6 +58,8 @@ export function createSolo(app: App): SoloApi {
     const enemies = ctx.enemies, player = ctx.player;
     // Set on every live path; the guard is there for the type.
     if (enemies === null || player === null) return;
+    run.start(n);
+    calledOut = false;
     gs.wave = n; gs.queue.length = 0; gs.spawnT = 1; gs.intermission = 0; gs.boss = null;
     scale = coopScale(app.coop.players());
     ctx.hud.setBoss(null);
@@ -109,12 +114,20 @@ export function createSolo(app: App): SoloApi {
       `${ctx.hud.key('grenade')} lobs a grenade · pickups give you more`,
       `${ctx.hud.key('dash')} in the air dashes · ${ctx.hud.key('jump')} on a wall jumps off it`,
     ];
-    if (n <= 5) {
+    if (run.site >= 0) ctx.hud.tip('OPTIONAL · stay by the yellow relay for 2s before wave clear · +500 base score', 7);
+    else if (n <= 5) {
       const tip = tips[n - 1];
       if (tip !== undefined) ctx.hud.tip(tip, 7);
     }
     player.grenades = Math.min(player.maxGrenades, player.grenades + 1);
-    if (ctx.level.pickups.length) for (let i = 0; i < 7 + scale.pickups; i++) app.pickups.spawn(i % 7 < 5 ? 'ammo' : 'health', choose(ctx.level.pickups));
+    const sites = ctx.level.pickups;
+    if (sites.length) {
+      // Prefer vacant sites. Only reuse a marker once every site has been dealt.
+      const occupied = (site: THREE.Vector3) => app.pickups.items.some(p =>
+        Math.abs(p.baseY - site.y - 0.6) < 1 && Math.hypot(site.x - p.mesh.position.x, site.z - p.mesh.position.z) < 1);
+      const order = shuffle(sites.slice()).sort((a, b) => Number(occupied(a)) - Number(occupied(b)));
+      for (let i = 0; i < 7 + scale.pickups; i++) app.pickups.spawn(i % 7 < 5 ? 'ammo' : 'health', order[i % order.length]!);
+    }
     ctx.hud.setWave(n, enemies.alive + gs.queue.length);
   }
   function spawnPosition(type: string): THREE.Vector3 {
@@ -170,14 +183,18 @@ export function createSolo(app: App): SoloApi {
     if (gs.intermission > 0) {
       if (ctx.input.pressed('confirm')) gs.intermission = 0;
       else gs.intermission -= dt;
-      ctx.hud.setTimer(`next wave in ${Math.max(0, Math.ceil(gs.intermission))}${ctx.input.usingGamepad ? '' : ' · Enter to skip'}`);
+      ctx.hud.setTimer(`next wave in ${Math.max(0, Math.ceil(gs.intermission))}${ctx.input.usingGamepad || ctx.input.usingTouch ? '' : ' · Enter to skip'}`);
       if (gs.intermission <= 0) { ctx.hud.setTimer(''); startWave(gs.wave + 1); }
       return;
     }
+    run.update(dt);
     if (gs.queue.length && enemies.alive < gs.maxAlive) {
       gs.spawnT -= dt;
       if (gs.spawnT <= 0) {
-        gs.spawnT = Math.max(0.7, 2.2 - 0.13 * gs.wave) / scale.interval;
+        // Shorten empty stretches, and give a hurt solo player room to recover.
+        const hurt = player.hp < player.maxHp * 0.3 && !app.coop.active();
+        const pace = gs.wave % 5 === 0 ? 1 : hurt ? 1.25 : enemies.alive === 0 ? 0.7 : 1;
+        gs.spawnT = Math.max(0.7, 2.2 - 0.13 * gs.wave) * pace / scale.interval;
         let type = nextSpawn(gs.queue, type => enemies.canSpawn(type));
         if (type === undefined) return;
         if (type === 'aimbot' && !validBossPerch(ctx)) type = 'boss';
@@ -187,7 +204,10 @@ export function createSolo(app: App): SoloApi {
       }
     }
     if (!gs.queue.length && enemies.alive === 0) {
-      gs.intermission = 8; ctx.hud.message(`WAVE ${gs.wave} CLEARED`, `catch your breath · +${200 * gs.wave}`, 2.5);
+      gs.intermission = 8;
+      run.clear();
+      ctx.hud.tip('', 0);
+      ctx.hud.message(`WAVE ${gs.wave} CLEARED`, `catch your breath · +${200 * gs.wave}`, 2.5);
       app.addScore(200 * gs.wave); ctx.audio.waveClear(); player.heal(40);
       // A cleared boss wave unlocks a start at the wave after it.
       if (gs.wave % 5 === 0 && gs.wave > app.settings.checkpoint) {
@@ -205,7 +225,8 @@ export function createSolo(app: App): SoloApi {
   function reward(e: EnemyRecord, info: HitInfo = {}, overkill = false): void {
     const player = ctx.player;
     if (player === null) return;
-    gs.kills++; gs.combo++; gs.comboT = 3.5;
+    gs.kills++; gs.combo++; gs.comboT = 3.5 + run.ranks.rhythm;
+    run.streak = Math.max(run.streak, gs.combo);
     // Plain kills only move the score; the feed is for the special ones.
     let points = e.stats.score, label: string | null = e.stats.boss ? e.stats.name : null;
     if (info.crit) { points += 60; label = 'HEADSHOT'; }
@@ -218,7 +239,10 @@ export function createSolo(app: App): SoloApi {
     if (info.source === 'deflect') { points += 120; label = 'RETURN TO SENDER'; }
     if (info.source === 'fall') label = 'FELL OFF THE MAP';
     // An execution's dash leaves the ground; that is not an air kill.
-    else if (!player.body.onGround && info.source !== 'deflect' && info.source !== 'focus') { points += 40; label = label ? `${label} · AIRBORNE` : 'AIRBORNE'; }
+    else if (!player.body.onGround && info.source !== 'deflect' && info.source !== 'focus') {
+      if (run.ranks.boost) player.heal(run.ranks.boost * 5);
+      points += 40; label = label ? `${label} · AIRBORNE` : 'AIRBORNE';
+    }
     app.addScore(points, label); ctx.audio.kill(Boolean(info.crit || e.stats.boss));
   }
   function drop(e: EnemyRecord): void {
@@ -235,7 +259,9 @@ export function createSolo(app: App): SoloApi {
     const boss = list.some(e => e.alive && e.stats.boss) || gs.queue.some(type => TYPES[type as EnemyKind]?.boss);
     const marks: StragglerMark[] = [];
     if (left > LAST_FEW || gs.intermission > 0) calledOut = false;
-    if ((gs.mode === 'solo' || app.coop.active()) && ctx.game.playing() && gs.intermission <= 0 && showStragglers(gs.wave, left, boss)) {
+    // The counter includes unspawned enemies. Never point at an empty street.
+    const deployed = enemies?.alive ?? 0;
+    if (left === deployed && (gs.mode === 'solo' || app.coop.active()) && ctx.game.playing() && gs.intermission <= 0 && showStragglers(gs.wave, left, boss)) {
       // Once a wave, as the arrows first show; a boss wave's go up without a word.
       if (!calledOut && gs.wave % 5 !== 0) { calledOut = true; ctx.hud.message(`${left} LEFT`, 'go get them · marked on screen', 2.2); }
       const camera = ctx.camera, canvas = ctx.renderer.three.domElement;
@@ -250,6 +276,6 @@ export function createSolo(app: App): SoloApi {
     }
     ctx.hud.setStragglers(marks);
   }
-  return { intro, startWave, spawnPosition, update, onKill, reward, drop, onBoss, markStragglers,
+  return { run, intro, startWave, spawnPosition, update, onKill, reward, drop, onBoss, markStragglers,
     updateFocus: execution.update, endFocus: execution.end, addCharge: execution.addCharge };
 }

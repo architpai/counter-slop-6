@@ -21,12 +21,13 @@ DEFAULT = dict(shirt=0x5c605f, trousers=0x687070, vest=0x676f73, gear=0x3f4244, 
 
 # kind: build, hat, vest, extras, kit (kits.py function names), colours over DEFAULT.
 HUMANOIDS = {
-    # The remote player: a neutral mid-grey suit (no cast to pull the team's hue) that keeps its value on dark floors, its plate carrier and pouches in a light
+    # The remote player: a slate-grey suit that keeps its value on dark floors, its plate carrier and pouches in a light
     # tint of the team's colour (`team_carrier`: the -0.6 mark, build.py), the role kits' block that reads at 30-60 m and
     # stays light on dark ground; the helmet band and armbands in the team's tone.
-    'player': dict(w=1.0, hat='fast', vest='carrier', goggles=True, mask=False, headset=True, knees=True, team_carrier=True,
-                   colours=dict(shirt=0x7f7f7c, trousers=0x6f706d, vest=0x6f706d, hat=0x5f605d, gear=0x454643, kit=0x7f7f7c)),
-    'grunt': dict(w=1.0, hat='cap', vest='carrier', headset=True, knees=True, cargo=True, radio=True),
+    'player': dict(w=1.0, hat='fast', vest='carrier', goggles=True, mask=False, headset=True, knees=True, cargo=True, elbows=True, team_carrier=True,
+                   colours=dict(shirt=0x74808a, trousers=0x525d68, vest=0x6f706d, hat=0x5f605d, gear=0x454643, kit=0x7f7f7c)),
+    'grunt': dict(w=1.0, hat='cap', vest='carrier', headset=True, knees=True, cargo=True, radio=True,
+                  colours=dict(shirt=0x495356, trousers=0x5c625d, vest=0x76736c, gear=0x353c41, hat=0x273b39)),
     'rusher': dict(w=0.82, hat='band', vest='none', kit=['rusher'], cargo=True,
                    colours=dict(shirt=0xa42128, trousers=0x2b2c30, vest=0x2f3033, hat=0xb52a2e, balaclava=0x1c1d1f, boots=0x26221f)),
     # Dark olive bomb-suit armour, its hazard chevrons in yellow.

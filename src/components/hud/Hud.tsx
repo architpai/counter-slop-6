@@ -16,6 +16,7 @@ import type { DamageMark, HealthState, HudStore, KillLine as KillLineState } fro
 import { Bold, BoardPanel, PvpPanel, Screen, SCREEN_TITLE_ID } from './Screens';
 import { InstallPrompt } from './InstallPrompt';
 import { useHud, useHudSelect } from './useHud';
+import { UPGRADES, scoreMultiplier } from '@/engine/game/survival';
 import { OPTIC_COLOR } from '@/engine/render/palette';
 
 declare global {
@@ -69,6 +70,7 @@ export function Hud({ store, children }: HudProps) {
           <FocusMeter store={store} />
           <ExecMarks store={store} />
           <Stragglers store={store} />
+          <SurvivalHud store={store} />
           <SquadMarks store={store} />
           <Crosshair store={store} />
           <GrappleReticle store={store} />
@@ -172,7 +174,7 @@ export const Grenades = memo(function Grenades({ store }: { store: HudStore }) {
 export const Score = memo(function Score({ store }: { store: HudStore }) {
   rendered();
   const state = useHud(store, 'score');
-  return <div className="top-left hud-block"><div>SCORE <strong data-hud="score">{state.score}</strong></div><div className="combo" data-hud="combo">{state.combo > 1 ? `combo x${state.combo}` : ''}</div></div>;
+  return <div className="top-left hud-block"><div>SCORE <strong data-hud="score">{state.score}</strong></div><div className="combo" data-hud="combo">{state.combo > 1 ? `${state.combo} streak · ×${scoreMultiplier(state.combo)} score` : ''}</div></div>;
 });
 
 export const WaveBlock = memo(function WaveBlock({ store }: { store: HudStore }) {
@@ -229,6 +231,23 @@ export const Stragglers = memo(function Stragglers({ store }: { store: HudStore 
   return <div className="stragglers" data-hud="stragglers" aria-hidden="true">
     {Array.from({ length: count }, (_, i) => <i key={i} ref={store.hostRef(`--straggler-${i}`)} style={{ transform: `var(--straggler-${i})` }} />)}
   </div>;
+});
+
+const SurvivalHud = memo(function SurvivalHud({ store }: { store: HudStore }) {
+  const offer = useHud(store, 'upgrades');
+  const relay = useHud(store, 'relay');
+  const pad = useHud(store, 'device');
+  const mobile = useHud(store, 'mobile');
+  if (relay) return <div className="relay hud-block" ref={store.hostRef('--relay')}><span>{relay}</span></div>;
+  if (!offer) return null;
+  return <section className="upgrade-offer hud-block" data-ui-block="" aria-label="Run upgrade">
+    <strong>PICK AN UPGRADE · FIRST CHOICE ON TIMEOUT</strong>
+    <div>{offer.map((key, i) => <button type="button" key={key}
+      onClick={e => store.onUiAction?.('upgrade', String(i), e.nativeEvent)}>
+      {!mobile.active && <kbd>{pad ? ['←', '↓', '→'][i] : i + 1}</kbd>}
+      <b>{UPGRADES[key][0]}</b><small>{UPGRADES[key][1]}</small>
+    </button>)}</div>
+  </section>;
 });
 
 export const SquadMarks = memo(function SquadMarks({ store }: { store: HudStore }) {

@@ -25,6 +25,7 @@ export interface CoopState {
   left: number;
   /** Seconds to the next wave; zero during a wave. */
   inter: number;
+  site: number; progress: number;
   /** Team score. */
   score: number;
   /** Peer ids of the players who are down. */
@@ -38,9 +39,9 @@ export interface CoopState {
 }
 
 export const freshCoopState = (wave: number): CoopState =>
-  ({ wave, left: 0, inter: 0, score: 0, dead: [], label: '', sub: '', speed: 1, damage: 1 });
+  ({ wave, site: -1, progress: 0, left: 0, inter: 0, score: 0, dead: [], label: '', sub: '', speed: 1, damage: 1 });
 
-const KEYS = ['wave', 'left', 'inter', 'score', 'dead', 'label', 'sub', 'speed', 'damage'];
+const KEYS = ['wave', 'site', 'progress', 'left', 'inter', 'score', 'dead', 'label', 'sub', 'speed', 'damage'];
 const count = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max;
 const real = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
 const line = (v: unknown): v is string => typeof v === 'string' && v.length <= 96;
@@ -49,6 +50,7 @@ export function validCoopState(v: unknown): v is CoopState {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
   const s = v as Record<string, unknown>, dead = s.dead;
   return Object.keys(s).length === KEYS.length && KEYS.every(k => Object.hasOwn(s, k)) &&
+    (s.site === -1 || count(s.site, 10000)) && real(s.progress, 0, 1) &&
     count(s.wave, 100000) && s.wave >= 1 && count(s.left, 10000) && real(s.inter, 0, 60) && count(s.score, Number.MAX_SAFE_INTEGER) &&
     Array.isArray(dead) && dead.length <= COOP.MAX_PLAYERS && new Set(dead).size === dead.length &&
     dead.every(id => typeof id === 'string' && id.length > 0 && id.length <= 128) &&

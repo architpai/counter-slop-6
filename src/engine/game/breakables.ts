@@ -1,8 +1,61 @@
 import * as THREE from 'three';
 import { rand } from '../util';
 import { TONE } from '../render/index';
-import type { Breakable, Ctx } from '../types';
+import type { Body, World } from '../physics';
+import type { Breakable, Ctx, Level } from '../types';
 import type { PickupsApi } from './pickups';
+
+/** Predict contact before the physics solver removes the velocity into the pane. */
+export function crossesPane(body: Body, pane: Breakable, dt: number): boolean {
+  const { pos, vel, halfW, height } = body;
+  const { min, max } = pane.box;
+  const axis = max.x - min.x < max.z - min.z ? 'x' : 'z';
+  const along = axis === 'x' ? 'z' : 'x';
+  const speed = vel[axis], distance = pane.pos[axis] - pos[axis];
+  if (!pane.alive || Math.abs(speed) < 2 || distance * speed <= 0) return false;
+  const gap = Math.abs(distance) - halfW - (max[axis] - min[axis]) / 2;
+  if (gap > dt * Math.abs(speed)) return false;
+  const at = Math.max(0, gap / Math.abs(speed));
+  const y = pos.y + vel.y * at, x = pos[along] + vel[along] * at;
+  return y < max.y && y + height > min.y && x > min[along] && x < max[along];
+}
+
+export function breakWindowsOnContact(ctx: Ctx, body: Body, dt: number): void {
+  if (!ctx.level.windows) return;
+  for (const pane of ctx.level.breakables) {
+    if (pane.kind === 'window' && crossesPane(body, pane, dt)) ctx.game.breakHit(pane, 1, pane.pos, body.vel);
+  }
+}
+
+// Build walkable routes through the openings first. Panes are temporary, like the props.
+export function placeWindows(level: Level, world: World): Breakable[] {
+  if (!level.windows?.length) return [];
+  const panes = level.windows.map(({ min, max }) => {
+    const box = world.addBox(min, max, { noNav: true, noGrapple: true, material: 'glass' });
+    const pane: Breakable = { id: level.breakables.length, kind: 'window', group: new THREE.Group(), hp: 1,
+      pos: min.clone().lerp(max, 0.5), alive: true, tone: TONE.PRIMARY, box };
+    box.data.breakable = pane;
+    level.breakables.push(pane);
+    return pane;
+  });
+  world.finalize();
+  return panes;
+}
+
+/** Panes own no loose debris, so replaying the map can reuse its lighting and navigation. */
+export function restoreWindows(panes: Breakable[], world: World): void {
+  let changed = false;
+  for (const pane of panes) {
+    if (pane.alive) continue;
+    const { min, max, data } = pane.box;
+    pane.box = world.addBox(min, max, data);
+    pane.hp = 1;
+    pane.alive = true;
+    pane.group.userData.quiet = false;
+    changed = true;
+  }
+  if (changed) world.finalize();
+}
 
 export interface BreakablesApi {
   hit(prop: Breakable, damage: number, point: THREE.Vector3, dir: THREE.Vector3): void;
@@ -16,6 +69,12 @@ export function createBreakables(ctx: Ctx, pickups: PickupsApi): BreakablesApi {
   function breakProp(prop: Breakable | null | undefined, direction: THREE.Vector3 | null = null, local = true, quiet = false): void {
     if (!prop?.alive) return;
     prop.alive = false; ctx.world.removeBox(prop.box);
+    if (prop.kind === 'window') {
+      prop.group.userData.quiet = quiet;
+      if (!quiet) ctx.audio.glass(prop.pos);
+      if (local && !quiet && ctx.net.active) ctx.net.broadcast('brk', { id: prop.id });
+      return;
+    }
     if (quiet) { prop.group.removeFromParent(); return; }
     const d = direction !== null && direction.lengthSq() > 0.01 ? direction.clone().normalize() : new THREE.Vector3(rand(-1, 1), 1, rand(-1, 1)).normalize();
     prop.group.updateWorldMatrix(true, true);

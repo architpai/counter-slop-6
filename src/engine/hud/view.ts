@@ -10,6 +10,7 @@
  * as the one permitted read-back, but nothing ever called it -- not even the
  * vanilla original -- so the surface is setter-only in practice.
  */
+import type { Upgrade } from '../game/survival';
 import type { BoardModel, PvpModel, ScreenView, UiAction } from './screens';
 import type { ScopeKind } from '../weapons/stats';
 
@@ -58,7 +59,9 @@ export interface HudView {
   /** The samurai execution's markers, in screen pixels; `n` is the lock number, 0 if not locked. */
   setExecMarks(marks: readonly { x: number; y: number; n: number }[]): void;
   setBoss(name: string | null, frac?: number): void;
-  /** Arrows at the last enemies of a boss wave; an empty list hides them. */
+  setUpgrades(offer: readonly Upgrade[] | null): void;
+  setRelay(mark: { x: number; y: number } | null, distance?: number, progress?: number): void;
+  /** Arrows at the last enemies of a wave. */
   setStragglers(marks: readonly { x: number; y: number; a: number }[]): void;
   /** Squad marks in CSS pixels, each with its "NAME · 42m" label; an empty list hides them. */
   setMarks(marks: readonly { x: number; y: number; label: string }[]): void;

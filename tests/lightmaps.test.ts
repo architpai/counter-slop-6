@@ -6,7 +6,7 @@ import { BAKE_FADE_MS, Renderer } from '@/engine/render/index';
 import { BAKE_UNIFORMS, GRID_UNIFORMS, realMaterials, standInGrid, standInLightmap } from '@/engine/render/materials';
 import {
   ALIGN, BAKE_FILE, BAKE_FILES, LIGHTMAP_SIZE, NO_LIGHTMAP, PADDING, bakeFor, bakeMips, bakeUrl, bakedTriangles, bakes, layoutLightmap,
-  layoutSteps, lightmapChartSteps, lightmapCharts, parseBakes,
+  glowEmitters, layoutSteps, lightmapChartSteps, lightmapCharts, parseBakes,
 } from '@/engine/render/lightmap';
 import { PRESET_VALUES } from '@/engine/render/quality';
 import { parseSkyData, skyUrl } from '@/engine/render/sky';
@@ -16,7 +16,7 @@ import type { BakeInfo } from '@/engine/render/lightmap';
 import type { Level } from '@/engine/types';
 
 /** Every map and variant with its own geometry: each must have a bake (tools/lightmaps/export.ts `BAKES`). */
-const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['training', false]] as const;
+const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['shibuya', false], ['training', false]] as const;
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const done of cleanup.splice(0)) done(); });
 
@@ -39,7 +39,7 @@ test('every bake matches its map as built today: edit a map and this fails until
     expect([layout.triangles, layout.charts.length, layout.rows], bake!.name).toEqual([bake!.info.triangles, bake!.info.charts, bake!.info.rows]);
   }
   // The other maps' arenas are the same geometry, so they share the map's bake.
-  for (const key of ['house', 'mexico'] as const) {
+  for (const key of ['house', 'mexico', 'shibuya'] as const) {
     const level = build(key, true), bake = bakeFor(level);
     expect(bake?.name).toBe(key);
     expect(lightmapCharts(level.surfaces, level.bounds).hash).toBe(bake!.info.hash);
@@ -389,3 +389,20 @@ test('the renderer lights the static level with its bake on realistic tiers, pro
   expect(renderer.bakePending).toBe(false);
   expect(errors).not.toHaveBeenCalled();
 }, 150_000);
+
+test('glowing pieces light the bake on Shibuya only; a tube shines into it far brighter than it is drawn', () => {
+  for (const [key, arena] of MAPS) {
+    const emitters = glowEmitters(build(key, arena).surfaces);
+    if (key !== 'shibuya') {
+      expect(emitters, key).toEqual([]);
+      continue;
+    }
+    expect(emitters.length).toBeGreaterThan(10);
+    for (const e of emitters) {
+      expect(e.positions.length % 9).toBe(0);
+      expect(e.colour.every(v => Number.isFinite(v) && v >= 0)).toBe(true);
+    }
+    // The neon tubes (`BuildOpts.light` 500) outshine the screens (glow 18) in the bake.
+    expect(Math.max(...emitters.map(e => Math.max(...e.colour)))).toBeGreaterThan(100);
+  }
+});

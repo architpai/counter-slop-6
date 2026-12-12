@@ -15,7 +15,7 @@ import type { OnlineMode, Team } from '../game/team-rules';
 export const UI_ACTIONS = [
   'start', 'online', 'back', 'quickPlay', 'create', 'join', 'joinCode',
   'visibility', 'name', 'pickMap', 'onlineMode', 'team', 'mainMenu', 'startMatch',
-  'leave', 'leaveMatch', 'sens', 'touchSens', 'resume', 'acogSens', 'sniperSens', 'optic', 'r4cOptic', 'loadout', 'loadoutSet', 'training', 'invert', 'music', 'gore',
+  'leave', 'leaveMatch', 'sens', 'touchSens', 'resume', 'acogSens', 'sniperSens', 'optic', 'r4cOptic', 'loadout', 'loadoutSet', 'training', 'upgrade', 'mix', 'invert', 'music', 'gore',
   'gfxPreset', 'gfx', 'gfxFps', 'gfxReset', 'gfxLower',
   'startWave',
 ] as const;
@@ -65,7 +65,10 @@ export interface GfxModel {
   /** False: this GPU draws no soft particles with MSAA on (render/index.ts `msaaDepthReadable`); the smoke dithers. */
   msaaSoft?: boolean;
 }
+export const MIX_DEFAULTS = { musicVolume: 100, effectsVolume: 100, ambience: 65, motion: 100, flash: 100 };
+export type Mix = typeof MIX_DEFAULTS;
 export interface LookModel {
+  mix?: Mix;
   sens: number; acogSens: number; sniperSens: number; touchSens?: number; touch?: boolean;
   invert: boolean; music: boolean; confirmKey: string;
   /** How much blood (effects.ts `Gore`). */
@@ -89,7 +92,7 @@ export interface OnlineModel { name: string; isPublic: boolean; status: string; 
                                code: string; mode?: OnlineMode }
 export interface PauseModel extends LookModel, WeaponSettingsModel { wave: number; score: number; training: boolean }
 export interface MenuModel extends LookModel, WeaponSettingsModel, OnlineInfo { code: string; rows: BoardRow[] }
-export interface DeadModel   { waves: number; kills: number; score: number; best: number;
+export interface DeadModel   { waves: number; cleared?: number; seconds?: number; streak?: number; relays?: number; kills: number; score: number; best: number;
                                newBest: boolean; checkpoint: number; startWave: number;
                                confirmKey: string }
 export interface OverModel extends OnlineInfo { youWin: boolean; winnerName: string; rows: BoardRow[] }

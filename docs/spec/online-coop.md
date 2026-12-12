@@ -110,13 +110,15 @@ The host and the mirrors update enemies with real frame time. Hit-stop slows onl
 
 ## 5. Protocol
 
-The namespace advances to v3. Old builds cannot join.
+All online modes share the v4 namespace. The relay fields are required, so v3 peers cannot join these rooms.
+
+The host selects the relay and checks whether any living player is in range with line of sight. Extra players do not speed up activation. The host awards points once and sends the launch unlock immediately. Each peer applies its own [run upgrades](game-loop.md#run-upgrades) locally.
 
 `lobby` and `start` accept `mode: 'coop'`. A co-op `start` carries `coop` (the co-op state) and no `teams` or `teamState`. `end` accepts `id: 'coop'`.
 
 | Message | Direction | Payload |
 |---|---|---|
-| `coop` | host → all | `{ wave, left, inter, score, dead, label, sub, speed, damage }` |
+| `coop` | host → all | `{ wave, left, inter, site, progress, score, dead, label, sub, speed, damage }` |
 | `espawn` | host → all, or one late joiner | `{ id, type, pos, hp }`; `hp` is the maximum health after the boss scale |
 | `esnap` | host → all, each 0.1 s | Rows of 12 numbers: section 17.2 of [Enemies](enemies.md) plus shield health. The boss attack field is a kind code: 0 none, 1 stomp, 2 throw, 3 wipe, 4 charge, 5 summon, 6 spray. A maximum of 64 rows for each message; more rows use more messages |
 | `eaim` | host → all, with each snapshot while a laser is on | A maximum of 32 rows of 6 numbers: id, aim point, warned flag, aim time. One empty batch follows the last laser |
@@ -128,7 +130,8 @@ The namespace advances to v3. Old builds cannot join.
 | `eyank` | client → host | `{ id, to }` |
 | `cpts` | client → host | `{ n }`, new team points, 1 to 100000 |
 
-- The host sends `coop` each 0.25 s while the run is live, and immediately at wave start, at wave clear, and when the down list changes.
+- `site` is a pickup marker index or −1 for no relay. `progress` is in [0, 1], with 1 enabling boosted jumps.
+- The host sends `coop` each 0.25 s while the run is live, and immediately at wave start, at wave clear, on relay activation and when the down list changes.
 - A client reads wave start, wave clear, and its own return from the changes between two co-op states. A wave number that increases is a wave start. `inter` that changes from zero to a positive value is a wave clear. A client that is down and not in `dead` returns.
 - `dead` contains only peer ids in the lobby. `label` and `sub` are a maximum of 96 characters.
 - All fields are checked before use. Host-only types are accepted only from the host. Request types are accepted only by the host and only from a player in the lobby.

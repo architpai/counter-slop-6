@@ -39,7 +39,7 @@ function walk(world: World, points: Point[]) {
   }
 }
 
-for (const key of ['downtown', 'house', 'mexico'] as const) test(`${key}: safe, separate team areas and walkable flag routes`, () => {
+for (const key of ['downtown', 'house', 'mexico', 'shibuya'] as const) test(`${key}: safe, separate team areas and walkable flag routes`, () => {
   const scene = new Scene(), world = new World();
   const level = buildLevel(scene, world, key, { arena: true });
   try {

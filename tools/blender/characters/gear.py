@@ -226,3 +226,51 @@ def goggles():
     lens = L.curved_panel('goggle-lens', 0.15, 0.036, 0.004, 0.1, 'lens', centre=(0, 1.705, 0.12), cols=8, rows=2, bevel=0.002)
     strap = L.ring('goggle-strap', (0, 1.705 + 0.011, -0.005), (0.098, 0.112), 0.022, 0.006, 'y', 24, 'webbing')
     return [(frame, 'head'), (lens, 'head'), (strap, 'head')]
+
+
+def tailoring(kind, vest, knees):
+    """Contrasting cloth edges, squad insignia and shaped outer cuffs on the existing joints."""
+    out = []
+
+    def strip(name, bone, zone, centre, size, rot=0, finish='webbing'):
+        out.append((L.box(name, size, centre, finish, rot=(0, 0, rot), bevel=0), bone, zone))
+
+    # Two-tone edging frames the band even when a carrier faces away.
+    for i, y in enumerate((1.191, 1.24)):
+        band = L.ring(f'arm-edge{i}', (-0.258, y + 0.003, 0.012), (0.064, 0.060), 0.006, 0.004, 'y', 12, 'canvas')
+        out.append((band, 'upperL', 'mark2' if i else 'rubber'))
+    for s, side in ((-1, 'L'), (1, 'R')):
+        if knees:
+            for i in range(3):
+                strip(f'pad-rib{side}{i}', 'shin' + side, 'gear', (s * 0.13, 0.415 + i * 0.022, 0.096),
+                      (0.053 + 0.014 * (i == 1), 0.009, 0.006), finish='rubber')
+        # A turned-back cuff above the gloves.
+        cuff = L.ring('wrist-' + side, (s * 0.26, 0.856, 0.013), (0.046, 0.051), 0.033, 0.006, 'y', 12, 'knit')
+        out.append((cuff, 'fore' + side, 'gear'))
+    if vest == 'carrier':
+        for s in (-1, 1):
+            strip('buckle', 'chest', 'rubber', (s * 0.102, 1.399, 0.152), (0.06, 0.035, 0.024), finish='polymer')
+            strip('buckle-tab', 'chest', 'steel', (s * 0.102, 1.399, 0.166), (0.034, 0.009, 0.006), finish='steel')
+        if kind not in ('medic', 'packleader'):
+            strip('bib', 'chest', 'rubber', (0, 1.33, 0.197), (0.114, 0.056, 0.006))
+            for i in range(3):
+                strip('bib-stripe', 'chest', 'mark' if i == 0 else 'mark2', ((i - 1) * 0.027, 1.33, 0.202),
+                      (0.016, 0.038, 0.005), -0.42, 'paint')
+    if kind in ('grunt', 'player'):
+        # Embroidered double chevron on a rear panel and a two-tone waist seam.
+        strip('back-patch', 'chest', 'rubber', (0, 1.305, -0.184), (0.178, 0.125, 0.012))
+        for row in range(2):
+            for s in (-1, 1):
+                strip('chevron', 'chest', 'mark' if row else 'mark2', (s * 0.032, 1.28 + row * 0.047, -0.192),
+                      (0.077, 0.018, 0.006), -s * 0.49, 'canvas')
+        for i in range(3):
+            strip('rear-seam', 'chest', 'gear', (0, 1.125 + i * 0.036, -0.183), (0.175, 0.016, 0.007))
+    if kind == 'player':
+        for s in (-1, 1):
+            # Glazed eye pieces with a split bridge under the helmet rim.
+            lens = L.curved_panel('lens-inset', 0.06, 0.031, 0.004, 0.12, 'lens',
+                                  centre=(s * 0.035, 1.704, 0.122), rot=(0, s * 0.33, 0), cols=5, rows=2, bevel=0.001)
+            out.append((lens, 'head', (0x278a94, 0.065)))
+            strip('catchlight', 'head', (0xb1f3e9, 0.12), (s * 0.027, 1.712, 0.129), (0.018, 0.003, 0.002), 0.1, 'lens')
+        strip('bridge', 'head', 'rubber', (0, 1.702, 0.122), (0.014, 0.03, 0.012))
+    return out

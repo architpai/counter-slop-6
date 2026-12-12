@@ -6,7 +6,7 @@ import { World } from '@/engine/physics';
 import { SUN_DIR } from '@/engine/render/index';
 import { disposeSky, loadSky, parseSkyData, skyUrl } from '@/engine/render/sky';
 
-const MAPS = ['downtown', 'house', 'mexico', 'training'] as const;
+const MAPS = ['downtown', 'house', 'mexico', 'shibuya', 'training'] as const;
 
 test('every map mood names its Blender sky, rendered for the same sun', async () => {
   for (const key of MAPS) {
@@ -23,9 +23,13 @@ test('every map mood names its Blender sky, rendered for the same sun', async ()
     const sh = data.sh.map(luma);
     const skyUp = 0.886227 * sh[0]! + 1.023328 * sh[1]! - 0.247708 * sh[6]! - 0.429043 * sh[8]!;
     expect((luma(data.sun) * sun.y + skyUp) / Math.PI, key).toBeCloseTo(1, 1);
-    // A clear day: the sky gives a sixth or so of it, the sun the rest.
-    expect(skyUp / Math.PI).toBeGreaterThan(0.05);
-    expect(skyUp / Math.PI).toBeLessThan(0.3);
+    // A clear day: the sky gives a sixth or so of it, the sun the rest. Shibuya is blue hour (sky.py `twilight`):
+    // the sun is under the horizon and the sky gives all of it.
+    if (key === 'shibuya') expect(Math.max(...data.sun), key).toBe(0);
+    else {
+      expect(skyUp / Math.PI).toBeGreaterThan(0.05);
+      expect(skyUp / Math.PI).toBeLessThan(0.3);
+    }
     let bytes = 0;
     for (const file of ['sky.json', 'env.hdr', 'sky.webp']) bytes += (await (await fetch(skyUrl(key, file))).arrayBuffer()).byteLength;
     expect(bytes, key).toBeLessThan(3 * 1024 * 1024);
