@@ -311,6 +311,20 @@ export function animate(e: EnemyRecord, dt: number, ctx?: Ctx): void {
     p.upperL.rotation.y = 0.6 * e.aimAmt;
     p.torso.rotation.y = -0.35 * e.aimAmt;
   }
+  // A gun coming up to fire glints and clicks (the snipers have their laser). Read off the pose, so a co-op peer,
+  // which is told only that, sees and hears the same warning.
+  if (e.stats.weapon === 'rifle' || e.stats.weapon === 'shotgun' || e.stats.weapon === 'pistol') {
+    if (e.aimAmt < 0.65) e.raised = false;
+    else if (e.aimAmt >= 0.78 && !e.raised) {
+      e.raised = true;
+      const near = ctx?.player && ctx.player.body.pos.distanceToSquared(e.body.pos) < 45 ** 2;
+      if (near && p.tip && e.type !== 'medic') {
+        p.tip.getWorldPosition(delta);
+        ctx.effects.glint(delta, e.body.vel);
+        ctx.audio.enemyReady(delta);
+      }
+    }
+  }
   if (e.shieldHp > 0) {
     // Grip the rear handle, rather than pushing the glove through the plate.
     p.upperL.rotation.set(-0.5, 0, 0);

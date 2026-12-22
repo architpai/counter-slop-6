@@ -833,6 +833,18 @@ export class Effects {
     else this.strokeBurst(pos, TONE.ACCENT, 4, 4, { life: 0.07, size: 0.03 });
   }
 
+  /** An enemy's gun comes up to fire: a red glint at its muzzle, moving with it. Never thinned: it is a warning. */
+  glint(pos: THREE.Vector3, vel: THREE.Vector3): void {
+    if (!finiteVector(pos) || !finiteVector(vel)) return;
+    if (this._real) this._real.glint(pos, vel);
+    else {
+      const detail = this.detail;
+      this.detail = 1;
+      this.particle({ kind: 'drop', pos, vel, life: 0.22, size: 0.11, hex: 0xff4a30, gravity: 0, glow: true });
+      this.detail = detail;
+    }
+  }
+
   /** The player's own shot lights the scene for 50 ms (realistic tiers; Low has no dynamic lights). */
   muzzleLight(pos: THREE.Vector3, scale = 1): void {
     if (finiteVector(pos)) this._real?.muzzleLight(pos, scale);

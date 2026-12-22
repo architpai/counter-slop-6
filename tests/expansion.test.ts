@@ -37,7 +37,7 @@ function setup() {
     game: { targets: () => [player], get mode() { return gs.mode; }, addScore: noop, hitstop: noop, isOnline: () => false },
     net: { active: false },
     effects: { shake: 0, strokeBurst: noop, tracer: noop, blood: noop, sparks: noop, debris: noop, bloodPool: noop,
-      fountain: noop, explosion: noop, particle: noop, bulletImpact: noop, smoke: noop, muzzleFlash: noop },
+      fountain: noop, explosion: noop, particle: noop, bulletImpact: noop, smoke: noop, muzzleFlash: noop, glint: noop },
     audio: new Proxy({}, { get: () => noop }),
     hud: { kill: vi.fn(), setUpgrades: noop, setRelay: noop, setBoss: noop, hitmarker: noop, setModifier: noop, message: vi.fn(), key: () => 'F', tip: noop, setWave: noop, setTimer: noop },
     input: { rumble: noop, pressed: () => false },
@@ -154,6 +154,57 @@ test('smoke is capped from launch, blocks aim, and a blast clears it', () => {
   expect(ctx.scene.getObjectByName('smoke cloud')).toBeDefined();
   m.blastEnemies(to, 5, 100); expect(m.hazards.smoke).toHaveLength(0);
   m.hazards.clear(); expect(ctx.scene.getObjectByName('smoke cloud')).toBeUndefined();
+});
+
+test('a gunner that gains sight raises its gun first, sooner for a short loss, later when you face away', () => {
+  const { spawn, m, player, ctx } = setup();
+  // A wall from the origin's front to the side: the player steps out from behind it, or back.
+  ctx.world.addBox(new Vector3(-12, 0, 6), new Vector3(3, 5, 7)); ctx.world.finalize();
+  const hidden = new Vector3(0, 0, 14), open = new Vector3(8, 0, 12);
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  /** Seconds from stepping out to the first shot, after `lost` seconds behind the wall. */
+  const wait = (lost: number, forward: Vector3): number => {
+    m.clear();
+    const e = spawn('grunt');
+    player.forward.copy(forward);
+    player.body.pos.copy(open);
+    let raisedAt = 0;
+    const think = () => { e.body.pos.set(0, 0, 0); groundThink(m, e, 1 / 60); };
+    for (let i = 0; i < 60; i++) think();
+    player.body.pos.copy(hidden); e.burstLeft = 0;
+    for (let t = 0; t < lost; t += 1 / 60) { think(); e.body.vel.set(0, 0, 0); }
+    expect(e.hasLOS).toBe(false);
+    e.attackCd = -1; m.projectiles.length = 0;
+    player.body.pos.copy(open);
+    for (let i = 1; i < 240; i++) {
+      think();
+      if (e.aimAmt >= 0.8 && !raisedAt) raisedAt = i;
+      if (m.projectiles.length) { expect(raisedAt).toBeGreaterThan(0); return i / 60; }
+    }
+    return Infinity;
+  };
+  const towards = new Vector3(-8, 0, -12).normalize(), away = towards.clone().negate();
+  const long = wait(4, towards), peek = wait(0.4, towards), behind = wait(4, away);
+  // Its sight is checked every 0.12-0.22 s on top of the reaction.
+  expect(long).toBeGreaterThan(0.4);
+  expect(long).toBeLessThan(0.85);
+  expect(peek).toBeLessThan(long - 0.05);
+  expect(behind).toBeGreaterThan(long + 0.15);
+});
+
+test('between bursts a gun rests at low ready, and it is up before every burst', () => {
+  const { spawn, m, player } = setup();
+  const e = spawn('grunt');
+  player.body.pos.set(0, 0, 12);
+  let low = 1, shots = 0;
+  for (let i = 0; i < 60 * 12; i++) {
+    const before = m.projectiles.length;
+    e.body.pos.set(0, 0, 0); groundThink(m, e, 1 / 60);
+    if (m.projectiles.length > before) { shots++; expect(e.aimAmt).toBeGreaterThan(0.75); }
+    if (i > 60) low = Math.min(low, e.aimAmt);
+  }
+  expect(shots).toBeGreaterThan(5);
+  expect(low).toBeLessThan(0.6);
 });
 
 test('sentry stays fixed and cannot fire behind its 90-degree arc', () => {

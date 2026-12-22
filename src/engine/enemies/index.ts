@@ -66,6 +66,10 @@ export interface EnemyRecord extends Enemy {
   /** Line-of-sight throttle (see `see`); medics reuse it to hold a patient between searches. */
   losT: number;
   hasLOS: boolean;
+  /** Seconds since it last had sight of its target: how surprised it is when it gets it back (ai.ts `react`). */
+  blindT: number;
+  /** Its gun has come up to fire, and the glint that says so has played (model.ts). */
+  raised: boolean;
   /** Last observed position, never a reference to a moving player's body. */
   lastSeen: Vector3;
   memoryT: number;
@@ -235,7 +239,7 @@ export class EnemyManager {
     const e: EnemyRecord = {
       id: id ?? this.ids++, type, stats, hp: stats.hp, maxHp: stats.hp, alive: true, state: 'spawn', age: 0,
       body, center: position.clone(), yaw: rand(0, TAU), yawTo: 0, phase: rand(0, TAU), walkAmt: 0, stride: new Stride(), role: this.director.assign(type), aimAmt: 0,
-      flinch: 0, flinchSide: 0, flashT: 0, shots: 0, path: null, pathIndex: 0, pathT: 0, pathGoal: null, losT: 0, hasLOS: false,
+      flinch: 0, flinchSide: 0, flashT: 0, shots: 0, path: null, pathIndex: 0, pathT: 0, pathGoal: null, losT: 0, hasLOS: false, blindT: 9, raised: false,
       lastSeen: new Vector3(), memoryT: 0, routeSample: position.clone(), routeSampleT: 0,
       attackCd: rand(0.6, 1.4), burstLeft: 0, burstT: 0, aimT: 0, attackT: 0, attackHit: false, stunDuration: 0, stuckT: 0,
       strafeDir: choose([-1, 1]), strafeT: rand(1, 2), deadT: 0, slotAngle: this.slots++ * GOLDEN, slotRadius: 0, slotT: rand(0, 2),
@@ -294,7 +298,7 @@ export class EnemyManager {
     }
     if (e.target !== best) {
       e.target = best;
-      e.hasLOS = false; e.losT = e.memoryT = 0;
+      e.hasLOS = false; e.losT = e.memoryT = 0; e.blindT = 9;
       e.path = null; e.pathT = e.routeSampleT = 0;
     }
   }

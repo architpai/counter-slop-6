@@ -41,6 +41,33 @@ export function see(m: EnemyManager, e: EnemyRecord, from: Vector3, target: Targ
   return e.hasLOS;
 }
 
+/** How raised a gun is while its owner waits, how long before a burst it comes up, and how raised it must be to fire. */
+const READY = 0.5, RAISE_LEAD = 0.4, RAISED = 0.8;
+/** The most a gunner waits after it first sees you, how long out of sight makes it that, and how much longer when you face away. */
+const REACTION = 0.45, FORGET = 1.5, UNSEEN = 1.6;
+
+/**
+ * Gaining sight never means firing at once: a gunner needs a moment, more
+ * the longer it had lost you, and more again when you are not looking its
+ * way. Stepping past a pole costs it next to nothing, so cover is no
+ * exploit. The snipers and the sentry aim with their laser instead.
+ */
+function react(e: EnemyRecord, target: Target, dt: number): void {
+  if (!e.hasLOS) { e.blindT += dt; return; }
+  if (e.blindT > 0 && !e.stats.stationary) {
+    const dx = e.body.pos.x - target.body.pos.x, dz = e.body.pos.z - target.body.pos.z, d = Math.hypot(dx, dz);
+    const facing = d > 1e-4 ? (dx * target.forward.x + dz * target.forward.z) / d : 1;
+    const wait = REACTION * clamp(e.blindT / FORGET, 0.25, 1) * (facing < 0.4 ? UNSEEN : 1) * rand(0.9, 1.15);
+    e.attackCd = Math.max(e.attackCd, wait);
+  }
+  e.blindT = 0;
+}
+
+/** Low ready between bursts, up to the shoulder just before one: the pose is the warning. */
+function shoulder(e: EnemyRecord, dt: number): void {
+  e.aimAmt = damp(e.aimAmt, e.stats.stationary || e.burstLeft > 0 || e.attackCd < RAISE_LEAD ? 1 : READY, 8, dt);
+}
+
 export function steer(m: EnemyManager, e: EnemyRecord, goal: Vector3, speed: number, accel: number, dt: number): void {
   const dx = goal.x - e.body.pos.x, dz = goal.z - e.body.pos.z;
   const dist = Math.hypot(dx, dz);
@@ -278,7 +305,7 @@ function fireControl(m: EnemyManager, e: EnemyRecord, dt: number, targetSpeed: n
       m.ctx.audio.enemyShot(e.center);
       if (e.burstLeft === 0) { e.attackCd = rollCooldown(s); if (usesCover(e) && rand() < 0.7) e.wantCover = true; }
     }
-  } else if (e.attackCd <= 0) {
+  } else if (e.attackCd <= 0 && e.aimAmt >= RAISED) {
     if (s.weapon === 'shotgun') {
       for (let i = 0; i < s.burst; i++) oneShot(m, e, target.center, s.projectileSpeed * rand(0.85, 1.1), targetSpeed, target, i === 0);
       m.ctx.audio.enemyShotgun(e.center); e.attackCd = rollCooldown(s);
@@ -364,6 +391,7 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
   const checkSight = e.losT <= dt;
   see(m, e, eye, target, dt);
   e.attackCd -= dt;
+  react(e, target, dt);
   const site = e.type === 'grunt' ? m.director.destination(e) : null;
   if (site && !e.cover && e.burstLeft === 0 && e.aimT === 0 && pos.distanceToSquared(site) > 2.2 ** 2) {
     if (e.hasLOS && checkSight) { e.lastSeen.copy(target.body.pos); e.memoryT = 2.8; }
@@ -433,7 +461,8 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
       if (behind.distanceTo(pos) > 1.2) follow(m, e, behind.clone(), s.speed, dt, true);
       else stop(e, 8, dt);
       e.yawTo = yaw;
-      if (e.hasLOS) fireControl(m, e, dt, target.speed);
+      if (e.hasLOS) { shoulder(e, dt); fireControl(m, e, dt, target.speed); }
+      else e.aimAmt = damp(e.aimAmt, 0, 6, dt);
       return;
     }
   }
@@ -449,13 +478,13 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
     else {
       follow(m, e, e.cover, s.speed, dt, true);
       if (there) stop(e, 10, dt);
-      e.aimAmt = damp(e.aimAmt, e.hasLOS ? 1 : 0, 6, dt);
+      e.aimAmt = damp(e.aimAmt, e.hasLOS ? READY : 0, 6, dt);
       if (e.hasLOS) e.yawTo = yaw;
       return;
     }
   }
   if (e.hasLOS && dist < r.range) {
-    e.aimAmt = damp(e.aimAmt, 1, 8, dt); e.yawTo = yaw;
+    shoulder(e, dt); e.yawTo = yaw;
     if (s.stationary) stop(e, 8, dt);
     else if (dist > r.stop * e.keepMult || Math.abs(dy) > 1.2) {
       follow(m, e, target.body.pos, s.speed * (dist > r.stop * e.keepMult ? 0.8 : 0.85), dt);

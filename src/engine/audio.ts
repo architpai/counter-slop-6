@@ -606,5 +606,10 @@ export class Audio {
     this.#noise({ type: 'bandpass', freq: 700, end: 120, Q: 0.5, duration: 0.35, gain: 0.7, pos });
     this.#tone({ type: 'sawtooth', freq: 400, end: 50, duration: 0.3, gain: 0.35, pos });
   }
+  /** A gun coming up to fire. Quiet, and placed: it warns of the one behind you. */
+  enemyReady(pos: Vector3): void {
+    this.#noise({ type: 'bandpass', freq: 2600, end: 1500, Q: 3, duration: 0.05, gain: 0.35, pos });
+    this.#noise({ type: 'bandpass', freq: 1300, end: 900, Q: 3, duration: 0.06, gain: 0.3, delay: 0.07, pos });
+  }
   sniperAim(pos: Vector3): void { this.#tone({ freq: 1800, duration: 0.12, gain: 0.12, pos }); }
 }
