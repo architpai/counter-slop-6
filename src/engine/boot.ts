@@ -159,6 +159,9 @@ export interface GameHandle {
   readonly live: number;
 }
 
+/** A run's day, noon to noon: midnight falls about when the first boss does. */
+const DAY_SECONDS = 480;
+
 // Live instance count. A StrictMode remount or an HMR reload must leave this at
 // 1: anything higher means a leaked WebGL context, audio graph and rAF chain.
 let live = 0;
@@ -736,7 +739,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     fx.outage += ((alarm ? run.event === 'blackout' ? 1 : 0.4 : 0) - fx.outage) * blend;
     fx.storm += ((inRun && run.event === 'storm' ? 1 : 0) - fx.storm) * blend;
     // A blackout eases the night a little, so at midnight it stays as readable as the night itself.
-    fx.dusk = inRun ? (1 - Math.cos(run.clock * Math.PI / 100)) / 2 * (1 - 0.15 * fx.outage) : 0;
+    fx.dusk = inRun ? (1 - Math.cos(run.clock * 2 * Math.PI / DAY_SECONDS)) / 2 * (1 - 0.15 * fx.outage) : 0;
     if (inRun) {
       const label = app.coop.active() && !net.isHost ? app.coop.state?.label : app.solo.intro.label;
       const event = run.event === 'clear' ? '' : run.event.toUpperCase();

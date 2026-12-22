@@ -266,6 +266,8 @@ export interface Mood {
      * without fill the gun and the enemies away from the neon read as black.
      */
     fill?: number;
+    /** 0..1: how much of the night's edge light (render/materials.ts `NIGHT_RIM`) figures keep by day, for a map that is always dark. */
+    rim?: number;
     grade?: Grade;
     /** Aerial perspective and light shafts (R8, render/atmosphere.ts); none without it. */
     atmosphere?: Atmosphere;

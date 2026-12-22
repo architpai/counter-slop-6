@@ -336,20 +336,39 @@ function tintShader(shader: THREE.WebGLProgramParametersWithUniforms, own: Owned
  * parts draw as one mesh with this one program. Lit by the probe grid like
  * any moving thing, and tinted by its figure's hit (`ownMaterial`).
  */
+/**
+ * The figures' night light: a thin lit edge, as from a moon or a street lamp
+ * behind them, so an enemy in the dark reads by its outline. Black by day.
+ * `Renderer.render` sets it each frame; every figure's program shares it.
+ */
+export const NIGHT_RIM = { value: new THREE.Color(0, 0, 0) };
+/** Its colour (warm, for the night's blue grade to turn neutral), and its strength at full night over the exposure. */
+const RIM_COLOR = new THREE.Color(1, 0.8, 0.72), RIM_GAIN = 0.55;
+export function setNightRim(night: number, exposure: number): void {
+  NIGHT_RIM.value.copy(RIM_COLOR).multiplyScalar(RIM_GAIN * night / exposure);
+}
+/**
+ * Strongest where the body turns away from the viewer, less from below, and a
+ * little everywhere, so a figure far off lifts as a whole. The smooth normal,
+ * not the kit's normal map: every fold and strap lit up made it a skeleton.
+ */
+const RIM_EMIT = 'totalEmissiveRadiance += nightRim * ( 0.06 + 0.94 * pow( 1.0 - saturate( dot( nonPerturbedNormal, normalize( vViewPosition ) ) ), 3.0 ) ) * ( 0.7 + 0.3 * nonPerturbedNormal.y );';
+
 function characterShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWithUniforms): void {
   const own = owned.get(this) ?? baseOwned();
   withGrid(shader);
   tintShader(shader, own);
   shader.uniforms.markColor = own.mark;
+  shader.uniforms.nightRim = NIGHT_RIM;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec4 pbr;\nvarying vec4 vPbr;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = pbr;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec3 markColor;\nvarying vec4 vPbr;')
+    .replace('#include <common>', '#include <common>\nuniform vec3 markColor, nightRim;\nvarying vec4 vPbr;')
     .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, markColor, vPbr.w );')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.x;')
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.y;')
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z * ${CHARACTER_GLOW.toFixed(1)};`);
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z * ${CHARACTER_GLOW.toFixed(1)};\n${RIM_EMIT}`);
   noAoAlpha(shader);
 }
 const characterKey = (): string => `character${aoKey()}`;
@@ -482,18 +501,20 @@ function operatorShader(this: THREE.Material, shader: THREE.WebGLProgramParamete
   withGrid(shader);
   tintShader(shader, own);
   shader.uniforms.markColor = own.mark;
+  shader.uniforms.nightRim = NIGHT_RIM;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nattribute float fx;\nvarying float vFx;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = fx;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec3 markColor;\nvarying float vFx;')
+    .replace('#include <common>', '#include <common>\nuniform vec3 markColor, nightRim;\nvarying float vFx;')
     .replace('#include <color_fragment>', `#include <color_fragment>
 if ( vFx < -0.5 ) diffuseColor.rgb *= ( markColor + ( 1.0 - markColor ) * ( vFx > -0.8 ? ${TEAM_TINT.toFixed(2)} : 0.0 ) * vec3( 0.3, 1.0, 0.3 ) ) / max( vColor.rgb, vec3( 1e-3 ) );`)
     // A faint glow (the mask's glaze, under half strength) is strongest where the surface faces the viewer and fades
     // towards its outline, so the moulded brow, nose and cheeks keep their form under it; a lamp glows evenly.
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float glaze = vFx < 0.5 ? mix( ${GLAZE_RIM.toFixed(2)}, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 2.0 ) ) : 1.0;
-totalEmissiveRadiance += diffuseColor.rgb * max( vFx, 0.0 ) * glaze * ${CHARACTER_GLOW.toFixed(1)};`)
+totalEmissiveRadiance += diffuseColor.rgb * max( vFx, 0.0 ) * glaze * ${CHARACTER_GLOW.toFixed(1)};
+${RIM_EMIT}`)
     // The readability fill: more of the ambient light, most in a room (where the probe grid's light, before its
     // floor, is a small share of the open sky's, and ambient is all a figure gets), least in the open, so the kit
     // keeps its value against sunlit ground and its bounce and still reads indoors.
