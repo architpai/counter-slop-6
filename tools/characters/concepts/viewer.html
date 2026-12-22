@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enemy redesign</title>
+<style>
+  :root { --bg:#14171a; --panel:#1c2024; --line:#30363c; --ink:#eceff1; --dim:#9aa4ac; --red:#e5383b; --stage:#7f8a93; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 18px 16px 96px; }
+  main { max-width: 1680px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.15; margin: 0 0 2px; letter-spacing: -.01em; }
+  h2 { font-size: 16px; margin: 0; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
+  button:hover { border-color: #56606a; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+  button[aria-pressed=true], [role=tab][aria-selected=true] { background: var(--ink); color: #111417; border-color: var(--ink); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tick { color: var(--red); margin-left: 6px; }
+  [aria-selected=true] .tick { color: #b3121d; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 16px 32px; flex-wrap: wrap; margin-bottom: 14px; }
+  header p { color: var(--dim); max-width: 62ch; }
+  .tools { display: flex; gap: 8px 18px; flex-wrap: wrap; }
+  .group { display: flex; }
+  .group button { border-radius: 0; margin-left: -1px; }
+  .group button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+  .group button:last-child { border-radius: 0 7px 7px 0; }
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .card.picked { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+  .card canvas { width: 100%; aspect-ratio: 3 / 4; display: block; background: var(--stage); cursor: grab; touch-action: pan-y; }
+  .card canvas:active { cursor: grabbing; }
+  .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .style { color: var(--dim); font-size: 13px; }
+  .about { flex: 1; }
+  .note { color: var(--dim); font-size: 13px; }
+  .pick { margin-top: 6px; }
+  .picked .pick { background: var(--red); border-color: var(--red); color: #fff; }
+  .hint { color: var(--dim); font-size: 13px; margin: 10px 0 0; }
+  footer { position: fixed; inset: auto 0 0; background: #101316; border-top: 1px solid var(--line); padding: 10px 16px; }
+  footer div { max-width: 1680px; margin: 0 auto; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+  footer label { flex: 1 1 260px; display: flex; gap: 10px; align-items: center; color: var(--dim); }
+  footer input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
+  #copy { background: var(--ink); color: #111417; border-color: var(--ink); }
+  @media (max-width: 1000px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .card canvas { aspect-ratio: 4 / 5; } }
+  @media (max-width: 420px) { .body { padding: 10px; } .about { font-size: 14px; } }
+</style>
+<main>
+  <nav role="tablist" aria-label="Enemy"></nav>
+  <header>
+    <div><h1 id="name"></h1><p id="does"></p></div>
+    <div class="tools" id="tools"></div>
+  </header>
+  <section class="cards" id="cards"></section>
+  <p class="hint">Drag any model to turn all four together. Scroll over one to zoom. Every model is drawn at its true size in the game.<br>These are looks to choose from. Whichever you pick still needs new hit areas and trimming before it goes in the game.</p>
+</main>
+<footer><div>
+  <span id="count"></span>
+  <label>Notes <input id="note" placeholder="Anything to change or mix, like: A with the head from C"></label>
+  <button id="copy">Copy my picks</button>
+</div></footer>
+<!--DATA-->
+</html>

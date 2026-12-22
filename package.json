@@ -16,7 +16,8 @@
     "effects": "node tools/effects/build.mjs",
     "characters": "node tools/characters/build.mjs",
     "operators": "node tools/characters/operators.mjs",
-    "props": "node tools/props/build.mjs"
+    "props": "node tools/props/build.mjs",
+    "concepts": "node tools/characters/concepts/build.mjs"
   },
   "type": "module",
   "dependencies": {
