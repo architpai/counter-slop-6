@@ -15,7 +15,7 @@ import type { OnlineMode, Team } from '../game/team-rules';
 export const UI_ACTIONS = [
   'start', 'daily', 'extract', 'online', 'back', 'quickPlay', 'create', 'join', 'joinCode',
   'visibility', 'name', 'pickMap', 'onlineMode', 'team', 'mainMenu', 'startMatch',
-  'leave', 'leaveMatch', 'sens', 'touchSens', 'resume', 'acogSens', 'sniperSens', 'optic', 'r4cOptic', 'loadout', 'loadoutSet', 'training', 'upgrade', 'mix', 'invert', 'music', 'gore',
+  'leave', 'leaveMatch', 'sens', 'touchSens', 'resume', 'acogSens', 'sniperSens', 'optic', 'r4cOptic', 'loadout', 'loadoutSet', 'training', 'upgrade', 'mix', 'fov', 'brightness', 'invert', 'music', 'gore',
   'gfxPreset', 'gfx', 'gfxFps', 'gfxReset', 'gfxLower',
   'startWave',
 ] as const;
@@ -66,10 +66,16 @@ export interface GfxModel {
   msaaSoft?: boolean;
 }
 export const MIX_DEFAULTS = { musicVolume: 100, effectsVolume: 100, ambience: 65, motion: 100, flash: 100 };
+/** The hip-fire field of view's range, vertical degrees: 91 to 125 across a 16:9 screen. */
+export const FOV_RANGE = [60, 95] as const;
+/** The brightness setting's range, percent. */
+export const BRIGHTNESS_RANGE = [70, 150] as const;
 export type Mix = typeof MIX_DEFAULTS;
 export interface LookModel {
   mix?: Mix;
   sens: number; acogSens: number; sniperSens: number; touchSens?: number; touch?: boolean;
+  /** Vertical field of view in degrees, and brightness in percent (100 leaves the picture alone). */
+  fov?: number; brightness?: number;
   invert: boolean; music: boolean; confirmKey: string;
   /** How much blood (effects.ts `Gore`). */
   gore?: 'off' | 'reduced' | 'full';

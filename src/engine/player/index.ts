@@ -11,7 +11,7 @@ import { PARRY_CHARGE } from '../weapons/sword';
 import type { SlashWave } from '../weapons/wave';
 import { MAX_GRENADES } from '../types';
 import type { Ctx, Enemy, HitInfo, LastHit, Projectile, Target, WeaponState } from '../types';
-import { initCamera, updateBob, updateCamera, idleCamera, HIP_FOV } from './camera';
+import { initCamera, updateBob, updateCamera, idleCamera, aimFov, HIP_FOV } from './camera';
 import type { CameraState } from './camera';
 import { initMovement, updateMovement, integrateMovement, AIR_JUMPS, GRAVITY, STAND_HEIGHT, EYE_HEIGHT } from './movement';
 import type { MovementState } from './movement';
@@ -52,6 +52,8 @@ export class Player implements Target {
   name: string;
   team: number;
   motion = 1;
+  /** Hip-fire vertical field of view (Settings → View). */
+  fov: number = HIP_FOV;
   launchReady = false;
   maxHp: number;
   hp: number;
@@ -327,7 +329,7 @@ export class Player implements Target {
     const { input } = this.ctx;
     const optic = isGun(this.weapon) && this.weapon.scope ? this.weapon.scopeKind : null;
     // Constant on-screen travel per mouse count: scale by the tangent ratio of the two FOVs.
-    const ratio = Math.tan(this.weapon.adsFov * Math.PI / 360) / Math.tan(HIP_FOV * Math.PI / 360);
+    const ratio = Math.tan(aimFov(this) * Math.PI / 360) / Math.tan(this.fov * Math.PI / 360);
     const sensitivity = !this.aiming ? 1
       : ratio * (optic === 'acog' ? input.acogScale : optic === 'sniper' ? input.sniperScale : 1);
     this.yaw += input.look.x * sensitivity;

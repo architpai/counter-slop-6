@@ -4,6 +4,7 @@ import { Audio } from '@/engine/audio';
 import { HudStore } from '@/engine/hud/store';
 import { Input } from '@/engine/input';
 import { World } from '@/engine/physics';
+import { aimFov } from '@/engine/player/camera';
 import { Player } from '@/engine/player/index';
 import type { Ctx } from '@/engine/types';
 
@@ -132,4 +133,19 @@ test('only Ctrl held asks before the tab closes', () => {
   expect(input.ctrlHeld).toBe(true);
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ControlLeft', ctrlKey: false }));
   expect(input.ctrlHeld).toBe(false);
+});
+
+test('the field of view is the player\'s own, and the motion setting stills what speed adds to it', () => {
+  const t = setup();
+  t.p.fov = 70;
+  t.p.motion = 0;
+  sprint(t); t.step(60);
+  expect(Math.abs(t.p.ctx.camera.fov - 70)).toBeLessThan(0.1);
+  t.p.motion = 1; t.step(60);
+  expect(t.p.ctx.camera.fov).toBeGreaterThan(72);
+  // A sight zooms as before, one that does not zoom keeps the player's view, and neither widens it.
+  expect(aimFov({ fov: 70, weapon: { isGun: true, adsFov: 38 } as never })).toBe(38);
+  expect(aimFov({ fov: 95, weapon: { isGun: true, adsFov: 82 } as never })).toBe(95);
+  expect(aimFov({ fov: 95, weapon: { isGun: false, adsFov: 82 } as never })).toBe(95);
+  expect(aimFov({ fov: 60, weapon: { isGun: true, adsFov: 68 } as never })).toBe(60);
 });

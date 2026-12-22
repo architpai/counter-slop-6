@@ -271,7 +271,7 @@ The renderer receives four intensities each frame:
 | flash | player's the player's flash intensity | Set to 0.35 on a perfect parry, 0.1 on a normal parry; decays with `damp(flashIntensity, 0, 10, dt)` |
 | slow | 1 if the frame's time scale < 1 (hit-stop or focus), else 0 | Binary |
 
-World light (`dusk`, `storm` and `outage`, each 0..1) multiplies `col` before the feedback below. A blackout is a cool, even dim (0.68, 0.77, 0.92) with no red and no pulse: red at the screen's edges is reserved for damage and low health. A blackout also reduces `dusk` by 15% and covers the sun less than full night does, so at midnight it is as readable as the night itself.
+World light (`dusk`, `storm` and `outage`, each 0..1) multiplies `col` before the feedback below. The brightness setting follows it as a gamma (100 % is exactly none), so it never dims a damage cue. A blackout is a cool, even dim (0.68, 0.77, 0.92) with no red and no pulse: red at the screen's edges is reserved for damage and low health. A blackout also reduces `dusk` by 15% and covers the sun less than full night does, so at midnight it is as readable as the night itself.
 
 Applied in this order to the composited colour `col`:
 

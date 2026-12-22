@@ -1,6 +1,6 @@
 import { firstPersonLegs } from './render/stride';
 import { Vector3 } from 'three';
-import { MIX_DEFAULTS, type Mix } from './hud/screens';
+import { BRIGHTNESS_RANGE, FOV_RANGE, MIX_DEFAULTS, type Mix } from './hud/screens';
 import { clamp, randInt, store, SKEY } from './util';
 import { installDistrict } from './game/district';
 import { installWeather } from './render/weather';
@@ -19,6 +19,7 @@ import { buildLevel, disposeLevel, validKey } from './level/index';
 import { figureTemplate } from './render/figure';
 import { EnemyManager } from './enemies/index';
 import { Player } from './player/index';
+import { HIP_FOV } from './player/camera';
 import { makeGameState } from './game/state';
 import { dailyChallenge } from './game/daily';
 import { scoreMultiplier } from './game/survival';
@@ -66,6 +67,10 @@ export interface Settings {
   /** The picked loadout. The player carries it from the next point `loadoutOpen` allows (`applyLoadout`). */
   loadout: WeaponKind[];
   invert: boolean;
+  /** Hip-fire vertical field of view, degrees. */
+  fov: number;
+  /** Percent; 100 leaves the picture alone. */
+  brightness: number;
 }
 
 /**
@@ -88,6 +93,8 @@ export interface App {
   loadLevel(arena: boolean, key?: unknown, force?: boolean): void;
   applyLook(): void;
   applyOptic(): void;
+  setFov(degrees: number): void;
+  setBrightness(percent: number): void;
   /** Set and save the blood level. */
   setGore(level: Gore): void;
   /**
@@ -198,6 +205,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     loadout: validLoadout(store.getStr(SKEY.LOADOUT, '').split(',')) ?? [...DEFAULT_LOADOUT],
     gore: (['off', 'reduced', 'full'] as const).find(level => level === store.getStr(SKEY.GORE, 'full')) ?? 'full',
     invert: store.getBool(SKEY.INVERT, false),
+    fov: clamp(Math.round(store.getNum(SKEY.FOV, HIP_FOV)), ...FOV_RANGE),
+    brightness: clamp(Math.round(store.getNum(SKEY.BRIGHTNESS, 100)), ...BRIGHTNESS_RANGE),
   };
 
   for (const key of Object.keys(settings.mix) as (keyof Mix)[]) {
@@ -350,6 +359,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   const legs = firstPersonLegs();
   scene.add(legs.root);
   player.motion = settings.mix.motion / 100;
+  player.fov = settings.fov;
   // The characters' programs compile and first draw at the menu, not with a wave's first spawns.
   const characters = figureTemplate();
   if (characters) renderer.prewarm(characters);
@@ -420,6 +430,16 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   }));
   effects.gore = GORE_SCALE[settings.gore];
   app.setGore = level => { settings.gore = level; store.set(SKEY.GORE, level); effects.gore = GORE_SCALE[level]; };
+  app.setFov = degrees => {
+    if (!Number.isFinite(degrees)) return;
+    settings.fov = player.fov = clamp(Math.round(degrees), ...FOV_RANGE);
+    store.set(SKEY.FOV, settings.fov);
+  };
+  app.setBrightness = percent => {
+    if (!Number.isFinite(percent)) return;
+    settings.brightness = clamp(Math.round(percent), ...BRIGHTNESS_RANGE);
+    store.set(SKEY.BRIGHTNESS, settings.brightness);
+  };
   app.setMusic = on => {
     settings.music = on; store.set(SKEY.MUSIC, on); audio.music(on);
   };
@@ -572,7 +592,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   const up = new Vector3(0, 1, 0);
   let roomCheck = 0;
   let lockTipT = 0.5, healT = 2, boardLatch = false;
-  const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0, dusk: 0, outage: 0, storm: 0 };
+  const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0, dusk: 0, outage: 0, storm: 0, gamma: 0 };
 
   function step(nowMs: number): void {
     const dt = Math.min(0.05, (nowMs - lastStep) / 1000);
@@ -703,6 +723,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     audio.setIntensity(clamp((enemies.alive + gs.queue.length + 2 * ctx.remotes.size) / 12, 0, 1) * (gs.intermission > 0 ? 0.25 : 1));
 
     fx.hurt = player.hurtFx; fx.flash = player.flashFx * settings.mix.flash / 100; fx.slow = scale < 1 ? 1 : 0;
+    fx.gamma = 100 / settings.brightness - 1;
     fx.lowHp = player.alive && player.hp < 30 ? 1 - player.hp / 30 : 0;
     // An online match plays on under its menu (`app.pause`): still live for the renderer.
     renderer.setLive(game.playing() && (!gs.menu || gs.mode === 'ffa'));

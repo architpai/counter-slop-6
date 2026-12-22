@@ -44,7 +44,7 @@ export function createUI(app: App): UiApi {
   const gfx = () => ({ choice: quality.choice, auto: quality.autoPreset, values: { ...quality.values }, fpsCounter: quality.fpsCounter,
     msaaSoft: ctx.renderer?.msaaDepthReadable ?? true });
   const look = () => ({ sens: settings.sens, touchSens: settings.touchSens, touch: ctx.input.usingTouch, acogSens: settings.acogSens, sniperSens: settings.sniperSens,
-    mix: settings.mix, invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: hud.key('confirm'), gfx: gfx() });
+    mix: settings.mix, fov: settings.fov, brightness: settings.brightness, invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: hud.key('confirm'), gfx: gfx() });
   /** A pick under way: `LOADOUT_SIZE` slots, some of them empty. Saved (`pickLoadout`) once full. */
   let draft: (WeaponKind | null)[] | null = null;
   const weapons = () => ({ optic: settings.optic, r4cOptic: settings.r4cOptic, choices: LOADOUT_CHOICES,
@@ -221,6 +221,8 @@ export function createUI(app: App): UiApi {
       ctx.audio.mix(mix.musicVolume, mix.effectsVolume, mix.ambience);
       if (ctx.player) ctx.player.motion = mix.motion / 100;
     },
+    fov: value => app.setFov(Number(value)),
+    brightness: value => app.setBrightness(Number(value)),
     upgrade: value => {
       if (gs.state === 'play' && !gs.menu && value && /^[012]$/.test(value)) app.solo.run.select(Number(value));
     },

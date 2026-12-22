@@ -11,6 +11,7 @@ import type {
   BoardModel, BoardRow, DeadModel, GfxModel, LobbyModel, LobbyPlayer, MainModel, MatchOnModel, MenuModel,
   OnlineInfo, OnlineModel, OverModel, PauseModel, PvpModel, ScreenView, UiAction, LookModel, WeaponSettingsModel,
 } from '@/engine/hud/screens';
+import { BRIGHTNESS_RANGE, FOV_RANGE } from '@/engine/hud/screens';
 import { ANTIALIAS_SPEC } from '@/engine/render/quality';
 import type { GfxValues, PresetChoice } from '@/engine/render/quality';
 
@@ -370,6 +371,18 @@ function Sensitivity({ act, label, value, onAction }: {
     <output>{readout}%</output></label>;
 }
 
+function ViewSlider({ act, label, value, range, readout, onAction }: {
+  act: 'fov' | 'brightness'; label: string; value: number; range: readonly [number, number]; readout: (value: number) => string; onAction: Act;
+}) {
+  const [level, setLevel] = useState(value);
+  return <label className="settings-row">{label}<input type="range" data-act={act} min={range[0]} max={range[1]} step={act === 'fov' ? 1 : 5}
+    value={level} style={fill(level, ...range)} aria-valuetext={readout(level)} onChange={event => {
+      setLevel(Number(event.target.value)); onAction(act, event.target.value, event.nativeEvent);
+    }} /><output>{readout(level)}</output></label>;
+}
+/** The width a vertical field of view covers on a 16:9 screen, which is how other shooters quote it. */
+const across = (vertical: number): string => `${Math.round(2 * Math.atan(Math.tan(vertical * Math.PI / 360) * 16 / 9) * 180 / Math.PI)}°`;
+
 const PRESET_NAMES: Record<PresetChoice, string> = {
   auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom',
 };
@@ -467,6 +480,11 @@ function Settings({ model, onAction }: { model: SettingsModel; onAction: Act }) 
           <Sensitivity act="sniperSens" label="Sniper sensitivity" value={model.sniperSens} key={`sniper-${model.sniperSens}`} onAction={onAction} />
           <p>Scoped settings are independent of look. 100% is the standard scoped speed.</p>
         </div>
+        {model.fov !== undefined && model.brightness !== undefined && <div className="sensitivity-settings">
+          <h3>View</h3>
+          <ViewSlider act="fov" label="Field of view" value={model.fov} range={FOV_RANGE} readout={across} onAction={onAction} />
+          <ViewSlider act="brightness" label="Brightness" value={model.brightness} range={BRIGHTNESS_RANGE} readout={value => `${value}%`} onAction={onAction} />
+        </div>}
         {/*
           Uncontrolled on purpose: toggling one does not make the engine redraw,
           so a controlled box would freeze at its old value. The key remounts it
@@ -478,7 +496,7 @@ function Settings({ model, onAction }: { model: SettingsModel; onAction: Act }) 
         {model.mix && <details className="sensitivity-settings graphics-advanced">
           <summary>Audio &amp; motion</summary>
           {([['musicVolume', 'Music volume'], ['effectsVolume', 'Effects volume'], ['ambience', 'Ambience'],
-            ['motion', 'Camera shake & roll'], ['flash', 'Screen flash']] as const).map(([key, label]) =>
+            ['motion', 'Camera motion'], ['flash', 'Screen flash']] as const).map(([key, label]) =>
             <MixControl key={key} setting={key} label={label} value={model.mix![key]} onAction={onAction} />)}
         </details>}
         <fieldset className="settings-row optic-picker gore-picker" aria-label="Blood">

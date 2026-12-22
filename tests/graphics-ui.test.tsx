@@ -28,6 +28,21 @@ const pause = (gfx: PauseModel['gfx']): PauseModel => ({
 });
 const device = { mobile: false, memory: null, cores: 8, gpu: '', maxTextureSize: 16384 };
 
+test('the View sliders report the picture the player gets', () => {
+  const onAction = vi.fn();
+  const gfx = { choice: 'auto' as const, auto: 'high' as const, values: { ...PRESET_VALUES.high }, fpsCounter: false };
+  render(<Screen view={{ kind: 'pause', model: { ...pause(gfx), fov: 82, brightness: 100 } }} pad={false} onAction={onAction} />);
+  click(host.querySelector<HTMLButtonElement>('.menu-nav button:nth-child(2)')!);
+  const slider = (act: string) => host.querySelector<HTMLInputElement>(`input[data-act="${act}"]`)!;
+  const readout = (act: string) => slider(act).parentElement!.querySelector('output')!.textContent;
+  // The default, quoted across the screen as other shooters do.
+  expect([readout('fov'), readout('brightness')]).toEqual(['114°', '100%']);
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  flushSync(() => { set.call(slider('fov'), '70'); slider('fov').dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(onAction).toHaveBeenLastCalledWith('fov', '70', expect.any(Event));
+  expect(readout('fov')).toBe('102°');
+});
+
 test('the Graphics section shows the presets, Auto with its pick, and the Advanced controls', () => {
   const onAction = vi.fn();
   const gfx = { choice: 'auto' as const, auto: 'high' as const, values: { ...PRESET_VALUES.high }, fpsCounter: false };

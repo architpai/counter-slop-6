@@ -32,8 +32,11 @@ export interface CameraState {
   shakeYaw: Spring;
 }
 
-/** Hip-fire vertical FOV. ADS look sensitivity scales against it. */
+/** Hip-fire vertical FOV until the player sets their own (hud/screens.ts `FOV_RANGE`). */
 export const HIP_FOV = 82;
+/** The FOV `p`'s weapon aims at. A sight that does not zoom (the holo, the sword's guard) keeps the player's own. */
+export const aimFov = (p: Pick<Player, 'fov' | 'weapon'>): number =>
+  p.weapon.isGun && p.weapon.adsFov < HIP_FOV ? Math.min(p.weapon.adsFov, p.fov) : p.fov;
 
 const target = new Vector3(0, 10, 0);
 const away = new Vector3();
@@ -142,9 +145,10 @@ export function updateCamera(p: Player, dt: number): void {
     'YXZ',
   );
   // The sword's guard does not zoom.
-  const targetFov = p.aiming && p.weapon.isGun ? p.weapon.adsFov
-    : HIP_FOV + clamp((p.speed - 7) / 16, 0, 1) * 8 + (p.sprinting ? 3 : 0)
-      + (p.sliding ? 4 : 0) + (p.grapple.mode === 'on' ? 3 : 0) + p.fovKick.value;
+  // Speed widens the view, less so with the motion setting down; zooming a sight in is never motion.
+  const targetFov = p.aiming && p.weapon.isGun ? aimFov(p)
+    : p.fov + motion * (clamp((p.speed - 7) / 16, 0, 1) * 8 + (p.sprinting ? 3 : 0)
+      + (p.sliding ? 4 : 0) + (p.grapple.mode === 'on' ? 3 : 0) + p.fovKick.value);
   const fov = damp(camera.fov, targetFov, p.aiming || (p.holdingSword && !!p.sword?.active) ? 16 : 8, dt);
   if (Math.abs(fov - camera.fov) > 0.01) {
     camera.fov = fov;
