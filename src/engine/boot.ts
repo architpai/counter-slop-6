@@ -7,7 +7,7 @@ import { installWeather } from './render/weather';
 import { installWindows } from './render/windows';
 import { beaconRing } from './render/beacon';
 import { Renderer } from './render/index';
-import { Benchmark, DynamicResolution, EFFECTS_SCALE, FrameLimiter, Quality, probeDevice, targetFrameMs } from './render/quality';
+import { Benchmark, DisplayRefresh, DynamicResolution, EFFECTS_SCALE, FrameLimiter, Quality, probeDevice, targetFrameMs } from './render/quality';
 import { World } from './physics';
 import { NavGrid, BOSS_CLEARANCE, BOSS_HEADROOM } from './nav';
 import { Audio } from './audio';
@@ -256,6 +256,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   const syncEffects = (): void => effects.setRealistic(renderer.fxContext());
   teardown.push(renderer.fx.subscribe(syncEffects));
   const dynamic = new DynamicResolution();
+  const refresh = new DisplayRefresh();
   const limiter = new FrameLimiter();
   let benchmark: Benchmark | null = null;
   /** Push the quality in force into the renderer, effects and frame pacing. Live, no reload. */
@@ -265,7 +266,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     effects.setDetail(EFFECTS_SCALE[values.effects]);
     syncEffects();
     limiter.fps = values.fpsTarget;
-    dynamic.configure(values.dynamicMin, targetFrameMs(values.fpsTarget));
+    // A 120 Hz display gets 120 when resolution can buy it, but only missing 60 offers a lower preset.
+    dynamic.configure(values.dynamicMin, targetFrameMs(values.fpsTarget, refresh.ms), targetFrameMs(values.fpsTarget));
     renderer.setDynamicScale(1);
     benchmark = quality.needsBenchmark ? new Benchmark() : null;
     if (!quality.fpsCounter) hud.setFps(null);
@@ -730,7 +732,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (watched) watched.visible = true;
   }
 
-  let lastFrame = 0, fpsFrames = 0, fpsMs = 0;
+  let lastFrame = 0, lastTick = 0, fpsFrames = 0, fpsMs = 0;
   /** Frame-time bookkeeping for the FPS counter, the menu benchmark and dynamic resolution. */
   function measure(frameMs: number): void {
     fpsFrames++; fpsMs += frameMs;
@@ -765,6 +767,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   function frame(nowMs: number): void {
     if (disposed) return;
     rafId = requestAnimationFrame(frame);
+    if (lastTick > 0 && refresh.add(nowMs - lastTick)) dynamic.retarget(targetFrameMs(quality.values.fpsTarget, refresh.ms));
+    lastTick = nowMs;
     // Streaming with the GPU `MAX_FRAMES_IN_FLIGHT` frames behind: queueing more only makes every upload wait longer (render/pacing.ts).
     if (renderer.gpuBehind || !limiter.ready(nowMs)) return;
     if (lastFrame > 0) measure(nowMs - lastFrame);
