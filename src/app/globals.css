@@ -232,7 +232,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .settings-general { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-width: 0; }
 .settings { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font: 400 17px/1.5 var(--font-body), system-ui, sans-serif; }
 .settings-row { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; margin: 4px 0; }
-.sensitivity-settings { flex-basis: 100%; max-width: 100%; }
+.sensitivity-settings { flex-basis: 100%; width: 443px; max-width: 100%; }
 .sensitivity-settings .settings-row { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(100px, 180px) 55px; text-align: left; }
 .sensitivity-settings p { margin: 10px 0 0; color: var(--fg-dim); font-size: 13px; }
 .weapons-section { width: 100%; text-align: left; }
