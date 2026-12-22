@@ -79,7 +79,7 @@ try {
   await tap('aim'); await wait(() => !window.__game.player.aiming);
   await tap('weapon'); assert.equal(await read(() => window.__game.player.wi), 1);
   await tap('weapon'); await tap('weapon'); await tap('weapon');
-  assert.equal(await read(() => window.__game.player.wi), 4);
+  assert.equal(await read(() => window.__game.player.wi), 1); // three weapons: round again
   fire = await center('fire');
   const pistol = await read(() => window.__game.player.weapon.mag);
   await finger('touchStart', 1, fire.x, fire.y);

@@ -125,7 +125,7 @@ try {
   await mobile.waitForFunction(() => window.__game?.input.usingTouch);
   await mobile.getByRole('button', { name: 'settings', exact: true }).tap();
   await mobile.getByText('Audio & motion', { exact: true }).tap();
-  await mobile.getByRole('slider', { name: 'Camera shake & roll' }).evaluate(el => {
+  await mobile.getByRole('slider', { name: 'Camera motion' }).evaluate(el => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '35');
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });

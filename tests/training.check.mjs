@@ -36,13 +36,13 @@ try {
   assert.equal(await page.locator('[data-act="sniperSens"]').inputValue(), '150');
   await page.screenshot({ path: `${out}/settings.png` });
   await slider('acogSens', 140); await slider('sniperSens', 170);
-  assert.equal(await page.locator('.optic-picker').count(), 0, 'scopes are no longer under general settings');
+  assert.equal(await page.locator('.optic-picker:not(.gore-picker)').count(), 0, 'scopes are no longer under general settings');
   await page.getByRole('button', { name: 'weapons', exact: true }).click();
   await optic('MP5', 'holo').click();
   assert.equal(await optic('R4-C', 'acog').getAttribute('aria-pressed'), 'true');
   await page.reload();
   await page.waitForFunction(() => window.__game?.live === 1);
-  assert.equal(await page.locator('.optic-picker').count(), 0, 'play page has no standalone optic picker');
+  assert.equal(await page.locator('.optic-picker:not(.gore-picker)').count(), 0, 'play page has no standalone optic picker');
   await page.getByRole('button', { name: 'weapons', exact: true }).click();
   assert.equal(await optic('MP5', 'holo').getAttribute('aria-pressed'), 'true');
   assert.equal(await optic('R4-C', 'acog').getAttribute('aria-pressed'), 'true');
