@@ -286,7 +286,7 @@ export class Player implements Target {
     this.recoilPitch.set(0);
     this.recoilYaw.set(0);
     this.hurtFx = this.flashFx = this.deathTime = 0;
-    this.crouching = this.sliding = this.dashLock = false;
+    this.crouching = this.sliding = this.dashLock = this.airCrouch = this.jumpRise = false;
     this.sinceDamage = 10;
     this.dashCd = 0;
     this.airJumps = AIR_JUMPS;
@@ -462,7 +462,7 @@ export class Player implements Target {
     if (this.executing || !validVector(dir) || !Number.isFinite(amount)) return;
     this.body.vel.addScaledVector(dir, amount);
     this.body.vel.y += amount * 0.5;
-    this.body.onGround = false;
+    this.body.onGround = this.jumpRise = false;
   }
 
   die(): void {

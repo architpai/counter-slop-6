@@ -28,7 +28,7 @@ const PAD: readonly (Action | null)[] = [
   'score', 'pause', 'sprint', 'grenade', 'grenade', 'mark', 'prevWeapon',
   'nextWeapon', null, 'confirm',
 ];
-const PREVENT: ReadonlySet<string> = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown']);
+const PREVENT: ReadonlySet<string> = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'AltLeft']);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 // Radial deadzone: scales the (x, y) vector so the dead zone is a circle, not a
 // per-axis notch (a per-axis zone clips diagonals early and shrinks the reachable
@@ -63,6 +63,10 @@ export class Input {
   #listeners: (() => void)[] = [];
   #keys = new Set<Action>();
   #mouse = new Set<Action>();
+  /** Went down since the last update: a tap that is up again before the frame still counts for one. */
+  #tapped = new Set<Action>();
+  /** The browser's Ctrl is down, so W, R or T next would be its shortcut. */
+  ctrlHeld = false;
   #current = new Set<Action>();
   #previous = new Set<Action>();
   #padCurrent = new Set<Action>();
@@ -136,7 +140,8 @@ export class Input {
       this.#setDevice('keyboard');
       if (this.#lockWanted && !this.locked) this.requestLock();
       const action = KEYS[e.code];
-      if (action) this.#keys.add(action);
+      if (action) { this.#keys.add(action); this.#tapped.add(action); }
+      this.ctrlHeld = e.ctrlKey;
       // An event without Shift must never leave sprint held, including Shift itself.
       if (!e.shiftKey) this.#keys.delete('sprint');
       if (PREVENT.has(e.code)) e.preventDefault();
@@ -144,6 +149,7 @@ export class Input {
     this.#listen(this.#win, 'keyup', e => {
       const action = KEYS[e.code];
       if (action) this.#keys.delete(action);
+      this.ctrlHeld = e.ctrlKey;
       if (!e.shiftKey) this.#keys.delete('sprint');
     });
     this.#listen(this.#win, 'mousedown', e => {
@@ -153,7 +159,7 @@ export class Input {
       if (editing(e.target) || editing(this.#doc.activeElement) || this.#menuTarget(e.target)) return;
       if (this.#lockWanted && !this.locked) this.requestLock();
       const action = MOUSE[e.button];
-      if (action) this.#mouse.add(action);
+      if (action) { this.#mouse.add(action); this.#tapped.add(action); }
       if (e.button === 1 || e.button === 3 || e.button === 4) e.preventDefault();
     });
     this.#listen(this.#win, 'mouseup', e => {
@@ -247,6 +253,8 @@ export class Input {
     this.clearTouch();
     this.#keys.clear();
     this.#mouse.clear();
+    this.#tapped.clear();
+    this.ctrlHeld = false;
     this.#dx = this.#dy = this.#wheel = this.#padHold = 0;
   }
 
@@ -260,6 +268,8 @@ export class Input {
     if (blocked) this.#clearRaw();
     for (const a of this.#keys) this.#current.add(a);
     for (const a of this.#mouse) this.#current.add(a);
+    for (const a of this.#tapped) this.#current.add(a);
+    this.#tapped.clear();
     if (this.#wheel) this.#current.add(this.#wheel > 0 ? 'nextWeapon' : 'prevWeapon');
     this.#wheel = 0;
     this.move.x = Number(this.down('right')) - Number(this.down('left'));

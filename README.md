@@ -51,7 +51,8 @@ Online rooms use protocol v5. Everyone should reload the game after updating.
 | Move / look / sprint | WASD / mouse / Shift | L stick / R stick / L3 |
 | Fire / aim | LMB / RMB | R2 / L2 |
 | Jump, wall jump | Space | ✕ / A |
-| Slide / air dash | C or Ctrl | ○ / B |
+| Slide, or hold in the air to slide on landing | C or Ctrl | ○ / B |
+| Air dash | X, Alt or Shift again in the air | ○ / B in the air |
 | Grapple | Q or E | L1 / LB |
 | Katana slash | F | R1 / RB |
 | Grenade (hold to throw further) | G | R3 or d-pad up |

@@ -553,6 +553,9 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     interruptTouch();
     if (net.active) app.ffa.leave('Connection closed when the page was interrupted. Join again to play online.');
   });
+  // Ctrl crouches, so a slide while running is Ctrl+W, which closes the tab on Windows and Linux. No page can block
+  // that, only ask first. Asked for that chord alone: closing the tab on purpose stays one click.
+  listen(window, 'beforeunload', e => { if (input.ctrlHeld && game.playing() && !gs.menu) e.preventDefault(); });
   const wake = (): void => { audio.init(); audio.resume(); };
   listen(window, 'pointerdown', wake);
   listen(window, 'keydown', wake);

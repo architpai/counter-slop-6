@@ -21,6 +21,10 @@ export interface MovementState {
   sliding: boolean;
   aiming: boolean;
   slideTime: number;
+  /** Crouch is held in the air: the landing goes straight into a slide. */
+  airCrouch: boolean;
+  /** Rising from a ground jump, which letting go of the key cuts short. */
+  jumpRise: boolean;
   coyote: number;
   jumpBuffer: number;
   wallJumpCd: number;
@@ -43,6 +47,12 @@ export const CROUCH_HEIGHT = 1.05;
 export const EYE_HEIGHT = 1.6;
 export const CROUCH_EYE = 0.88;
 export const JUMP_SPEED = 9.6;
+/** Gravity on the way up once the jump key is let go: a tap hops about a metre, a hold clears 1.7 m. */
+const SHORT_HOP = 2.1;
+/** What a slide builds up to, and what one started by a landing does: there the momentum is already the reward. */
+const SLIDE_SPEED = 12.8, LANDING_SLIDE = 11.6;
+/** Jumping out of a slide speeds you up to here at most, and only after a real slide, so hopping never builds speed for free. */
+const SLIDE_JUMP_SPEED = 13.6, SLIDE_JUMP_AFTER = 0.25;
 
 const point = new Vector3();
 const probe = new Vector3();
@@ -55,7 +65,7 @@ export function initMovement(p: Player): void {
   p.flatForward = new Vector3(0, 0, -1);
   p.wish = new Vector3();
   p.wallNormal = new Vector3();
-  p.sprinting = p.sprintToggle = p.crouching = p.sliding = p.aiming = false;
+  p.sprinting = p.sprintToggle = p.crouching = p.sliding = p.aiming = p.airCrouch = p.jumpRise = false;
   p.slideTime = p.coyote = p.jumpBuffer = p.wallJumpCd = p.mantleCd = p.dashCd = p.landGrace = p.airTime = 0;
   p.wallTouch = 9;
   p.airJumps = AIR_JUMPS;
@@ -81,8 +91,11 @@ export function updateMovement(p: Player, dt: number): void {
   // Firing drops out of the sprint: no full-speed hip-fire from the lowered pose. A sword slashes on the run.
   p.sprinting = p.sprintToggle && p.move.y > 0.1 && !p.crouching && !p.aiming && !(input.down('fire') && p.weapon.isGun);
   let speed = Math.hypot(v.x, v.z);
-  if (input.pressed('crouch') && b.onGround && speed > 6.3 && !p.sliding) {
-    const boost = clamp(12.8 - speed, 0, 4.5) * mobility;
+  const landed = p.airCrouch && input.down('crouch');
+  if ((landed || input.pressed('crouch')) && b.onGround && speed > 6.3 && !p.sliding) {
+    // Faster than a slide (a dash or a swing), a landing scrubs a little off, so held-crouch hops settle.
+    const boost = landed && speed > SLIDE_SPEED ? speed * -0.05
+      : clamp((landed ? LANDING_SLIDE : SLIDE_SPEED) - speed, 0, 4.5) * mobility;
     v.x *= (speed + boost) / speed;
     v.z *= (speed + boost) / speed;
     speed += boost;
@@ -96,6 +109,7 @@ export function updateMovement(p: Player, dt: number): void {
     p.slideTime += dt;
     if (!input.down('crouch') || speed < 3.5 || (!b.onGround && p.airTime > 0.35)) p.sliding = false;
   }
+  p.airCrouch = !b.onGround && input.down('crouch');
   let crouch = (input.down('crouch') && b.onGround) || p.sliding;
   if (!crouch && p.crouching) {
     b.height = STAND_HEIGHT;
@@ -150,9 +164,15 @@ export function updateMovement(p: Player, dt: number): void {
       v.y = p.launchReady ? 19 : JUMP_SPEED * mobility;
       b.onGround = false;
       p.airJumps = AIR_JUMPS;
+      // A touch button is a tap, so a thumb always gets the full jump.
+      p.jumpRise = !p.launchReady && !input.usingTouch;
       if (p.sliding) {
-        v.x *= 1.06;
-        v.z *= 1.06;
+        const now = Math.hypot(v.x, v.z);
+        if (p.slideTime > SLIDE_JUMP_AFTER && now > 0 && now < SLIDE_JUMP_SPEED) {
+          const boost = Math.min(now * 1.06, SLIDE_JUMP_SPEED) / now;
+          v.x *= boost;
+          v.z *= boost;
+        }
         p.sliding = false;
       }
       audio.jump();
@@ -160,6 +180,7 @@ export function updateMovement(p: Player, dt: number): void {
     } else if (p.wallTouch < 0.12 && p.wallJumpCd <= 0 && v.y < 7) {
       p.jumpBuffer = 0;
       p.wallJumpCd = 0.35;
+      p.jumpRise = false;
       v.x = p.wallNormal.x * 7.5 + v.x * 0.35 + p.flatForward.x * 2.5;
       v.z = p.wallNormal.z * 7.5 + v.z * 0.35 + p.flatForward.z * 2.5;
       v.y = 9.2;
@@ -180,9 +201,13 @@ export function updateMovement(p: Player, dt: number): void {
       effects.strokeBurst(point, TONE.PRIMARY, 9, 4.5, { life: 0.28, size: 0.028, gravity: -2 });
     }
   }
-  if ((input.pressed('dash') || input.pressed('crouch')) && !b.onGround && p.dashCd <= 0 && p.grapple.mode !== 'on') {
+  // On a keyboard crouch in the air is the slide to come, so the dash has X, Alt and a second tap of Shift.
+  // A pad and a thumb keep the one button for both: it dashes, and held on it slides from the landing.
+  const dash = input.pressed('dash') || input.pressed(input.usingGamepad || input.usingTouch ? 'crouch' : 'sprint');
+  if (dash && !b.onGround && p.dashCd <= 0 && p.grapple.mode !== 'on') {
     const dir = wishLen > 0 ? p.wish : p.flatForward;
     p.dashCd = 1.3;
+    p.jumpRise = false;
     const cur = v.x * dir.x + v.z * dir.z;
     const add = Math.max(cur + 6, 14) - cur;
     v.x += dir.x * add;
@@ -195,7 +220,9 @@ export function updateMovement(p: Player, dt: number): void {
     point.copy(p.center).addScaledVector(dir, -0.6);
     effects.strokeBurst(point, TONE.PRIMARY, 10, 5, { life: 0.25, size: 0.03 });
   }
-  v.y -= GRAVITY * p.gravityScale * (p.grapple.mode === 'on' ? 0.88 : 1) * dt;
+  if (v.y <= 0 || b.onGround || p.grapple.mode === 'on') p.jumpRise = false;
+  const hop = p.jumpRise && !input.down('jump') ? SHORT_HOP : 1;
+  v.y -= GRAVITY * hop * p.gravityScale * (p.grapple.mode === 'on' ? 0.88 : 1) * dt;
 }
 
 function accelerate(velocity: Vector3, wish: Vector3, amount: number, cap: number, acceleration: number): void {
@@ -223,6 +250,7 @@ export function integrateMovement(p: Player, dt: number): void {
         if (dy >= 0.5 && dy <= 2.4 && !world.overlapsAABB(lower, upper)) {
           b.vel.set(p.flatForward.x * 3.2, Math.min(11, Math.sqrt(52 * (dy + 0.45))), p.flatForward.z * 3.2);
           p.mantleCd = 0.7;
+          p.jumpRise = false;
           audio.mantle();
           p.landDip.kick(-2.5);
           p.kickFov(1.5);

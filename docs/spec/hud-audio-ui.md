@@ -316,7 +316,7 @@ The HUD stores which device was used last. The input module reports a device cha
 | jump | Space | ✕ |
 | sprint | Shift | L3 |
 | slide | C | ○ |
-| dash | C | ○ |
+| dash | X | ○ |
 | grapple | Q | L1 |
 | melee | F | R1 |
 | reload | R | □ |
@@ -341,7 +341,8 @@ The controls block is a two-column table (columns 46 px apart, left-aligned, 22 
 1. **WASD** move   **Mouse** look   **Shift** sprint
 2. **LMB** fire / slash   **RMB** aim down sights / block
 3. **Space** jump (again on a wall = wall jump)
-5. **C / Ctrl** slide on the ground · air dash in the air
+5. **C / Ctrl** slide · hold it in the air to slide as you land
+6. **X / Alt**, or **Shift** again in the air: dash
 6. **Q / E** grapple: tap to swing, hold to reel, jump to launch
 7. **F** quick katana slash   **R** reload   **M** music
 8. **G** grenade · hold it to throw further
