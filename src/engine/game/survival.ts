@@ -30,6 +30,9 @@ const pairs = [
 ] as const;
 const rare = (key: Upgrade) => key === 'pulse' || key === 'vault' || key === 'chain';
 
+/** Seconds a boss's blackout lasts: its waves have no power to restore, and a fight in the dark to the end wears thin. */
+export const BOSS_BLACKOUT = 25;
+
 /** The host owns the objectives and world events. Each player owns their upgrade choices. */
 export class Survival {
   readonly ranks = { reserve: 0, recovery: 0, dash: 0, rhythm: 0, boost: 0, pulse: 0, vault: 0, chain: 0 };
@@ -47,6 +50,8 @@ export class Survival {
   phase = 0;
   clock = 0;
   liftTime = 0;
+  /** What is left of a boss's blackout. Host only. */
+  private dark = 0;
   doors = 0;
   offer: Upgrade[] = [];
   daily: Daily | null = null;
@@ -70,7 +75,7 @@ export class Survival {
 
   reset(): void {
     this.cleared = this.bosses = this.seconds = this.streak = this.objectives = this.progress = 0;
-    this.phase = this.stage = this.clock = this.liftTime = this.doors = 0;
+    this.phase = this.stage = this.clock = this.liftTime = this.doors = this.dark = 0;
     this.contested = this.extracted = false;
     this.daily = this.results = null;
     this.site = -1;
@@ -113,7 +118,7 @@ export class Survival {
   clear(): void {
     this.cleared++;
     this.site = -1;
-    this.progress = this.phase = 0;
+    this.progress = this.phase = this.dark = 0;
     this.event = 'clear';
     const wave = this.app.gs.wave;
     if (wave % 5 === 0) this.bosses++;
@@ -154,7 +159,7 @@ export class Survival {
   start(wave: number): void {
     this.select(0);
     this.site = -1;
-    this.progress = this.stage = this.phase = 0;
+    this.progress = this.stage = this.phase = this.dark = 0;
     this.contested = false;
     const part = wave % 5;
     const random = this.random(wave, 1);
@@ -198,6 +203,11 @@ export class Survival {
       this.event === 'blackout' ? 'lift active' : '', cue].filter(Boolean).join(' · '), 3);
   }
 
+  announcePower(): void {
+    this.app.ctx.hud.message('POWER RESTORED', 'finish it', 2);
+    this.app.ctx.audio.waveClear();
+  }
+
   update(dt: number): void {
     const { ctx, gs } = this.app;
     const boss = gs.boss && ctx.enemies?.byId.get(gs.boss.id);
@@ -208,6 +218,7 @@ export class Survival {
         : boss.type === 'hitbox' || boss.type === 'ragequit' ? 'lockdown' : 'storm';
       const circuit = Math.max(0, Math.floor((gs.wave - 1) / (5 * BOSS_ORDER.length)));
       this.event = EVENTS[1 + (EVENTS.indexOf(first) - 1 + circuit) % (EVENTS.length - 1)]!;
+      if (this.event === 'blackout') this.dark = BOSS_BLACKOUT;
       // Dispatch once. A moving deck keeps its current trip and the usual obstruction checks.
       if (this.event === 'blackout' && this.liftTime === 0) this.liftTime = 0.01;
       // Change the next movement or special, preserving any telegraph already in progress.
@@ -222,6 +233,10 @@ export class Survival {
       gs.spawnT = Math.min(gs.spawnT, 0.5);
       this.announcePhase();
       ctx.audio.wave();
+    }
+    if (this.dark > 0 && (this.dark -= dt) <= 0 && this.event === 'blackout') {
+      this.event = 'clear';
+      this.announcePower();
     }
     const site = ctx.level.pickups[this.site];
     if (!site || this.progress >= 1) return;

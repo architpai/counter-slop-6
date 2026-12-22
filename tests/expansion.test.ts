@@ -8,6 +8,7 @@ import { specialThink } from '@/engine/enemies/specials';
 import { groundThink } from '@/engine/enemies/ai';
 import { RING, hasRingEscape } from '@/engine/enemies/hazards';
 import { mutationCount, nextSpawn, ROSTER } from '@/engine/enemies/progression';
+import { BOSS_BLACKOUT } from '@/engine/game/survival';
 import { createSolo } from '@/engine/game/solo';
 import { makeGameState } from '@/engine/game/state';
 import { createBreakables } from '@/engine/game/breakables';
@@ -84,6 +85,28 @@ test('roster keeps unlocking, six bosses repeat at 30 waves, mutation messages a
   solo.startWave(25); expect(gs.queue[0]).toBe('ragequit');
   solo.startWave(30); expect(gs.queue[0]).toBe('moderator');
   solo.startWave(35); expect(gs.queue[0]).toBe('boss');
+});
+
+test('a boss blackout ends by itself; a storm lasts the fight', () => {
+  const { solo, spawn, gs, ctx } = setup();
+  const halfway = (wave: number, type: EnemyKind) => {
+    solo.startWave(wave); gs.queue.length = 0; gs.spawnT = 1e9;
+    const boss = spawn(type, new Vector3(0, 0, -10));
+    gs.boss = boss; boss.hp = boss.maxHp * 0.4;
+    solo.run.update(1 / 60);
+    return solo.run.event;
+  };
+  expect(halfway(15, 'lagspike')).toBe('blackout');
+  for (let t = 0; t < BOSS_BLACKOUT - 1; t += 0.05) solo.run.update(0.05);
+  expect(solo.run.event).toBe('blackout');
+  for (let t = 0; t < 2; t += 0.05) solo.run.update(0.05);
+  expect(solo.run.event).toBe('clear');
+  expect(vi.mocked(ctx.hud.message).mock.lastCall?.[0]).toBe('POWER RESTORED');
+  // It comes back once, and the phase stays the second.
+  expect(solo.run.phase).toBe(2);
+  expect(halfway(5, 'boss')).toBe('storm');
+  for (let t = 0; t < 60; t += 0.05) solo.run.update(0.05);
+  expect(solo.run.event).toBe('storm');
 });
 
 test('capped draws are skipped once and deferred; carried/deployed sentries share reservations', () => {

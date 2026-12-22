@@ -34,7 +34,7 @@ A tactical survival shooter, allegedly. Runs in the browser, no install.
 
 - Each five-wave cycle has three optional objectives. Hold the relay on wave 2, collect both supply caches on wave 3, then restore power or defend a generator on wave 4. Finishing an objective clears the event and turns the ring green. Jump from it for extra height until the wave ends.
 - Step onto a striped lift to ride it up. Shutters open on approach and respond more slowly in lockdown. Sprint through wooden partitions and benches to clear a path for everyone. Damage persists until the run ends.
-- At half health, a boss changes behavior and affects the map. A storm opens the shutters, a blackout calls the freight lift, and a lockdown slows the doors. When the boss lineup repeats, the events rotate.
+- At half health, a boss changes behavior and affects the map. A storm opens the shutters, a blackout calls the freight lift for 25 seconds before the power comes back, and a lockdown slows the doors. When the boss lineup repeats, the events rotate.
 - In regular survival, enemies adapt to movement they saw in the previous wave. Watch the wave label for Split Squads, Wide Patrol or Close Pursuit. The director eases the pace when teammates go down. Daily runs skip these adjustments.
 - Look down to see your stance change as you move, crouch and slide. Listen for nearby footsteps on different surfaces and the motors on lifts and shutters.
 - After clearing waves 2 and 5 of each cycle, choose an upgrade for the rest of the run. Press 1, 2 or 3, use D-pad left, down or right, or tap a card. Skipping the break or letting time run out picks the first card. Each player chooses independently. Rare cards have one rank. Pair compatible upgrades to unlock Medic, Acrobat or Showtime.
