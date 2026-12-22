@@ -101,6 +101,7 @@ interface Debris {
   bounces: number; atRest: boolean; trailT: number;
   /** Called once it is gone (a figure's lent part, render/figure.ts `lend`). */
   gone: (() => void) | undefined;
+  pose?: (dt: number) => void;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -622,7 +623,7 @@ export class Effects {
    * removed, or at once when it is refused.
    */
   debris(mesh: THREE.Object3D, pos: THREE.Vector3, vel: THREE.Vector3, angVel: THREE.Vector3,
-    o: { life?: number; radius?: number; blood?: boolean; gone?: () => void } = {}): void {
+    o: { life?: number; radius?: number; blood?: boolean; gone?: () => void; pose?: (dt: number) => void } = {}): void {
     if (!mesh?.isObject3D || !finiteVector(pos) || !finiteVector(vel) || !finiteVector(angVel)
       || this._debris.some(d => d.mesh === mesh)) {
       o.gone?.();
@@ -634,7 +635,7 @@ export class Effects {
     mesh.traverse(child => { if ('isMesh' in child && child.isMesh) { child.castShadow = true; child.receiveShadow = false; } });
     const d = { mesh, pos: pos.clone(), vel: vel.clone(), angVel: angVel.clone(),
       scale: mesh.scale.clone(), life: finite(o.life, 10), radius: Math.max(0, finite(o.radius, 0.18)),
-      blood: o.blood === true, bounces: 0, atRest: false, trailT: 0, gone: o.gone };
+      blood: o.blood === true, bounces: 0, atRest: false, trailT: 0, gone: o.gone, pose: o.pose };
     this._debris.push(d);
     if (d.blood) this._bloodyGibs++;
   }
@@ -657,6 +658,13 @@ export class Effects {
   _stepDebris(index: number, dt: number): void {
     const d = this._debris[index];
     if (!d) return;
+    if (d.pose) {
+      // Articulated bodies own their transforms, but share the lifetime and disposal budget.
+      d.pose(dt);
+      d.life -= dt;
+      if (d.life <= 0) this._removeDebris(index);
+      return;
+    }
     if (!d.atRest) {
       previous.copy(d.pos);
       d.vel.y -= 20 * dt;

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { Vector3 } from 'three';
+import { World } from '@/engine/physics';
 import { Audio } from '@/engine/audio';
 
 // A silent Web Audio double checks scheduling without a speaker or user gesture.
@@ -36,6 +37,7 @@ class Node {
   frequency = new Param();
   Q = new Param();
   pan = new Param();
+  delayTime = new Param();
   threshold = new Param();
   ratio = new Param();
   constructor(kind: string) { this.kind = kind; }
@@ -79,6 +81,7 @@ class Context {
   createStereoPanner: (() => Node) | undefined = () => this.node('pan');
   constructor() { constructions++; this.destination = this.node('destination'); }
   node(kind: string) { const node = new Node(kind); this.nodes.push(node); return node; }
+  createDelay() { return this.node('delay'); }
   createGain() { return this.node('gain'); }
   createDynamicsCompressor() { return this.node('compressor'); }
   createBufferSource() { const node = new NoiseNode('noise'); this.nodes.push(node); return node; }
@@ -306,4 +309,48 @@ test('surface resonance, indoor reflections and independently muted ambience and
   expect(sources(ctx)).toHaveLength(4);
   a.environment('downtown', false);
   expect(sources(ctx)).toHaveLength(4);
+});
+
+test('nearby steps follow the floor material, pan, fade behind walls and share a voice limit', () => {
+  const a = new Audio(), world = new World();
+  a.init();
+  const ctx = a.ctx;
+  if (!(ctx instanceof Context)) throw new Error('the double was not installed');
+  world.addBox(new Vector3(-10,-1,-10), new Vector3(10,0,10), { material: 'painted-metal' });
+  world.addBox(new Vector3(-3,0,-1), new Vector3(-2,3,1));
+  world.finalize();
+  const eye = new Vector3(0,1.5,0);
+  a.setListener(eye, new Vector3(1,0,0));
+  const step = (x: number) => a.nearbyStep(world, new Vector3(x,0,0), eye, 1);
+  step(20);
+  expect(sources(ctx)).toHaveLength(0);
+  step(4); step(-4); step(4);
+  expect(sources(ctx).map(n => n.kind)).toEqual(['noise','tone','noise','tone']);
+  const [open, , blocked] = sources(ctx);
+  expect(peak(blocked!)[1]!).toBeLessThan(peak(open!)[1]! * 0.3);
+  expect(envelope(open!).connections[0]!.pan.value).toBeGreaterThan(0);
+  expect(envelope(blocked!).connections[0]!.pan.value).toBeLessThan(0);
+  ctx.currentTime += 0.11;
+  step(4);
+  expect(sources(ctx)).toHaveLength(6);
+  a.dispose();
+});
+
+test('shared room reflections and weather cues follow the listener and event', () => {
+  const a = new Audio();
+  a.init();
+  const ctx = a.ctx;
+  if (!(ctx instanceof Context)) throw new Error('the double was not installed');
+  const delays = ctx.nodes.filter(n => n.kind === 'delay');
+  expect(delays.map(n => n.delayTime.value)).toEqual([0.036, 0.079]);
+  a.environment('house', true, 'storm');
+  const room = ctx.nodes.find(n => n.gain.events.some(e => e[0] === 'target'))!;
+  expect(room.gain.events.at(-1)?.[1]).toBe(1);
+  expect(sources(ctx)).toHaveLength(2);
+  ctx.currentTime += 3;
+  a.environment('house', false, 'lockdown');
+  expect(room.gain.events.at(-1)?.[1]).toBe(0);
+  expect(sources(ctx).slice(2).map(n => n.kind)).toEqual(['noise', 'tone', 'tone']);
+  a.dispose();
+  expect(room.disconnected).toBe(true);
 });

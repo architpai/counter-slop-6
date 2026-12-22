@@ -1026,3 +1026,34 @@ test('boss phase changes once, and only the host can extract the team for the sh
   }
   expect(t.hub.dropped).toEqual([]);
 });
+
+test('a boss blackout calls a parked lift once and shares its trip with peers', () => {
+  const t = party(), { host, ann } = t;
+  host.settings.startWave = 15;
+  t.start();
+  host.gs.queue.length = 0;
+  const boss = host.enemies.spawn('lagspike', new Vector3(0, 0, -20));
+  boss.hp = boss.maxHp * 0.48;
+  t.run(0.45);
+  expect(ann.app.solo.run).toMatchObject({ phase: 2, event: 'blackout', liftTime: 0.01 });
+  host.app.solo.run.liftTime = 0;
+  t.run(0.45);
+  expect(ann.app.solo.run.liftTime).toBe(0);
+});
+
+test('the host shares a formation without changing the next wave roster', () => {
+  const t = party(), { host, ann } = t;
+  t.start();
+  const observer = host.enemies.spawn('grunt', new Vector3(0,0,5));
+  observer.target = host.player;
+  observer.state = 'hunt';
+  observer.hasLOS = host.player.body.onGround = true;
+  for (let i = 0; i < 30; i++) host.enemies.director.sample(0.2, [observer], [host.player], 1);
+  host.app.solo.startWave(2);
+  const queue = host.gs.queue.slice();
+  t.run(0.4);
+  expect(ann.app.coop.state?.label).toContain('SPLIT SQUADS');
+  expect(ann.enemies.director.formation).toBe('normal');
+  expect(host.gs.queue).toEqual(queue);
+  expect(t.hub.dropped).toEqual([]);
+});

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { TONE } from '../render/palette';
 import type { Target } from '../types';
+import { BOSS_ORDER } from '../enemies/types';
 import type { App } from '../boot';
 import { deal, EVENTS, leaderboard, stream, type Daily, type Objective, type Result, type WorldEvent } from './daily';
 import { stragglerMark } from './stragglers';
@@ -193,7 +194,8 @@ export class Survival {
     const cue = type === 'aimbot' ? 'reinforcements' : type === 'moderator' ? 'orbit reversed'
       : type === 'lagspike' ? 'incoming leap' : type === 'hitbox' ? 'watch for the shockwave'
       : type === 'ragequit' ? 'maximum rage' : 'faster pursuit';
-    this.app.ctx.hud.message('PHASE 2', this.event.toUpperCase() + ' · ' + cue, 3);
+    this.app.ctx.hud.message('PHASE 2', [this.event.toUpperCase(), this.event === 'storm' ? 'shutters open' :
+      this.event === 'blackout' ? 'lift active' : '', cue].filter(Boolean).join(' · '), 3);
   }
 
   update(dt: number): void {
@@ -201,8 +203,13 @@ export class Survival {
     const boss = gs.boss && ctx.enemies?.byId.get(gs.boss.id);
     if (boss?.alive && this.phase < 2 && boss.hp <= boss.maxHp * 0.5) {
       this.phase = 2;
-      this.event = boss.type === 'aimbot' || boss.type === 'lagspike' ? 'blackout'
+      // Rematches keep each boss's signature move and rotate the arena event each circuit.
+      const first = boss.type === 'aimbot' || boss.type === 'lagspike' ? 'blackout'
         : boss.type === 'hitbox' || boss.type === 'ragequit' ? 'lockdown' : 'storm';
+      const circuit = Math.max(0, Math.floor((gs.wave - 1) / (5 * BOSS_ORDER.length)));
+      this.event = EVENTS[1 + (EVENTS.indexOf(first) - 1 + circuit) % (EVENTS.length - 1)]!;
+      // Dispatch once. A moving deck keeps its current trip and the usual obstruction checks.
+      if (this.event === 'blackout' && this.liftTime === 0) this.liftTime = 0.01;
       // Change the next movement or special, preserving any telegraph already in progress.
       switch (boss.type) {
         case 'aimbot': boss.specialCd = 0; break;

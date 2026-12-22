@@ -22,7 +22,7 @@ export interface CameraState {
   stepOffset: number;
   bobPhase: number;
   bobAmt: number;
-  stepDistance: number;
+  stridePhase: number;
   bobX: number;
   bobY: number;
   /** Screen-shake noise clock, in noise cells. */
@@ -70,7 +70,7 @@ export function initCamera(p: Player): void {
   p.landDip = new Spring(170, 15);
   p.eyeHeight = EYE_HEIGHT;
   p.stepOffset = 0;
-  p.bobPhase = p.bobAmt = p.stepDistance = 0;
+  p.bobPhase = p.bobAmt = p.stridePhase = 0;
   p.bobX = p.bobY = 0;
   p.shakeT = 0;
   p.shakePitch = new Spring(300, 22);
@@ -86,9 +86,9 @@ export function updateBob(p: Player, dt: number): void {
   p.bobAmt = damp(p.bobAmt, moving ? clamp(speed / 7, 0.3, 1.4) : 0, 8, dt);
   if (moving) {
     p.bobPhase += dt * (7 + speed * 0.5);
-    p.stepDistance += speed * dt;
-    if (p.stepDistance > (p.sprinting ? 2.5 : 2)) {
-      p.stepDistance = 0;
+    const lastStep = Math.floor(p.stridePhase / Math.PI);
+    p.stridePhase += speed * dt * Math.PI / (p.sprinting ? 2.5 : 2);
+    if (Math.floor(p.stridePhase / Math.PI) !== lastStep) {
       underfoot.copy(p.body.pos).y += 0.25;
       const floor = p.ctx.world.raycast(underfoot, down, 0.85);
       const material = floor && surfaceAt(floor.box.data, floor.point, floor.normal).data?.material;

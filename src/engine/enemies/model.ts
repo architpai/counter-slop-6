@@ -6,7 +6,7 @@ import { freshFigure, staleFigure } from '../render/fresh';
 import { STILL, type MotionInput } from '../render/operator-motion';
 import type { Figure, FigureAnchorName, FigureAnchors, FigureParts, WeaponPropKind } from '../render/figure';
 import { clamp, damp, rand, wrapAngle } from '../util';
-import type { RayHit } from '../types';
+import type { RayHit, Ctx } from '../types';
 import type { EnemyType } from './types';
 import type { EnemyRecord } from './index';
 
@@ -66,6 +66,8 @@ export interface Death {
   tilt: number;
   /** Metres it sinks at the end: `SINK` (per scale), or less on a thin slab, where it shrinks the rest of the way. */
   sink: number;
+  /** Air between the starting pose and the landing surface. */
+  drop?: number;
   /** 0-1, from the enemy's id: which way it turns and how its limbs go. */
   seed: number;
   /** The pose at the kill (`killPose`), which the limbs leave as they fall, so nothing snaps on the kill frame. */
@@ -241,9 +243,10 @@ function drive(e: EnemyRecord, dt: number, speed: number): void {
   motion.update(dt, input);
 }
 
-export function animate(e: EnemyRecord, dt: number): void {
+export function animate(e: EnemyRecord, dt: number, ctx?: Ctx): void {
   const speed = Math.hypot(e.body.vel.x, e.body.vel.z);
   e.walkAmt = damp(e.walkAmt, clamp(speed / 4, 0, 1), 10, dt);
+  const lastPhase = e.phase;
   e.phase += (speed * 2.2 + (speed > 0.4 ? 3 : 0)) * dt;
   const s = Math.sin(e.phase), c = Math.cos(e.phase), w = e.walkAmt;
   const { payload, vent, core, ring } = e.nodes;
@@ -278,6 +281,13 @@ export function animate(e: EnemyRecord, dt: number): void {
   p.thighR.rotation.x = e.body.onGround ? -0.9 * s * w : 0.6;
   p.shinL.rotation.x = e.body.onGround ? Math.max(0, c) * 1.1 * w : 1;
   p.shinR.rotation.x = e.body.onGround ? Math.max(0, -c) * 1.1 * w : 0.5;
+  if (!blob && ctx && e.type !== 'turret') {
+    const near = ctx.player && ctx.player.body.pos.distanceToSquared(e.body.pos) < 22 ** 2;
+    if (near && ctx.player && e.body.onGround && speed > 1 && Math.floor(lastPhase / Math.PI + 0.5) !== Math.floor(e.phase / Math.PI + 0.5)) {
+      ctx.audio.nearbyStep(ctx.world, e.body.pos, ctx.player.eye, Math.min(1.25, speed * 0.14 * e.stats.scale));
+    }
+    p.torso.rotation.x += e.stride.pose(p, e.body, e.yaw, e.phase, dt, near ? ctx.world : undefined, false, false, e.stats.scale);
+  }
   p.upperL.rotation.set(-0.75 * s * w, 0, -0.08);
   p.upperR.rotation.set(0.75 * s * w, 0, 0.08);
   if (p.foreL) p.foreL.rotation.set(-0.2, 0, 0);
@@ -334,6 +344,14 @@ export function animate(e: EnemyRecord, dt: number): void {
     p.head.rotation.x = clamp(-Math.atan2(delta.y, Math.hypot(delta.x, delta.z)) * 0.8, -0.6, 0.6);
     p.head.rotation.z = s * 0.04 * w + (e.fuseT >= 0 ? Math.sin(30 * e.age) * 0.3 : 0);
   }
+  if (!blob && e.type !== 'turret' && e.flinch > 0.001) {
+    const impact = e.flinch * (e.flinchSide ?? 0);
+    p.torso.rotation.z -= 0.23 * impact;
+    p.torso.rotation.y += 0.17 * impact;
+    if (p.head !== p.torso && e.target) p.head.rotation.z -= impact * 0.22;
+    p.upperL.rotation.z -= Math.max(0, impact) * 0.33;
+    p.upperR.rotation.z -= Math.min(0, impact) * 0.33;
+  }
   drive(e, dt, speed);
 }
 
@@ -352,6 +370,8 @@ export function corpse(e: EnemyRecord, dt: number): void {
 
 const easeOut = (x: number, power: number): number => 1 - (1 - clamp(x, 0, 1)) ** power;
 
+type FallingFigure = Pick<EnemyRecord, 'root' | 'figure'> & { stats: Pick<EnemyType, 'scale' | 'kind'> };
+
 /** What `planDeath` casts against (physics.ts `World`). */
 export interface DeathRays {
   raycast(origin: Vector3, dir: Vector3, max: number): Pick<RayHit, 'dist' | 'box'> | null;
@@ -367,7 +387,7 @@ export interface DeathRays {
  * than the floor slab under it is thick. The seed comes from the id, so a
  * host and its mirrors pose the body alike.
  */
-export function planDeath(world: DeathRays, e: Pick<EnemyRecord, 'id' | 'yaw' | 'root' | 'stats' | 'figure'>, hit: Vector3, overkill: boolean): Death {
+export function planDeath(world: DeathRays, e: FallingFigure & { id: number; yaw: number }, hit: Vector3, overkill: boolean): Death {
   const scale = e.stats.scale, from = e.root.position.clone();
   const seed = (Math.imul(e.id, 0x9e3779b1) >>> 0) / 0x100000000, side = seed < 0.5 ? 1 : -1;
   const reach = (overkill ? 0.9 : 0.5) * Math.min(scale, 1.5), length = LYING * scale;
@@ -393,13 +413,14 @@ export function planDeath(world: DeathRays, e: Pick<EnemyRecord, 'id' | 'yaw' | 
   const slide = clamp(room - length, 0, reach);
   const tilt = Math.asin(clamp((room - slide) / length, 0, 1));
   // Under its feet and under its middle as it lies: a slab thinner than the sink would show the body below it.
-  let sink = SINK * scale;
+  let sink = SINK * scale, drop = Infinity;
   for (const along of [0, 0.5 * length * Math.sin(tilt)]) {
     _probe.copy(from).addScaledVector(dir, slide + along).setY(from.y + 0.5);
-    const floor = world.raycast(_probe, DOWN, 1.5);
+    const floor = world.raycast(_probe, DOWN, 64);
+    if (floor) drop = Math.min(drop, Math.max(0, floor.dist - 0.5));
     sink = Math.min(sink, floor ? Math.max(0, floor.box.max.y - floor.box.min.y - 0.05) : 0);
   }
-  return { dir, from, yaw: e.yaw, slide, tilt, sink, seed, pose: killPose(e.figure) };
+  return { dir, from, yaw: e.yaw, slide, tilt, sink, drop: Number.isFinite(drop) ? drop : 0, seed, pose: killPose(e.figure) };
 }
 
 /**
@@ -414,16 +435,21 @@ export function planDeath(world: DeathRays, e: Pick<EnemyRecord, 'id' | 'yaw' | 
  * of the way on a thin slab). A limb already torn off (debris owns it) is
  * left alone.
  */
-export function deathPose(e: Pick<EnemyRecord, 'root' | 'figure' | 'stats'>, death: Death, t: number): void {
+export function deathPose(e: FallingFigure, death: Death, t: number): void {
   staleFigure(e.root);
   const { root, stats } = e, scale = stats.scale, side = death.seed < 0.5 ? -1 : 1;
   const x = clamp(t / DEATH_FALL, 0, 1), knock = easeOut(t / DEATH_KNOCK, 2);
   const fall = x ** 1.6, limbs = easeOut(x, 2), buckle = Math.sin(Math.PI * x);
-  const settle = t > DEATH_FALL ? Math.sin(14 * (t - DEATH_FALL)) * Math.exp(-7 * (t - DEATH_FALL)) * 0.08 : 0;
+  const drop = death.drop ?? 0;
+  const contact = Math.max(0, t - Math.max(DEATH_FALL, Math.sqrt(drop / 12)));
+  const settle = Math.sin(14 * contact) * Math.exp(-7 * contact) * 0.08;
+  // A heavier landing gives the joints a second, shorter bounce after the trunk settles.
+  const rebound = Math.sin(death.tilt) * Math.sin(21 * contact) * Math.exp(-8 * contact);
   const angle = death.tilt * fall - settle;
   const sinking = easeOut((t - DEATH_SINK) / (DEATH_END - DEATH_SINK), 2);
   const size = Math.max(0.001, scale * (1 - (1 - death.sink / (SINK * scale)) * sinking));
   root.position.copy(death.from).addScaledVector(death.dir, death.slide * knock);
+  root.position.y -= Math.min(drop, 12 * t * t);
   // Lifted as it comes to lie, so its back lies on the floor, not in it (the feet stay down while it tips); then sunk away.
   root.position.y += 0.2 * size * Math.sin(Math.max(0, angle)) ** 6 - death.sink * sinking;
   _axis.crossVectors(_up, death.dir).normalize();
@@ -447,15 +473,15 @@ export function deathPose(e: Pick<EnemyRecord, 'root' | 'figure' | 'stats'>, dea
   };
   const rest = (name: DeathJoint, x: number, y: number, z: number) => pose(name, to(name, 0, x), to(name, 1, y), to(name, 2, z));
   rest('torso', 0.1, 0.15 * side, 0);
-  if (p.head !== p.torso) rest('head', 0.15, 0.5 * side, 0.1 * side);
+  if (p.head !== p.torso) rest('head', 0.15 + rebound * 0.24, 0.5 * side, 0.1 * side);
   // The gun hand's forearm stays almost straight, so the gun lies on the floor and sinks with the body.
   rest('upperL', 0.1, 0, -1.3 * spread);
   rest('upperR', 0.1 - 0.2 * death.seed, 0, 1.1 + 0.3 * (1 - death.seed));
-  rest('foreL', -0.7, 0, 0);
-  rest('foreR', -0.15, 0, 0);
+  rest('foreL', -0.7 - 0.5 * rebound, 0, 0);
+  rest('foreR', -0.15 - 0.31 * rebound, 0, 0);
   // The knees give and the thighs come forward on the way down, then straighten a little as it lies.
   const thighL = to('thighL', 0, -0.1 - 0.15 * death.seed) - 0.8 * buckle, thighR = to('thighR', 0, -0.25 + 0.15 * death.seed) - 0.8 * buckle;
-  const shinL = to('shinL', 0, 0.3) + 1.4 * buckle, shinR = to('shinR', 0, 0.2 + 0.3 * death.seed) + 1.4 * buckle;
+  const shinL = to('shinL', 0, 0.3) + 1.4 * buckle + 0.26 * rebound, shinR = to('shinR', 0, 0.2 + 0.3 * death.seed) + 1.4 * buckle + 0.26 * rebound;
   pose('thighL', thighL, to('thighL', 1, 0), to('thighL', 2, -0.15));
   pose('thighR', thighR, to('thighR', 1, 0), to('thighR', 2, 0.15));
   pose('shinL', shinL, to('shinL', 1, 0), to('shinL', 2, 0));

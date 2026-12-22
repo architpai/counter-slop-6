@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'vitest';
 import { Box3, Mesh, Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { World } from '@/engine/physics';
 import { encodeState, RemotePlayer } from '@/engine/players';
 import { usePropSource } from '@/engine/render/figure';
 import type { Ctx, Enemy, Player } from '@/engine/types';
@@ -21,7 +22,7 @@ const scene = new Scene();
 // Only the `Ctx` members `RemotePlayer` reaches for. A real one needs a WebGL
 // renderer, a net peer and a level, none of which this check exercises.
 const ctx = {
-  scene, camera: new PerspectiveCamera(), player: { eye: new Vector3(5, 2, 6) },
+  scene, world: new World(), camera: new PerspectiveCamera(), player: { eye: new Vector3(5, 2, 6) },
   effects: {
     tracer: (from: Vector3, to: Vector3, tone?: number, thick?: number, life?: number) =>
       calls.tracers.push({ from: from.clone(), to: to.clone(), tone, thick, life }),
@@ -34,7 +35,7 @@ const ctx = {
     },
     blood: () => calls.blood++, bloodPool: () => calls.pools++,
   },
-  audio: { remoteShot: (kind: string) => calls.sounds.push(kind) },
+  audio: { nearbyStep() {}, remoteShot: (kind: string) => calls.sounds.push(kind) },
 } as unknown as Ctx;
 
 const player = {
@@ -228,6 +229,14 @@ test('death, ragdoll and respawn', () => {
     'Overkill transfers head and body to debris with blood.');
   assert(remote.hits.every(hit => hit.obj.position.y === -100), 'Ragdoll parks every hit sphere.');
   assert(remote._tag === null && !remote._rope.visible && !remote._hookMesh.visible, 'Ragdoll releases the tag and hides grapple objects.');
+  const fallen = calls.debris.at(-1)!;
+  const { pose } = fallen.options as { pose(dt: number): void };
+  const start = fallen.mesh.position.clone();
+  pose(0);
+  expect(fallen.mesh.position.equals(start)).toBe(true);
+  pose(1);
+  expect(fallen.mesh.position.z).toBeLessThan(start.z);
+  expect(fallen.mesh.getWorldDirection(new Vector3()).y).toBeGreaterThan(0.98);
   const debrisCount = calls.debris.length;
   remote.ragdoll(null, true);
   assert(calls.debris.length === debrisCount, 'Ragdoll happens once per life.');

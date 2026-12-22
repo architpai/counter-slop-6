@@ -184,13 +184,14 @@ export function installDistrict(scene: THREE.Scene, world: World, level: Level) 
           Math.abs(pos.z-c) < halfW+(side ? w/2 : range));
         const lock = run.event === 'lockdown';
         if (!mirror) {
-          if (near(lock ? 0.8 : 3.2)) gate.wait = 1.25;
+          if ((run.phase === 2 && run.event === 'storm') || near(lock ? 0.8 : 3.2)) gate.wait = 1.25;
           else gate.wait = Math.max(0,gate.wait-dt);
           if (gate.wait > 0) run.doors |= 1 << i;
           else run.doors &= ~(1 << i);
         }
         // A delayed host packet cannot close a panel through a player.
         const open = !!(run.doors & (1 << i)) || near(0.3);
+        if (open && gate.amount === 0) ctx.audio.machinery(gate.panel.position, false);
         gate.amount = clamp(gate.amount + dt * (open ? lock ? 0.65 : 3.5 : -1.4),0,1);
         gate.box.min.y = gate.panel.position.y = b + gate.amount * (h-0.09);
         gate.panel.scale.y = (b+h-gate.panel.position.y)/h;
@@ -199,7 +200,7 @@ export function installDistrict(scene: THREE.Scene, world: World, level: Level) 
       // Only Y changes. The world's spatial hash indexes X/Z, so no rebuild per frame.
       const over = ({pos,halfW}: Target['body']) => Math.abs(pos.x-x) < 1.35+halfW && Math.abs(pos.z-z) < 1.35+halfW;
       const riding = (b: Target['body']) => over(b) && Math.abs(b.pos.y-deck.max.y) < 0.065 && b.vel.y <= 0;
-      // Park at street level until someone boards. Only the host dispatches a lift.
+      // Only the host dispatches a lift, on boarding or at the start of a boss blackout.
       const moving = run.liftTime > 0 || (!mirror && bodies.some(riding));
       const t = moving ? Math.min(14, run.liftTime + dt) : 0;
       const target = y + 0.22 + (stop-y-0.22) * (smoothstep(1,6,t)-smoothstep(9,14,t));
@@ -208,6 +209,7 @@ export function installDistrict(scene: THREE.Scene, world: World, level: Level) 
         ? b.pos.y < deck.min.y && b.pos.y + b.height > deck.min.y + dy
         : b.pos.y >= deck.max.y && b.pos.y < deck.max.y + dy));
       if (!blocked) {
+        if ((run.liftTime < 1 && t >= 1) || (run.liftTime < 6 && t >= 6)) ctx.audio.machinery(lift.position, true);
         run.liftTime = t >= 14 ? 0 : t;
         for (const b of bodies) if (riding(b) && (b === ctx.player?.body || b instanceof Body)) b.pos.y += dy;
         deck.max.y += dy; deck.min.y += dy; lift.position.y = deck.max.y;

@@ -1,3 +1,5 @@
+import { DEATH_END, deathPose, planDeath } from './enemies/model';
+import { Stride } from './render/stride';
 import { Mesh, Object3D, Vector3 } from 'three';
 import { alignSegment, clamp, damp, rand, round1, round2, wrapAngle } from './util';
 import { makeFigure, makeNameTag, cylGeo, sphereGeo, surfMat, TONE, TONE_HEX } from './render/index';
@@ -45,7 +47,6 @@ type ValidState = readonly [number, number, number, number, number, number, numb
 
 const HIT_RADII: Record<HitJoint, number> = { head: 0.195, torso: 0.33, hips: 0.20, armL: 0.11, armR: 0.11,
   foreL: 0.10, foreR: 0.10, legL: 0.13, legR: 0.13, shinL: 0.11, shinR: 0.11 };
-const LIMBS: readonly (keyof RemoteJoints)[] = ['upperL', 'upperR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR'];
 /** A shot's flash on the shooter's figure, in seconds (its hit tint, V15). */
 const FLASH_TIME = 0.08;
 const toneHex = (tone: number): number => TONE_HEX[tone] ?? TONE_HEX[TONE.HOSTILE];
@@ -139,6 +140,7 @@ export class RemotePlayer implements Target {
   private breathTime = 0;
   _walk: number;
   /** What a worn operator's clips are told each step (R7), reused. */
+  private stride = new Stride();
   readonly _motion: MotionInput = { ...STILL, still: false };
   _flashT: number;
   /** The weapon it holds; null before its figure has one. */
@@ -285,6 +287,7 @@ export class RemotePlayer implements Target {
     else this.body.vel.set(0, 0, 0);
     if (this.grappling) this.hook.set(num(arr[11]), num(arr[12]), num(arr[13]));
     if (alive && !this._figure) {
+      this.stride = new Stride();
       this._buildFigure();
       this._a = null;
       this.body.pos.copy(p);
@@ -365,13 +368,13 @@ export class RemotePlayer implements Target {
     root.rotation.x = damp(root.rotation.x, 0, 8, dt);
     const sp = Math.hypot(this.body.vel.x, this.body.vel.z);
     this._walk = damp(this._walk, clamp(sp / 4, 0, 1), 10, dt);
+    const lastPhase = this._phase;
     this._phase += dt * (sp * 2.2 + (sp > 0.4 ? 3 : 0));
     const s = Math.sin(this._phase), c = Math.cos(this._phase), w = this._walk;
-    p.hips.position.y = (this.crouching ? 0.55 : 0.86) + Math.abs(c) * 0.07 * w;
-    p.thighL.rotation.x = this.body.onGround ? s * 0.9 * w : -0.5;
-    p.thighR.rotation.x = this.body.onGround ? -s * 0.9 * w : 0.6;
-    p.shinL.rotation.x = this.body.onGround ? Math.max(0, c) * 1.1 * w : 1.0;
-    p.shinR.rotation.x = this.body.onGround ? Math.max(0, -c) * 1.1 * w : 0.5;
+    if (this.body.onGround && sp > 1 && !this.sliding && Math.floor(lastPhase / Math.PI + 0.5) !== Math.floor(this._phase / Math.PI + 0.5)) {
+      this._ctx.audio.nearbyStep(this._ctx.world, this.body.pos, this._ctx.camera.position, this.crouching ? 0.24 : 0.68);
+    }
+    const landing = this.stride.pose(p, this.body, root.rotation.y, this._phase, dt, this._ctx.world, this.crouching, this.sliding);
     const blade = this.melee;
     const aim = blade ? 0 : this.aiming ? 1 : sp > 6.5 ? 0.8 : 0.95;
     const look = clamp(this._pitch, -1.1, 1.1);
@@ -398,7 +401,7 @@ export class RemotePlayer implements Target {
     this.breathTime += dt * 2.4;
     const breath = Math.sin(this.breathTime) * (1 - w) * 0.015;
     const lean = clamp(this.body.vel.x * Math.cos(this._yaw) - this.body.vel.z * Math.sin(this._yaw), -7, 7);
-    p.torso.rotation.set(-0.2 * w + (this.sliding ? 0.5 : 0) + (this.crouching ? 0.25 : 0) + breath,
+    p.torso.rotation.set(0.13 * w + (this.sliding ? -0.45 : 0) + (this.crouching ? 0.25 : 0) + breath + landing,
       -0.3 * aim + s * 0.07 * w, lean * 0.012 + c * 0.028 * w);
     p.head.rotation.x = clamp(-this._pitch, -0.7, 0.7) * 0.7;
     // A worn operator's clips (R7): the figure's +x is the player's left, as the root turns half round.
@@ -484,14 +487,18 @@ export class RemotePlayer implements Target {
       detach('head', new Vector3(rand(-2, 2), 3, rand(-2, 2)), 0.25);
       if (rand() < 0.5) detach(rand() < 0.5 ? 'upperL' : 'upperR', new Vector3(rand(-3, 3), 2, rand(-3, 3)), 0.12);
     }
-    for (const part of LIMBS) {
-      parts[part].rotation.x = rand(-1.2, 1.2);
-      parts[part].rotation.z = rand(-0.6, 0.6);
-    }
-    const vel = d.clone().multiplyScalar(rand(5, 8)).addScaledVector(this.body.vel, 0.4);
-    vel.y += rand(3.5, 5.5);
-    effects.debris(figure.root, this.body.pos.clone(), vel, new Vector3(rand(-4.5, 4.5), rand(-3, 3), rand(-4.5, 4.5)),
-      { radius: 0.55, blood: true, life: 8, gone: figure.lend(figure.root) });
+    const fallen = { figure, root: figure.root, stats: { kind: 'humanoid' as const, scale: 1 },
+      id: this._id.split('').reduce((n, ch) => Math.imul(31, n) + ch.charCodeAt(0), 0), yaw: figure.root.rotation.y };
+    const fall = planDeath(this._ctx.world, fallen, d, over);
+    let age = 0;
+    effects.debris(figure.root, fall.from, new Vector3(), new Vector3(), {
+      life: DEATH_END, gone: figure.lend(figure.root),
+      pose(dt) {
+        age += dt;
+        if (figure.rig?.worn) figure.rig.motion.update(dt, STILL);
+        deathPose(fallen, fall, age);
+      },
+    });
     effects.blood(this.center, d, 1.3);
     effects.bloodPool(this.body.pos, rand(1.2, 1.8));
     // The debris owns the body now; the figure lets go of the rest (its props' source).

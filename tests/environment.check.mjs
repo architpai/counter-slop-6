@@ -55,10 +55,38 @@ try {
     await page.waitForFunction(map => window.__game.level.key === map && window.__game.gs.time > 0.2, key);
     assert.deepEqual(await read(), [key,count,count,count ? 1 : 0,1]);
   }
+  // The first boss opens every shutter. The same boss on the next circuit calls the lift.
+  const phaseTwo = wave => page.evaluate(wave => {
+    const g = window.__game;
+    g.jumpToWave(wave);
+    g.gs.spawnT = 100;
+    const boss = g.enemies.spawn('boss', g.level.playerStart.clone().set(0,0,-20));
+    boss.hp = boss.maxHp / 2;
+    return g.ctx.scene.getObjectByName('Freight lift').position.y;
+  }, wave);
+  await phaseTwo(5);
+  await page.waitForFunction(() => {
+    const panels = window.__game.world.boxes.filter(b => b.data.tag === 'shutter');
+    return panels.length === 2 && panels.every(b => b.min.y > 2.5);
+  });
+  const bottom = await phaseTwo(35);
+  await page.waitForFunction(y => window.__game.ctx.scene.getObjectByName('Freight lift').position.y > y + 0.5, bottom);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.jumpToWave(1);
+    g.gs.spawnT = 100;
+    g.player.pitch = -1.43;
+  });
+  await page.waitForFunction(() => window.__game.ctx.scene.getObjectByName('First person legs')?.visible);
+  await page.keyboard.down('ControlLeft');
+  await page.waitForFunction(() => window.__game.player.crouching);
+  await page.keyboard.up('ControlLeft');
+  await page.evaluate(() => { window.__game.player.pitch = 0; });
+  await page.waitForFunction(() => !window.__game.ctx.scene.getObjectByName('First person legs').visible);
   await page.evaluate(() => window.__game.beginTraining());
   assert.deepEqual(await read(), ['training',0,0,0,0]);
   assert.deepEqual(errors, []);
-  console.log('Passed window contact, break, restart, preset change, four map switches and training cleanup');
+  console.log('Passed window contact, break, restart, preset change, four maps, boss rematch events, first-person stance and training cleanup');
 } finally {
   await browser.close();
   server.close();

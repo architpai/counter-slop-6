@@ -969,6 +969,15 @@ export class OperatorBody {
         bone.quaternion.multiply(_q.setFromAxisAngle(_up, name.endsWith('F') === name.includes('wingL') ? motion.spin : -motion.spin));
       } else if (clips && motion.group !== 'drone') {
         bone.quaternion.multiply(motion.delta(clips, name, _q));
+        if (motion.grounded && (name === 'footL' || name === 'footR')) {
+          // Counter-rotate a planted boot. Blend back to the authored toe roll in the swing.
+          const shin = bone.parent!, thigh = shin.parent!;
+          const swing = Math.cos(motion.cycle * 2 * Math.PI) * (name === 'footL' ? 1 : -1);
+          const w = motion.weights;
+          const plant = 1 - Math.max(0, swing) * Math.min(1, w.walk + w.run + w.strafeL + w.strafeR);
+          _q.multiplyQuaternions(thigh.quaternion, shin.quaternion).invert();
+          bone.quaternion.slerp(_q, plant);
+        }
       }
     }
     if (motion.group === 'humanoid' && this.#prop && (motion.carry === 'long' || motion.carry === 'pistol') && motion.aim > 0.02) this.#reach(motion);

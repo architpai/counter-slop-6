@@ -293,6 +293,13 @@ test('bones follow the pivots and the clips, a torn-off limb takes a rigid copy,
     assets.frame(camera);
     expect(bone('thighL').quaternion.angleTo(figure.parts.thighL!.quaternion)).toBeLessThan(0.3);
     expect(bone('hips').position.y).toBeCloseTo(0.8);
+    // The procedural crouch is already on the pivots. Plant the boot without bending twice.
+    figure.parts.shinL!.rotation.x = 1.4;
+    rig.motion.update(1, { speed: 0, phase: 0, lateral: 0, aim: 0, carry: 'long', onGround: true, crouch: true, flinch: 0, melee: null });
+    assets.frame(camera);
+    expect(bone('shinL').quaternion.angleTo(figure.parts.shinL!.quaternion)).toBeLessThan(0.01);
+    const sole = bone('thighL').quaternion.clone().multiply(bone('shinL').quaternion).multiply(bone('footL').quaternion);
+    expect(sole.angleTo(new Quaternion())).toBeLessThan(0.01);
     // The prop sits in the operator's hand, the muzzle tip stays on the pivots.
     const prop = rig.prop()!;
     expect(prop.parent?.parent?.name).toBe('foreR');

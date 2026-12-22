@@ -143,6 +143,8 @@ export class OperatorMotion {
   readonly group: ClipGroup;
   readonly weights: Record<LoopClip, number> = { idle: 1, walk: 0, run: 0, strafeL: 0, strafeR: 0, crouch: 0, aim: 0 };
   /** Loop clocks: seconds into `idle`, and the stride's share of a cycle for the others. */
+  /** A live humanoid has already solved its thighs and knees on the game pivots. */
+  grounded = false;
   idleTime = 0;
   cycle = 0;
   /** One-shots in flight: seconds in (or the melee's progress), and each one's weight. */
@@ -172,6 +174,7 @@ export class OperatorMotion {
     // Ease towards the new weights over about a tenth of a second, the same at any frame rate.
     const k = 1 - Math.exp(-dt / 0.09);
     for (const name of LOOPS) this.weights[name] += (target[name] - this.weights[name]) * k;
+    this.grounded = this.group === 'humanoid' && !input.still && input.onGround;
     this.idleTime += dt;
     this.carry = input.carry;
     this.aim += ((input.still ? 0 : input.aim) - this.aim) * k;
@@ -206,6 +209,8 @@ export class OperatorMotion {
   delta(library: ClipLibrary, bone: string, out: THREE.Quaternion): THREE.Quaternion {
     out.identity();
     for (const name of LOOPS) {
+      // Apply the crouch to the upper body only. The stride solver already bent the legs.
+      if (name === 'crouch' && (bone.startsWith('thigh') || bone.startsWith('shin') || bone.startsWith('foot'))) continue;
       const weight = this.weights[name];
       if (weight < 0.01) continue;
       const clip = library.get(this.group, name);

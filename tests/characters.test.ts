@@ -466,3 +466,22 @@ test('the menu warm-up covers every character program: none links once enemies s
     canvas.remove();
   }
 }, 420_000);
+
+test('an airborne body descends to the floor and settles after contact', () => {
+  const world = new World(), e = record();
+  world.addBox(new Vector3(-20, -1, -20), new Vector3(20, 0, 20));
+  world.finalize();
+  e.root.position.y = 12;
+  const fall = planDeath(world, { ...e, id: 7, yaw: 0 }, new Vector3(0,0,1), false);
+  deathPose(e, fall, 0);
+  expect(e.root.position.y).toBe(12);
+  deathPose(e, fall, 0.5);
+  expect(e.root.position.y).toBeGreaterThan(8.9);
+  deathPose(e, fall, 1);
+  const elbow = e.figure.parts.foreL!.rotation.x;
+  deathPose(e, fall, 1.06);
+  expect(e.figure.parts.foreL!.rotation.x).toBeLessThan(elbow);
+  deathPose(e, fall, 2.4);
+  expect(e.root.position.y).toBeCloseTo(0.2);
+  e.figure.dispose();
+});

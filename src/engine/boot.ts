@@ -1,3 +1,4 @@
+import { firstPersonLegs } from './render/stride';
 import { Vector3 } from 'three';
 import { MIX_DEFAULTS, type Mix } from './hud/screens';
 import { clamp, randInt, store, SKEY } from './util';
@@ -344,6 +345,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   // ---- actors 10
   const enemies = ctx.enemies = new EnemyManager(ctx);
   const player = ctx.player = new Player(ctx);
+  const legs = firstPersonLegs();
+  scene.add(legs.root);
   player.motion = settings.mix.motion / 100;
   // The characters' programs compile and first draw at the menu, not with a wave's first spawns.
   const characters = figureTemplate();
@@ -422,6 +425,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (ctx.level.breakables.some(b => !b.alive && b.kind !== 'window')) loadLevel(loadedArena, loadedKey, true);
     else restoreWindows(panes, world);
     district?.reset();
+    legs.reset();
     app.solo.run.reset();
     enemies.clear(); enemies.mirror = false; effects.clear(); app.pickups.clear();
     // Co-op is PvE: it keeps the solo health values.
@@ -662,7 +666,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     roomCheck -= dt;
     if (gs.state === 'play' && !gs.menu && roomCheck <= 0) {
       roomCheck = 0.35;
-      audio.environment(ctx.level.key, !!world.raycast(player.eye, up, 9));
+      audio.environment(ctx.level.key, !!world.raycast(player.eye, up, 9), run.event);
     }
 
     const w = player.weapon;
@@ -717,6 +721,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     renderer.outage = fx.outage;
     windows?.update(gs.time, renderer.exposure, game.playing());
     renderer.relaySignal = run.progress;
+    legs.root.visible = gs.state === 'play' && !gs.menu && player.alive && !player.watched && camera.rotation.x < -0.32;
+    if (gs.state === 'play' && player.alive) {
+      legs.update(player.body, player.yaw, player.stridePhase - Math.PI / 2, sdt, world, player.crouching, player.sliding);
+    }
     renderer.render(gs.time, fx);
     if (watched) watched.visible = true;
   }
@@ -788,6 +796,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     disposeLevel(scene, ctx.level);
     world.clear();
     hud.dispose();
+    legs.root.removeFromParent();
     ring.dispose();
     district?.dispose(); weather?.dispose(); windows?.dispose();
     renderer.dispose();

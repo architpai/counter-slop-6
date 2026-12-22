@@ -91,7 +91,7 @@ def humanoid_pieces(kind, spec, rest):
         # The narrow trims sample the existing fabric and metal swatches. The
         # two densest layouts keep their own cuffs and panels within 26k faces.
         if kind not in ('shield', 'breacher'):
-            for obj, bone, zone in Gr.tailoring(kind, vest, spec.get('knees')):
+            for obj, bone, zone in Gr.tailoring(kind, vest, spec.get('knees'), spec.get('cargo')):
                 out.append(Piece(obj, bone, zone, 'tailoring', swatch=obj.data.materials[0].name))
         if spec.get('radio'):
             add(Gr.radio(-1), 'vest', 'radio')

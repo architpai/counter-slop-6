@@ -70,6 +70,16 @@ export function approachPoint(m: EnemyManager, e: EnemyRecord, target: Vector3, 
     }
     e.slotAngle = bestA;
     e.slotRadius = ['blade', 'bomb'].includes(e.stats.weapon) ? rand(2, 4.5) : rand(7, 13);
+    if (e.type === 'grunt') {
+      const formation = m.director.formation;
+      if (formation === 'split') {
+        // Keep a squad's three slots on different sides of the same point.
+        const base = Math.atan2(target.z - e.body.pos.z, target.x - e.body.pos.x);
+        e.slotAngle = base + Math.PI + (e.role === 'runner' ? 1.45 : e.role === 'roamer' ? -1.45 : 0);
+      }
+      const radius = e.role === 'runner' ? 5 : e.role === 'anchor' ? 13 : 9;
+      e.slotRadius = radius * (formation === 'wide' ? 1.45 : formation === 'close' ? 0.65 : 1);
+    }
     if (e.type === 'rusher' && e.mutated && e.target) {
       const pair = m.list.filter(o => o.alive && o.type === 'rusher' && o.target === e.target);
       e.slotAngle = Math.atan2(e.target.forward.x, e.target.forward.z)
@@ -126,6 +136,13 @@ export function follow(m: EnemyManager, e: EnemyRecord, target: Vector3, speed: 
   if (goal.y > e.body.pos.y + 0.6 && Math.hypot(goal.x - e.body.pos.x, goal.z - e.body.pos.z) < 1.7) {
     e.body.vel.y = 9; e.body.onGround = false;
   } else if (e.body.hitWall) {
+    // Wait for a moving shutter instead of repeatedly jumping at the panel.
+    if (e.stuckT === 0) {
+      const front = side.set(goal.x - e.body.pos.x, 0, goal.z - e.body.pos.z).normalize();
+      if (m.ctx.world.raycast(e.center, front, e.body.halfW + 0.55)?.box.data.tag === 'shutter') {
+        e.stuckT = -0.65;
+      }
+    }
     const prev = e.stuckT;
     e.stuckT += dt;
     // Jitter the re-path so a pack that hits one wall does not all search on the same frame.
@@ -347,6 +364,14 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
   const checkSight = e.losT <= dt;
   see(m, e, eye, target, dt);
   e.attackCd -= dt;
+  const site = e.type === 'grunt' ? m.director.destination(e) : null;
+  if (site && !e.cover && e.burstLeft === 0 && e.aimT === 0 && pos.distanceToSquared(site) > 2.2 ** 2) {
+    if (e.hasLOS && checkSight) { e.lastSeen.copy(target.body.pos); e.memoryT = 2.8; }
+    else if (!e.hasLOS) e.memoryT = Math.max(0, e.memoryT - dt);
+    e.aimAmt = damp(e.aimAmt, 0, 6, dt);
+    follow(m, e, site, s.speed, dt, true);
+    return;
+  }
   if (!s.boss && !s.stationary && e.type !== 'turret' && s.weapon !== 'bomb') {
     if (e.hasLOS) {
       // Only sample a position when the sight ray actually ran.
