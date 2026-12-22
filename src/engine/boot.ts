@@ -709,7 +709,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     const blend = inRun && run.clock > 0.1 ? Math.min(1, dt * 2) : 1;
     fx.outage += ((alarm ? run.event === 'blackout' ? 1 : 0.4 : 0) - fx.outage) * blend;
     fx.storm += ((inRun && run.event === 'storm' ? 1 : 0) - fx.storm) * blend;
-    fx.dusk = inRun ? (1 - Math.cos(run.clock * Math.PI / 100)) / 2 : 0;
+    // A blackout eases the night a little, so at midnight it stays as readable as the night itself.
+    fx.dusk = inRun ? (1 - Math.cos(run.clock * Math.PI / 100)) / 2 * (1 - 0.15 * fx.outage) : 0;
     if (inRun) {
       const label = app.coop.active() && !net.isHost ? app.coop.state?.label : app.solo.intro.label;
       const event = run.event === 'clear' ? '' : run.event.toUpperCase();
@@ -717,7 +718,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     }
     district?.light(renderer.exposure, alarm, run.clock);
     const clouds = weather?.update(gs.time, renderer.exposure, quality.values.look === 'realistic', gs.wave, run.progress, fx.storm) ?? 0;
-    renderer.cloudCover = Math.max(clouds, fx.dusk * 2.7, fx.storm * 2.1, fx.outage * 2.9);
+    renderer.cloudCover = Math.max(clouds, fx.dusk * 2.7, fx.storm * 2.1, fx.outage * 1.5);
     renderer.outage = fx.outage;
     windows?.update(gs.time, renderer.exposure, game.playing());
     renderer.relaySignal = run.progress;

@@ -209,8 +209,8 @@ const FEEDBACK_GLSL = `
     vec3 twilight = mix(vec3(1.), vec3(.35,.49,.77), dusk);
     twilight += vec3(.13,.035,0.) * (4. * dusk * (1. - dusk));
     col *= twilight * mix(vec3(1.), vec3(.52,.68,.83), storm);
-    col *= mix(vec3(1.), vec3(.42,.47,.61), outage);
-    col += outage * (vec3(.013,.008,.007) + vec3(.12,.012,.003) * vig * (.7 + .3 * sin(time * 4.)));
+    // A power cut is cool and even. Red at the edges always means damage, so no event may use it.
+    col *= mix(vec3(1.), vec3(.68,.77,.92), outage);
     float hurt = clamp(hurtIn + lowHp * (0.35 + 0.25 * sin(6.0 * time)), 0.0, 1.0);
     col = mix(col, hostile * 0.9, hurt * vig);
     col = mix(col, background, flash);
