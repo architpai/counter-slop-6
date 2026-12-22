@@ -44,6 +44,9 @@ export interface MotionInput {
   melee: number | null;
   /** A body that no longer moves by itself (a corpse): every loop fades out, one-shots finish. */
   still?: boolean;
+  /** How far into its swing each foot is, 0 planted to 1 (render/stride.ts); by the phase's cosine when not told. */
+  swingL?: number;
+  swingR?: number;
 }
 
 /** A body that no longer moves by itself (a corpse, enemies/model.ts `corpse`, players.ts): its loops fade, its one-shots finish. */
@@ -145,6 +148,9 @@ export class OperatorMotion {
   /** Loop clocks: seconds into `idle`, and the stride's share of a cycle for the others. */
   /** A live humanoid has already solved its thighs and knees on the game pivots. */
   grounded = false;
+  /** Each boot's swing, 0 planted to 1. */
+  swingL = 0;
+  swingR = 0;
   idleTime = 0;
   cycle = 0;
   /** One-shots in flight: seconds in (or the melee's progress), and each one's weight. */
@@ -179,6 +185,9 @@ export class OperatorMotion {
     this.carry = input.carry;
     this.aim += ((input.still ? 0 : input.aim) - this.aim) * k;
     this.cycle = ((input.phase / (2 * Math.PI)) % 1 + 1) % 1;
+    const lift = Math.cos(input.phase) * Math.min(1, this.weights.walk + this.weights.run + this.weights.strafeL + this.weights.strafeR);
+    this.swingL = input.swingL ?? Math.max(0, lift);
+    this.swingR = input.swingR ?? Math.max(0, -lift);
     this.spin = (this.spin + dt * 70) % (2 * Math.PI);
     if (input.melee !== null) {
       if (this.#meleeProgress === null) this.shots.set('melee', { t: 0, weight: 1 });

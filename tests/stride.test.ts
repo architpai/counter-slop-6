@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Group, Vector3 } from 'three';
 import { Body, World } from '@/engine/physics';
-import { Stride, firstPersonLegs } from '@/engine/render/stride';
+import { Stride, firstPersonLegs, strideRate } from '@/engine/render/stride';
 
 function walker() {
   const hips = new Group(), thighL = new Group(), thighR = new Group(), shinL = new Group(), shinR = new Group();
@@ -61,4 +61,35 @@ test('the local body faces the view and has no shadow or hit geometry', () => {
   legs.root.traverse(o => expect(o.castShadow).toBe(false));
   legs.reset();
   expect(legs.root.visible).toBe(false);
+});
+
+test('a planted foot stays where it landed, walking, running, strafing and backing off, at any size', () => {
+  for (const [speed, heading, scale] of [[1.2, 0, 1], [2.6, 0, 1], [5.2, 0, 1], [7.6, 0, 0.95], [10, 0, 1], [2.6, Math.PI / 2, 1], [2.6, -Math.PI / 2, 1], [3, Math.PI, 1], [3.2, 0, 2.7]] as const) {
+    const { stride, parts, body, feet } = walker(), dt = 1 / 120, was = [new Vector3(), new Vector3()];
+    let phase = 0, slip = 0, planted = 0, steps = 0, high = 0, low = 9;
+    const down = [true, true];
+    body.vel.set(Math.sin(heading) * speed, 0, Math.cos(heading) * speed);
+    for (let i = 0; i < 480; i++) {
+      phase += strideRate(speed, scale) * dt;
+      body.pos.addScaledVector(body.vel, dt);
+      stride.pose(parts, body, 0, phase, dt, undefined, false, false, scale);
+      const now = feet().map(f => f.multiplyScalar(scale).add(body.pos));
+      const swings = [stride.swingL, stride.swingR];
+      now.forEach((foot, k) => {
+        const flat = swings[k] === 0;
+        if (i > 60 && flat && down[k]) { slip += Math.hypot(foot.x - was[k]!.x, foot.z - was[k]!.z); planted++; }
+        if (flat && !down[k]) steps++;
+        down[k] = flat;
+        was[k] = foot;
+      });
+      if (i > 60) { high = Math.max(high, parts.hips.position.y); low = Math.min(low, parts.hips.position.y); }
+    }
+    const what = `${speed} m/s at ${heading.toFixed(1)}, size ${scale}`;
+    expect(planted, what).toBeGreaterThan(20);
+    expect(slip / (planted * dt * speed), what).toBeLessThan(0.08);
+    // A stroll's pace to a sprint's: no scuttling (steps a second), and the hips never pogo.
+    expect(steps / 4, what).toBeGreaterThan(1);
+    expect(steps / 4, what).toBeLessThan(5);
+    expect(high - low, what).toBeLessThan(0.09);
+  }
 });

@@ -972,9 +972,7 @@ export class OperatorBody {
         if (motion.grounded && (name === 'footL' || name === 'footR')) {
           // Counter-rotate a planted boot. Blend back to the authored toe roll in the swing.
           const shin = bone.parent!, thigh = shin.parent!;
-          const swing = Math.cos(motion.cycle * 2 * Math.PI) * (name === 'footL' ? 1 : -1);
-          const w = motion.weights;
-          const plant = 1 - Math.max(0, swing) * Math.min(1, w.walk + w.run + w.strafeL + w.strafeR);
+          const plant = 1 - (name === 'footL' ? motion.swingL : motion.swingR);
           _q.multiplyQuaternions(thigh.quaternion, shin.quaternion).invert();
           bone.quaternion.slerp(_q, plant);
         }

@@ -3,6 +3,7 @@ import type { Group, Object3D } from 'three';
 import { makeFigure, TONE_HEX, unlitMat } from '../render/index';
 import { boundFigure, flashAmount, unboundFigure } from '../render/figure';
 import { freshFigure, staleFigure } from '../render/fresh';
+import { strideRate } from '../render/stride';
 import { STILL, type MotionInput } from '../render/operator-motion';
 import type { Figure, FigureAnchorName, FigureAnchors, FigureParts, WeaponPropKind } from '../render/figure';
 import { clamp, damp, rand, wrapAngle } from '../util';
@@ -240,6 +241,7 @@ function drive(e: EnemyRecord, dt: number, speed: number): void {
   input.speed = speed; input.phase = e.phase; input.lateral = lateral; input.aim = e.aimAmt; input.carry = carry;
   input.onGround = e.body.onGround; input.flinch = e.flinch;
   input.melee = carry === 'blade' && e.attackT > 0 ? clamp(1 - e.attackT / 0.55, 0, 1) : null;
+  input.swingL = e.stride.swingL; input.swingR = e.stride.swingR;
   motion.update(dt, input);
 }
 
@@ -247,7 +249,9 @@ export function animate(e: EnemyRecord, dt: number, ctx?: Ctx): void {
   const speed = Math.hypot(e.body.vel.x, e.body.vel.z);
   e.walkAmt = damp(e.walkAmt, clamp(speed / 4, 0, 1), 10, dt);
   const lastPhase = e.phase;
-  e.phase += (speed * 2.2 + (speed > 0.4 ? 3 : 0)) * dt;
+  // The blobs and the sentry have no planted feet (render/stride.ts): they keep their quicker shuffle.
+  const walker = e.stats.kind === 'humanoid' && e.type !== 'turret';
+  e.phase += (walker ? strideRate(speed, e.stats.scale) : speed * 2.2 + (speed > 0.4 ? 3 : 0)) * dt;
   const s = Math.sin(e.phase), c = Math.cos(e.phase), w = e.walkAmt;
   const { payload, vent, core, ring } = e.nodes;
   if (payload) payload.visible = e.payload;

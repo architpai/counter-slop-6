@@ -7,6 +7,36 @@ import { tacticalPart } from './tactical';
 interface Legs { hips: Object3D; thighL: Object3D; thighR: Object3D; shinL: Object3D; shinR: Object3D }
 type Feet = Target['body'];
 const length = 0.42; // Both segments in the shared humanoid rig.
+const TAU = 2 * Math.PI;
+
+/**
+ * Metres one full stride (two steps) covers at `speed`, for a body of
+ * `scale`: about 1.1 m at a stroll, 2.8 m at 5 m/s, 3.8 m at 8 m/s. Whoever
+ * drives a figure turns its phase by `strideRate`, and `pose` plants each
+ * foot for the share of the cycle that keeps it still on the ground.
+ */
+const strideLength = (speed: number, scale: number): number => scale * Math.max(0.35, (speed / scale) ** 0.64);
+/** Radians of stride phase per second at `speed`. */
+export const strideRate = (speed: number, scale = 1): number => TAU * speed / strideLength(speed, scale);
+
+/** How far ahead of the hip a foot lands at a stroll and at a run, metres. */
+const STEP_WALK = 0.29, STEP_RUN = 0.42;
+/** The least and most of a stride a foot is down for: a sprint is mostly flight, a walk always has a foot down. */
+const DUTY_MIN = 0.18, DUTY_MAX = 0.62;
+/** Metres a second where a walk starts turning into a run. */
+const WALK = 1.4;
+
+/** One foot through its cycle: `u` 0 as it lands. How far ahead it is, in steps, and how high, 0..1. */
+function foot(u: number, duty: number, out: { along: number; lift: number }): void {
+  u -= Math.floor(u);
+  // Down, it moves back exactly as fast as the body moves on.
+  if (u < duty) { out.along = 1 - 2 * u / duty; out.lift = 0; return; }
+  const s = (u - duty) / (1 - duty);
+  out.along = -1 + 2 * s * s * (3 - 2 * s);
+  // The heel comes up early in the swing, as a runner's does.
+  out.lift = Math.sin(Math.PI * s ** 0.8);
+}
+const near = { along: 0, lift: 0 }, far = { along: 0, lift: 0 };
 
 /** Solve the knee in the sagittal plane, then roll the whole leg towards its lateral foothold. */
 function place(thigh: Object3D, shin: Object3D, drop: number, along: number, across: number) {
@@ -26,8 +56,12 @@ export class Stride {
   private slide = 0;
   private sample = 0;
   private air = 0;
+  private phase = NaN;
+  /** How far into its swing each foot is: 0 planted, 1 at the top. */
+  swingL = 0;
+  swingR = 0;
 
-  pose(p: Legs, body: Feet, yaw: number, phase: number, dt: number, ground?: World,
+  pose(p: Legs, body: Feet, yaw: number, phase: number, dt: number, world?: World,
     crouching = false, sliding = false, scale = 1) {
     const { pos, vel, onGround } = body;
     const speed = Math.hypot(vel.x, vel.z);
@@ -44,34 +78,49 @@ export class Stride {
       this.fall = 0;
     }
     this.compression *= Math.exp(-10 * dt);
-    const stride = clamp(speed / 6, 0, 1) * (1 - this.slide) * (1 - this.air);
-    const swing = Math.sin(phase) * stride * (0.31 - 0.15 * this.crouch);
-    const lift = Math.cos(phase) * stride * 0.18;
-    // Limit the crossing foot to the centre line during a strafe.
-    const x = Math.min(swing * side, Math.abs(p.thighL.position.x) * 0.8);
-    const z = swing * forward;
+    const pace = speed / scale, run = clamp((pace - WALK) / 3, 0, 1);
+    // What the body covers in a stride at the turn its driver gave the phase this frame, in the figure's own metres.
+    const turn = phase - this.phase;
+    const cover = turn > 1e-6 && turn < Math.PI ? pace * dt * TAU / turn : strideLength(speed, scale) / scale;
+    this.phase = phase;
+    let step = (STEP_WALK + (STEP_RUN - STEP_WALK) * run) * (1 - 0.35 * this.crouch) * (1 - 0.35 * Math.abs(side));
+    const duty = clamp(2 * step / Math.max(cover, 0.01), DUTY_MIN, DUTY_MAX);
+    step = Math.min(step, duty * cover / 2);
+    // A foot lands with the phase's sine at its peak (the owners' footsteps sound there).
+    const u = (phase - Math.PI / 2) / TAU;
+    foot(u, duty, near); foot(u + 0.5, duty, far);
+    const still = (1 - this.slide) * (1 - this.air), moving = clamp(pace / 0.6, 0, 1) * still;
+    this.swingL = near.lift * moving; this.swingR = far.lift * moving;
+    step *= still;
+    const height = (0.09 + 0.16 * run) * (1 - 0.4 * this.crouch);
+    const liftL = this.swingL * height, liftR = this.swingR * height;
+    // A strafe steps wide rather than crossing its feet: each foot's whole path moves out from the centre line.
+    const wide = Math.max(0, step * Math.abs(side) - Math.abs(p.thighL.position.x) * 0.8);
+    const lx = near.along * step * side - wide, rx = far.along * step * side + wide;
     const reach = this.slide * 0.57 - p.hips.position.z * (1 - this.slide) * 0.34;
-    const lz = z + reach + this.air * 0.22, rz = -z + reach * 0.8 - this.air * 0.17;
+    const lz = near.along * step * forward + reach + this.air * 0.22, rz = far.along * step * forward + reach * 0.8 - this.air * 0.17;
     this.sample -= dt;
     if (this.sample <= 0) {
       this.sample = 1 / 30;
-      const height = (dx: number, dz: number) => {
-        if (!onGround || !ground) return 0;
-        const y = ground.groundBelow(pos.x + (dx * cos + (dz + p.hips.position.z) * sin) * scale, pos.y + 0.44 * scale,
+      const ground = (dx: number, dz: number) => {
+        if (!onGround || !world) return 0;
+        const y = world.groundBelow(pos.x + (dx * cos + (dz + p.hips.position.z) * sin) * scale, pos.y + 0.44 * scale,
           pos.z + ((dz + p.hips.position.z) * cos - dx * sin) * scale, scale);
         const diff = (y - pos.y) / scale;
         return diff < -0.42 ? 0 : clamp(diff, -0.22, 0.38);
       };
-      this.left = height(p.thighL.position.x + x, lz);
-      this.right = height(p.thighR.position.x - x, rz);
+      this.left = ground(p.thighL.position.x + lx, lz);
+      this.right = ground(p.thighR.position.x + rx, rz);
     }
     const stance = 0.84 - 0.31 * this.crouch - 0.13 * this.slide - this.compression;
-    const reachY = (z: number) => Math.sqrt(Math.max(0, (2 * length) ** 2 - x * x - z * z));
-    const hip = Math.max(0.29, Math.min(stance - stride * 0.067,
-      this.left + reachY(lz) + Math.max(0, lift), this.right + reachY(rz) + Math.max(0, -lift)));
+    const reachY = (x: number, z: number) => Math.sqrt(Math.max(0, (2 * length) ** 2 - x * x - z * z));
+    // Lowest as a foot takes the weight in mid-stance, highest between steps; a runner sits lower and bobs more.
+    const bob = -Math.cos(2 * TAU * (u - duty / 2)) * (0.012 + 0.018 * run);
+    const hip = Math.max(0.29, Math.min(stance - moving * (0.04 + 0.04 * run - bob),
+      this.left + reachY(lx, lz) + liftL, this.right + reachY(rx, rz) + liftR));
     p.hips.position.y = hip + 0.02;
-    place(p.thighL, p.shinL, Math.max(0.13, hip - this.left - Math.max(0, lift) - this.air * 0.31), lz, x);
-    place(p.thighR, p.shinR, Math.max(0.13, hip - this.right - Math.max(0, -lift) - this.air * 0.14), rz, -x);
+    place(p.thighL, p.shinL, Math.max(0.13, hip - this.left - liftL - this.air * 0.31), lz, lx);
+    place(p.thighR, p.shinR, Math.max(0.13, hip - this.right - liftR - this.air * 0.14), rz, rx);
     return this.compression;
   }
 }

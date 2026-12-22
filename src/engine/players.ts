@@ -1,5 +1,5 @@
 import { DEATH_END, deathPose, planDeath } from './enemies/model';
-import { Stride } from './render/stride';
+import { Stride, strideRate } from './render/stride';
 import { Mesh, Object3D, Vector3 } from 'three';
 import { alignSegment, clamp, damp, rand, round1, round2, wrapAngle } from './util';
 import { makeFigure, makeNameTag, cylGeo, sphereGeo, surfMat, TONE, TONE_HEX } from './render/index';
@@ -369,7 +369,7 @@ export class RemotePlayer implements Target {
     const sp = Math.hypot(this.body.vel.x, this.body.vel.z);
     this._walk = damp(this._walk, clamp(sp / 4, 0, 1), 10, dt);
     const lastPhase = this._phase;
-    this._phase += dt * (sp * 2.2 + (sp > 0.4 ? 3 : 0));
+    this._phase += dt * strideRate(sp);
     const s = Math.sin(this._phase), c = Math.cos(this._phase), w = this._walk;
     if (this.body.onGround && sp > 1 && !this.sliding && Math.floor(lastPhase / Math.PI + 0.5) !== Math.floor(this._phase / Math.PI + 0.5)) {
       this._ctx.audio.nearbyStep(this._ctx.world, this.body.pos, this._ctx.camera.position, this.crouching ? 0.24 : 0.68);
@@ -411,6 +411,7 @@ export class RemotePlayer implements Target {
     input.speed = sp; input.phase = this._phase; input.lateral = lateral; input.aim = aim;
     input.carry = blade ? 'blade' : this._kind === 'pistol' ? 'pistol' : 'long';
     input.melee = swing;
+    input.swingL = this.stride.swingL; input.swingR = this.stride.swingR;
     input.onGround = this.body.onGround; input.crouch = this.crouching || this.sliding;
     this._figure.rig.motion.update(dt, input);
   }
