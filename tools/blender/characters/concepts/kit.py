@@ -282,6 +282,8 @@ class Model:
         self.girth = girth or HUMAN_GIRTH
         self.sigma = sigma
         self.parts = []
+        # Arms and body shade only themselves: arms at rest would leave dark smudges on the sides when they lift.
+        self.apart = False
 
     # -- weights
     def _end(self, bone):
@@ -362,8 +364,22 @@ class Model:
 
     def _shade(self, rays=28, reach=0.28):
         """Occlusion into the colours' alpha; bright wear on bevels. One tree over every piece and the floor."""
-        verts, faces = [], []
+        def arm(part):
+            return self.apart and sum(float(np.mean(w)) for b, w in part['w'].items() if b.startswith(('upper', 'fore'))) > 0.5
+        trees = {k: self._tree([p for p in self.parts if arm(p) == k]) for k in {arm(p) for p in self.parts}}
+        rng = np.random.default_rng(3)
+        z = np.sqrt(rng.random(rays))
+        a = np.arange(rays) * 2.39996
+        s = np.sqrt(1 - z * z)
+        fan = np.stack([np.cos(a) * s, np.sin(a) * s, z], 1)
         for part in self.parts:
+            tree = trees[arm(part)]
+            self._shade_part(part, tree, fan, rays, reach)
+
+    @staticmethod
+    def _tree(parts):
+        verts, faces = [], []
+        for part in parts:
             me = part['o'].data
             base = len(verts)
             verts += [v.co.copy() for v in me.vertices]
@@ -371,50 +387,47 @@ class Model:
         base = len(verts)
         verts += [Vector((x, y, -0.002)) for x, y in ((-4, -4), (4, -4), (4, 4), (-4, 4))]
         faces.append([base, base + 1, base + 2, base + 3])
-        tree = BVHTree.FromPolygons(verts, faces)
-        rng = np.random.default_rng(3)
-        z = np.sqrt(rng.random(rays))
-        a = np.arange(rays) * 2.39996
-        s = np.sqrt(1 - z * z)
-        fan = np.stack([np.cos(a) * s, np.sin(a) * s, z], 1)
-        for part in self.parts:
-            o = part['o']
-            me = o.data
-            n = len(me.vertices)
-            ao = np.ones(n)
-            for i, v in enumerate(me.vertices):
-                m = v.normal.to_track_quat('Z', 'Y').to_matrix()
-                start = v.co + v.normal * 0.003
-                shut = 0.0
-                for d in fan:
-                    hit = tree.ray_cast(start, m @ Vector(d), reach)
-                    if hit[0] is not None:
-                        shut += 1 - hit[3] / reach
-                ao[i] = max(0.12, 1 - 1.15 * shut / rays)
-            attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
-            p = L.game_coords(o)
-            scuff = np.clip(0.55 + 0.9 * noise(p, 38, 5), 0, 1)
-            data = np.ones((len(me.loops), 4), np.float32)
-            for f in me.polygons:
-                narrow = False
-                if part['wear']:
-                    longest = max((me.vertices[f.vertices[k]].co - me.vertices[f.vertices[k - 1]].co).length for k in range(len(f.vertices)))
-                    narrow = f.area / max(longest, 1e-6) < 0.009
-                for li in f.loop_indices:
-                    v = me.loops[li].vertex_index
-                    c = part['c'][v] if part['faces'] is None else part['faces'][f.index]
-                    if narrow:
-                        k = part['wear'] * scuff[v]
-                        c = c * (1 - k) + (c * 0.5 + 0.32) * k
-                    data[li, :3] = c
-                    data[li, 3] = ao[v]
-            attr.data.foreach_set('color', data.ravel())
-            for name in [x.name for x in me.color_attributes if x.name != 'Col']:
-                me.color_attributes.remove(me.color_attributes[name])
-            for name in [x.name for x in me.attributes if x.name == '_FX']:
-                me.attributes.remove(me.attributes[name])
-            while me.uv_layers:
-                me.uv_layers.remove(me.uv_layers[0])
+        return BVHTree.FromPolygons(verts, faces)
+
+    @staticmethod
+    def _shade_part(part, tree, fan, rays, reach):
+        o = part['o']
+        me = o.data
+        n = len(me.vertices)
+        ao = np.ones(n)
+        for i, v in enumerate(me.vertices):
+            m = v.normal.to_track_quat('Z', 'Y').to_matrix()
+            start = v.co + v.normal * 0.003
+            shut = 0.0
+            for d in fan:
+                hit = tree.ray_cast(start, m @ Vector(d), reach)
+                if hit[0] is not None:
+                    shut += 1 - hit[3] / reach
+            ao[i] = max(0.12, 1 - 1.15 * shut / rays)
+        attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+        p = L.game_coords(o)
+        scuff = np.clip(0.55 + 0.9 * noise(p, 38, 5), 0, 1)
+        data = np.ones((len(me.loops), 4), np.float32)
+        for f in me.polygons:
+            narrow = False
+            if part['wear']:
+                longest = max((me.vertices[f.vertices[k]].co - me.vertices[f.vertices[k - 1]].co).length for k in range(len(f.vertices)))
+                narrow = f.area / max(longest, 1e-6) < 0.009
+            for li in f.loop_indices:
+                v = me.loops[li].vertex_index
+                c = part['c'][v] if part['faces'] is None else part['faces'][f.index]
+                if narrow:
+                    k = part['wear'] * scuff[v]
+                    c = c * (1 - k) + (c * 0.5 + 0.32) * k
+                data[li, :3] = c
+                data[li, 3] = ao[v]
+        attr.data.foreach_set('color', data.ravel())
+        for name in [x.name for x in me.color_attributes if x.name != 'Col']:
+            me.color_attributes.remove(me.color_attributes[name])
+        for name in [x.name for x in me.attributes if x.name == '_FX']:
+            me.attributes.remove(me.attributes[name])
+        while me.uv_layers:
+            me.uv_layers.remove(me.uv_layers[0])
 
 
 def finish_material(name):

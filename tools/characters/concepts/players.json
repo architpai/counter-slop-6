@@ -1,0 +1,12 @@
+{
+ "operator": { "name": "The Operator", "line": "Been doing this since 1.6.", "about": "Ball cap, headset, grey in the beard. Plate carrier over an olive shirt. The closest to today's player.", "skins": "carrier, shirt, cap, beard" },
+ "streamer": { "name": "The Streamer", "line": "Chat, is this real?", "about": "Pink bob, light-up cat-ear headset, a hoodie two sizes up and a camera on a strap. A LIVE patch on the back.", "skins": "hair, hoodie, headset, shoes" },
+ "nan": { "name": "The Nan", "line": "Back in my day we had recoil.", "about": "Silver bun with needles through it, round glasses, pearls, a hand-knitted cardigan and a bag of wool that isn't only wool.", "skins": "cardigan, skirt, scarf, glasses" },
+ "office": { "name": "The Nine-to-Five", "line": "This could have been an email.", "about": "Knitted tank top, terrible tie, rolled sleeves and a visitor's badge. Carries his laptop everywhere, as a back plate.", "skins": "tank top, tie, shirt, shoes" },
+ "runner": { "name": "The Free Runner", "line": "Stairs are a suggestion.", "about": "Curls up in a headband, teal windbreaker, running tights and a carbon running blade. Built for the slide and the grapple.", "skins": "jacket, tights, running blade, hair" },
+ "punk": { "name": "The Punk", "line": "Top frag, bottom of the class.", "about": "Green mohawk, eyeliner, a nose ring, a studded denim vest over stripes, yellow tartan and very big boots.", "skins": "mohawk, vest, tartan, boots" },
+ "cowboy": { "name": "The Cowboy", "line": "Draws first. Reloads later.", "about": "A grey horseshoe moustache under a felt hat. Leather waistcoat, work shirt, chaps, spurs and a belt buckle like a dinner plate.", "skins": "hat, waistcoat, chaps, moustache" },
+ "engineer": { "name": "The Engineer", "line": "It's load-bearing.", "about": "Mustard hijab, goggles up, grey coveralls and a reflective vest with real pockets. The tool belt has the good torque wrench.", "skins": "hijab, coveralls, vest, goggles" },
+ "chef": { "name": "The Chef", "line": "Let him cook.", "about": "Broad, tattooed, unbothered. White jacket, checked trousers, an apron, a tea towel on the shoulder and a knotted headband.", "skins": "jacket, apron, headband, clogs" },
+ "bot": { "name": "The Bot", "line": "Definitely a real player.", "about": "For anyone who'd rather not be a person. Rounded white shell, orange joints and a screen for a face.", "skins": "shell, joints, the face on the screen" }
+}

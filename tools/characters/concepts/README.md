@@ -8,6 +8,8 @@ BLENDER=tools/blender/msi.sh npm run concepts                    # model everyth
 BLENDER=tools/blender/msi.sh npm run concepts -- --only heavy-a  # one version (or one enemy: heavy), then the page
 npm run concepts -- --pack                                       # the page again, without Blender
 node tools/characters/concepts/shots.mjs /tmp/shots grunt,heavy attack   # pictures, for checking
+BLENDER=tools/blender/msi.sh npm run concepts -- --players       # the ten playable characters and their page (half a minute)
+node tools/characters/concepts/serve.mjs                         # the game and both pages on http://localhost:4200
 ```
 
 The result is `tools/characters/.build/concepts/enemy-concepts.html`, one self-contained page (it opens from disk). It
@@ -29,3 +31,18 @@ needs the maps of the last `npm run operators` and `npm run weapons` in their `.
   which parts count as a hit.
 - They are 9,000 to 59,000 triangles, and today's operators are 9,000 to 26,000: a chosen one has to be trimmed, given a
   baked texture set and a Low-tier model before it ships.
+
+## The playable characters
+
+`player.py` has the ten, `people.py` their faces, hair and clothes, `players.json` the words, `player-viewer.ts` the page
+(`player-concepts.html`), `player-shots.mjs` pictures for checking them.
+
+- One skeleton (`humanoid_bones(1.0)`), one height and one hit area for all: a body stays within about 5 cm of today's player,
+  up to 10 cm where the Nan's skirt and the Chef's apron hang. Hats and hair go further and must not count as a hit.
+- `TEAM` pieces (finishes `team`, `teamlight`) are painted white and take the team's tone, as `player-mark` does in the game.
+  Each character has them on both arms, front and back.
+- Nothing needs animation of its own. The page poses them with the numbers of `players.ts` `_pose`.
+- Still to do for a chosen one: trimming (31,000 to 62,000 triangles; today's is 23,000), a baked texture set, a Low model,
+  its own first-person hands and legs, a place to pick it, and the choice sent to the other players.
+
+`serve.mjs` writes what gets picked on either page to `tools/characters/.build/concepts/picks.jsonl`.

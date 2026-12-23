@@ -1,12 +1,19 @@
 import * as THREE from 'three';
 
+/** The team's colour on a player, and how far its light panels are lifted from it (render/materials.ts `operatorShader`). */
+export const TEAM = { value: new THREE.Color(0x4c7dff) };
+const TEAM_TINT = 0.5;
+
 /** Today's look: the game's baked maps times the vertex colours, its masks' faint glaze glow kept (render/materials.ts `operatorShader`). */
 export function surface(albedo: THREE.Texture, normal: THREE.Texture, orm: THREE.Texture, coloured: boolean): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ map: albedo, normalMap: normal, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, aoMapIntensity: 0.6, vertexColors: coloured });
   if (coloured) {
     material.onBeforeCompile = shader => {
+      shader.uniforms.markColor = TEAM;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float _fx;\nvarying float vFx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFx = _fx;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFx;')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 markColor;\nvarying float vFx;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+if ( vFx < -0.5 ) diffuseColor.rgb *= ( markColor + ( 1.0 - markColor ) * ( vFx > -0.8 ? ${TEAM_TINT.toFixed(2)} : 0.0 ) * vec3( 0.3, 1.0, 0.3 ) ) / max( vColor.rgb, vec3( 1e-3 ) );`)
         .replace('#include <emissivemap_fragment>', `float glaze = vFx < 0.5 ? mix( 0.3, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 2.0 ) ) : 1.0;
 totalEmissiveRadiance += diffuseColor.rgb * max( vFx, 0.0 ) * glaze * 4.0;`);
     };
@@ -30,6 +37,13 @@ const FINISH: Record<string, { rough: number; metal: number; kind: 0 | 1 | 2 | 3
   wood: { rough: 0.7, metal: 0, kind: 3, depth: 0.0014, grain: 55, mottle: 0.35 },
   bark: { rough: 0.95, metal: 0, kind: 3, depth: 0.005, grain: 42, mottle: 0.5 },
   mask: { rough: 0.34, metal: 0, kind: 2, depth: 0.00002, grain: 60, mottle: 0.05, coat: 0.5 },
+  // The playable characters': finer skin than the monsters', eyes, combed hair, and cloth in the team's colour.
+  face: { rough: 0.52, metal: 0, kind: 1, depth: 0.00022, grain: 190, mottle: 0.07 },
+  eye: { rough: 0.12, metal: 0, kind: 2, depth: 0, grain: 1, mottle: 0, coat: 1 },
+  hair: { rough: 0.58, metal: 0, kind: 3, depth: 0.0016, grain: 150, mottle: 0.22 },
+  team: { rough: 0.8, metal: 0, kind: 0, depth: 0.0006, grain: 70, mottle: 0.12 },
+  /** Lifted a little from the tone, so a big garment stays bright on dark ground (today's plate carrier is lifted more, and its red turns peach). */
+  teamlight: { rough: 0.85, metal: 0, kind: 0, depth: 0.0008, grain: 70, mottle: 0.16 },
   glass: { rough: 0.05, metal: 0, kind: 2, depth: 0, grain: 1, mottle: 0, coat: 1 },
 };
 const made = new Map<string, THREE.Material>();
@@ -51,9 +65,11 @@ export function concept(name: string): THREE.Material {
   if (key === 'glass') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
   m.name = name;
   m.onBeforeCompile = shader => {
+    if (key.startsWith('team')) shader.uniforms.teamColor = TEAM;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRest;
+${key.startsWith('team') ? 'uniform vec3 teamColor;' : ''}
 float hash3( vec3 p ) { p = fract( p * 0.3183099 + .1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
 float vnoise( vec3 x ) { vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
  return mix( mix( mix( hash3( i ), hash3( i + vec3(1,0,0) ), f.x ), mix( hash3( i + vec3(0,1,0) ), hash3( i + vec3(1,1,0) ), f.x ), f.y ),
@@ -67,7 +83,8 @@ float relief( vec3 p ) {
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 diffuseColor.rgb *= 1.0 + ${f.mottle.toFixed(2)} * ( vnoise( vRest * 21.0 ) + 0.6 * vnoise( vRest * 63.0 ) - 0.8 );
-diffuseColor.rgb *= mix( 0.55, 1.0, vColor.a );`)
+diffuseColor.rgb *= mix( 0.55, 1.0, vColor.a );
+${key === 'team' ? 'diffuseColor.rgb *= teamColor;' : key === 'teamlight' ? `diffuseColor.rgb *= teamColor + ( 1.0 - teamColor ) * 0.20 * vec3( 0.3, 1.0, 0.3 );` : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor + 0.22 * ( vnoise( vRest * 34.0 ) - 0.5 ), 0.04, 1.0 );')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float h0 = relief( vRest ); vec3 dx = dFdx( vRest ), dy = dFdy( vRest );

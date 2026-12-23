@@ -103,7 +103,7 @@ def trunk(m, colour, w=1.0, chest=(0.2, 0.175, 0.13), waist=(0.162, 0.15, 0.118)
     m.put(sculpt(f, (-r, bottom - 0.03, -0.32), (r, 1.6, 0.34), 0.0082, tris), colour, finish, K.TRUNK)
 
 
-def trousers(m, colour, w=1.0, r=(0.092, 0.086, 0.07, 0.066), bottom=0.13, fold=0.006, finish='cloth', tris=2300, seed=5, seat=(0.155, 0.105, 0.115)):
+def trousers(m, colour, w=1.0, r=(0.092, 0.086, 0.07, 0.066), bottom=0.13, fold=0.006, finish='cloth', tris=2300, seed=5, seat=(0.155, 0.105, 0.115), cuts=None):
     hx = 0.13 * w
     f = Field()
     f.add(E, (0, 0.915, 0), seat)
@@ -113,7 +113,8 @@ def trousers(m, colour, w=1.0, r=(0.092, 0.086, 0.07, 0.066), bottom=0.13, fold=
         f.push(cloth(fold, (10, 7, 10), seed))
     f.cut(B, (0, bottom - 0.1, 0), (0.6, 0.1, 0.6), blend=0.006)
     x = hx + max(r) + 0.06
-    m.put(sculpt(f, (-x, bottom - 0.03, -0.24), (x, 1.05, 0.24), 0.0082, tris), colour, finish, K.LEGS)
+    o = sculpt(f, (-x, bottom - 0.03, -0.24), (x, 1.05, 0.24), 0.0082, tris)
+    m.put(K.slice_(o, cuts) if cuts else o, colour, finish, K.LEGS, crisp=bool(cuts))
 
 
 def skirt(top, hem, r0, r1, gap=(0.0, 0.0), waves=9, wave=0.016, thick=0.009, deep=1.0, rag=0.0, back=False, seed=0):

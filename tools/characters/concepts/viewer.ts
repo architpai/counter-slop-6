@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { TYPES } from '../../../src/engine/enemies/types';
@@ -8,6 +7,7 @@ import { ClipLibrary, OperatorMotion } from '../../../src/engine/render/operator
 import { Stride, strideRate } from '../../../src/engine/render/stride';
 import type { EnemyKind } from '../../../src/engine/types';
 import { surface, concept } from './surfaces';
+import { FIST, HOLDS, V, load, picture, reach } from './shared';
 
 type Kind = EnemyKind;
 type Version = 'today' | 'a' | 'b' | 'c';
@@ -16,24 +16,8 @@ type Sheet = Record<Kind, { name: string; does: string; today: string; picked?: 
 const { concepts, meta } = JSON.parse(document.getElementById('concepts')!.textContent!) as { concepts: Sheet; meta: Record<string, { triangles: number; lo: number[]; hi: number[] }> };
 const KINDS = Object.keys(concepts) as Kind[], VERSIONS: Version[] = ['today', 'a', 'b', 'c'];
 
-const bytes = (name: string): Uint8Array | null => {
-  const node = document.querySelector(`[data-file="${name}"]`);
-  return node ? Uint8Array.from(atob(node.textContent!), c => c.charCodeAt(0)) : null;
-};
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const load = async (name: string): Promise<GLTF | null> => { const b = bytes(name); return b ? loader.parseAsync(b.buffer as ArrayBuffer, '') : null; };
-async function picture(name: string, srgb: boolean): Promise<THREE.Texture> {
-  const texture = new THREE.Texture(await createImageBitmap(new Blob([bytes(name)! as BlobPart]), { colorSpaceConversion: 'none' }));
-  texture.flipY = false; texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.anisotropy = 8; texture.generateMipmaps = true; texture.needsUpdate = true;
-  return texture;
-}
-
 // ---------------------------------------------------------------- figures
 
-/** What the hand holds, as the game lays it (render/operators.ts): the grip in the fist, the other hand's hold. */
-const HOLDS = { rifle: [[0, -0.08, 0.07], [0, -0.01, 0.4]], shotgun: [[0, -0.08, -0.04], [0, -0.03, 0.32]], sniper: [[0, -0.07, -0.11], [0, -0.03, 0.34]], pistol: [[0, -0.07, 0.08], [-0.04, -0.09, 0.07]], blade: [[0, 0.01, 0], [0, 0.01, 0]] } as const;
-const FIST = new THREE.Vector3(0, -0.3, 0.02);
 const PIVOTS = ['hips', 'torso', 'head', 'shoulderL', 'shoulderR', 'upperL', 'upperR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR'];
 const infoOf = (kind: Kind, id: string): Info | null => { const v = id.split('-')[1] as Version; return v === 'today' ? null : concepts[kind][v]; };
 /** Brings its own weapon, or has none to hold. */
@@ -42,8 +26,6 @@ const rigOf = (kind: Kind, id: string) => infoOf(kind, id)?.pose ?? (TYPES[kind]
 /** How high a flyer hovers over the stage, metres. */
 const LIFT: Partial<Record<Kind, number>> = { flyer: 0.35, carrier: 0.75, moderator: 0.75 };
 
-const V = () => new THREE.Vector3();
-const down = new THREE.Vector3(0, -1, 0);
 
 class Actor {
   readonly root = new THREE.Group();
@@ -216,29 +198,7 @@ class Actor {
         bone.quaternion.slerp(q.multiplyQuaternions(thigh.quaternion, shin.quaternion).invert(), plant);
       }
     }
-    if ((carry === 'long' || carry === 'pistol') && this.aim > 0.02 && this.socket.parent && !this.bones.has('shield')) this.reach();
-  }
-
-  /** The left hand onto the gun: the game's two-bone reach (render/operators.ts `#reach`). */
-  private reach() {
-    const upper = this.bones.get('upperL')!, fore = this.bones.get('foreL')!, hold = HOLDS[TYPES[this.kind].weapon as keyof typeof HOLDS];
-    this.root.updateMatrixWorld(true);
-    const shoulder = upper.getWorldPosition(V()), k = this.root.scale.x, a = 0.3 * k, b = 0.29 * k, reach = (a + b) * 0.98;
-    const grip = this.socket.localToWorld(new THREE.Vector3(...hold[0])), target = this.socket.localToWorld(new THREE.Vector3(...hold[1]));
-    if (target.distanceTo(shoulder) > reach) {
-      const along = V().subVectors(target, grip), from = V().subVectors(grip, shoulder);
-      const qa = along.lengthSq(), qb = 2 * from.dot(along), qc = from.lengthSq() - reach * reach, disc = qb * qb - 4 * qa * qc;
-      target.copy(grip).addScaledVector(along, disc < 0 ? 0 : THREE.MathUtils.clamp((-qb + Math.sqrt(disc)) / (2 * qa), 0, 1));
-    }
-    const to = V().subVectors(target, shoulder), d = THREE.MathUtils.clamp(to.length(), 1e-3, a + b - 1e-3);
-    to.normalize();
-    const pole = new THREE.Vector3(-0.5, -1, -0.2).normalize();
-    pole.addScaledVector(to, -pole.dot(to)).normalize();
-    const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
-    const elbow = shoulder.clone().addScaledVector(to, a * cos).addScaledVector(pole, a * sin), hand = shoulder.clone().addScaledVector(to, d);
-    aimBone(upper, V().subVectors(elbow, shoulder).normalize(), this.aim);
-    upper.updateMatrixWorld(true);
-    aimBone(fore, V().subVectors(hand, fore.getWorldPosition(V())).normalize(), this.aim);
+    if ((carry === 'long' || carry === 'pistol') && this.aim > 0.02 && this.socket.parent && !this.bones.has('shield')) reach(this.root, this.bones.get('upperL')!, this.bones.get('foreL')!, this.socket, HOLDS[TYPES[this.kind].weapon as keyof typeof HOLDS], this.aim);
   }
 
   /** Four long limbs, diagonal pairs together; the attack rears up and slashes. */
@@ -272,13 +232,6 @@ class Actor {
       b(`shank${name}`).rotation.set(0, 0, sx * -0.25 * lift * w);
     }
   }
-}
-
-function aimBone(bone: THREE.Object3D, dir: THREE.Vector3, weight: number) {
-  const world = bone.getWorldQuaternion(new THREE.Quaternion()), was = bone.quaternion.clone();
-  world.premultiply(new THREE.Quaternion().setFromUnitVectors(down.clone().applyQuaternion(world), dir));
-  bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
-  bone.quaternion.copy(was.slerp(bone.quaternion, Math.min(1, weight)));
 }
 
 // ---------------------------------------------------------------- stage
@@ -326,6 +279,12 @@ const GROUPS: [keyof typeof state, [string, string][]][] = [
   ['look', [['full', 'Full'], ['shape', 'Outline']]], ['range', [['near', 'Close'], ['far', '30 m away']]],
 ];
 const views = new Map<Version, HTMLCanvasElement>();
+/** The picks, to the server this page came from (serve.mjs), so nobody has to paste them. */
+function save() {
+  if (!location.protocol.startsWith('http')) return;
+  // `saved` is what this browser holds: empty when nothing was picked in it.
+  void fetch('/concept-picks', { method: 'POST', body: JSON.stringify({ page: 'enemies', from: location.origin, saved: store.get(), picks, note: $<HTMLInputElement>('#note').value }) }).catch(() => { /* Copying still works. */ });
+}
 
 function controls() {
   $('nav').innerHTML = ''; $('#tools').innerHTML = '';
@@ -374,7 +333,7 @@ function page() {
       : `<span class="style">In the game now</span><h2>Today</h2><p class="about">${sheet.today}</p>`;
     if (info) {
       const b = document.createElement('button'); b.className = 'pick'; b.textContent = picks[state.kind] === v ? 'Picked' : `Pick ${v.toUpperCase()}`;
-      b.onclick = () => { if (picks[state.kind] === v) picks[state.kind] = ''; else picks[state.kind] = v; store.set(picks); const y = scrollY; page(); scrollTo(0, y); };
+      b.onclick = () => { if (picks[state.kind] === v) picks[state.kind] = ''; else picks[state.kind] = v; store.set(picks); save(); const y = scrollY; page(); scrollTo(0, y); };
       body.append(b);
     }
     card.append(canvas, body); $('#cards').append(card); views.set(v, canvas);
@@ -386,6 +345,7 @@ function page() {
   }
   controls();
 }
+$('#note').onchange = save;
 $('#copy').onclick = async () => {
   const text = [...KINDS.map(k => `${concepts[k].name}: ${picks[k] ? `${picks[k]!.toUpperCase()} (${concepts[k][picks[k] as 'a'].title})` : 'not picked yet'}`), $<HTMLInputElement>('#note').value && `Notes: ${$<HTMLInputElement>('#note').value}`].filter(Boolean).join('\n');
   try { await navigator.clipboard.writeText(text); $('#copy').textContent = 'Copied'; } catch { prompt('Copy your picks:', text); }
@@ -471,7 +431,7 @@ async function main() {
   for (const set of ['operator', 'kit', 'machine', 'mp5', 'shotgun', 'sniper', 'pistol', 'sword']) sets.set(set, surface(await picture(`${set}-albedo.webp`, true), await picture(`${set}-normal.webp`, false), await picture(`${set}-orm.webp`, false), ['operator', 'kit', 'machine'].includes(set)));
   const asked = new URLSearchParams(location.hash.slice(1));
   for (const [k, v] of asked) if (k in state) (state as Record<string, unknown>)[k] = typeof (state as Record<string, unknown>)[k] === 'number' ? Number(v) : v === 'false' ? false : v;
-  mood(); page();
+  mood(); page(); save();
   await cast(state.kind);
   Object.assign(window, { viewer: { state, tick, mood, page, meta, actors } });
   if (asked.has('still')) { for (let i = 0; i < (Number(asked.get('still')) > 1 ? Number(asked.get('still')) : 40); i++) tick(1 / 60); document.body.dataset.ready = '1'; return; }
