@@ -49,8 +49,8 @@ async function cut(file, keep) {
   return Buffer.from(await io.writeBinary(doc));
 }
 files['today.glb'] = await cut('operators.glb', n => kinds.includes(n) || n === 'humanoid' || n === 'machine');
-files['props.glb'] = await cut('weapons.glb', n => /^prop__(rifle|shotgun|sniper|blade)$/.test(n));
-const maps = [['operator', 'characters', 1024], ['kit', 'characters', 1024], ['machine', 'characters', 1024], ['mp5', 'weapons', 512], ['shotgun', 'weapons', 512], ['sniper', 'weapons', 512], ['sword', 'weapons', 512]];
+files['props.glb'] = await cut('weapons.glb', n => /^prop__(rifle|shotgun|sniper|pistol|blade)$/.test(n));
+const maps = [['operator', 'characters', 1024], ['kit', 'characters', 1024], ['machine', 'characters', 1024], ['mp5', 'weapons', 512], ['shotgun', 'weapons', 512], ['sniper', 'weapons', 512], ['pistol', 'weapons', 512], ['sword', 'weapons', 512]];
 for (const [set, tool, size] of maps) for (const map of ['albedo', 'normal', 'orm']) {
   files[`${set}-${map}.webp`] = execFileSync('magick', ['-size', `${size}x${size}`, '-depth', '8', `rgba:${join(root, 'tools', tool, '.build', set, `${size}-${map}.rgba`)}`, '-alpha', 'off', '-quality', '88', 'webp:-'], { maxBuffer: 1 << 26 });
 }

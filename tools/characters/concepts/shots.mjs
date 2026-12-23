@@ -11,7 +11,7 @@ await Promise.all(kinds.split(',').map(async kind => {
   tab.on('console', m => { if (m.type() === 'error' || /THREE/.test(m.text())) { bad++; console.log(kind, m.text().slice(0, 600)); } });
   await tab.goto(`file://${page}#${/still=/.test(extra) ? "" : "still=1&"}spin=false&kind=${kind}&pose=${pose}&${extra}`);
   await tab.waitForSelector('body[data-ready]', { timeout: 60000 });
-  for (const [name, yaw] of [['front', 0], ['quarter', 0.75], ['back', 3.6]]) {
+  for (const [name, yaw] of (process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [['front', 0], ['quarter', 0.6], ['back', 3.6]])) {
     await tab.evaluate(y => { const v = window.viewer; v.state.yaw = y; v.tick(1 / 60); }, yaw);
     await tab.locator('#cards').screenshot({ path: `${dir}/${kind}-${pose}-${name}.png`, clip: undefined });
   }

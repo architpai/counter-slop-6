@@ -6,13 +6,14 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { TYPES } from '../../../src/engine/enemies/types';
 import { ClipLibrary, OperatorMotion } from '../../../src/engine/render/operator-motion';
 import { Stride, strideRate } from '../../../src/engine/render/stride';
+import type { EnemyKind } from '../../../src/engine/types';
 import { surface, concept } from './surfaces';
 
-type Kind = 'grunt' | 'rusher' | 'heavy' | 'sniper' | 'bomber';
+type Kind = EnemyKind;
 type Version = 'today' | 'a' | 'b' | 'c';
-interface Info { title: string; style: string; about: string; rig: 'current' | 'new' }
-type Sheet = Record<Kind, { name: string; does: string; today: string } & Record<'a' | 'b' | 'c', Info>>;
-const { concepts, meta } = JSON.parse(document.getElementById('concepts')!.textContent!) as { concepts: Sheet; meta: Record<string, { triangles: number }> };
+interface Info { title: string; style: string; about: string; rig: 'current' | 'new'; loose?: boolean; bare?: boolean; pose?: 'crawler' | 'mine' | 'turret' }
+type Sheet = Record<Kind, { name: string; does: string; today: string; picked?: 'a' | 'b' | 'c' } & Record<'a' | 'b' | 'c', Info>>;
+const { concepts, meta } = JSON.parse(document.getElementById('concepts')!.textContent!) as { concepts: Sheet; meta: Record<string, { triangles: number; lo: number[]; hi: number[] }> };
 const KINDS = Object.keys(concepts) as Kind[], VERSIONS: Version[] = ['today', 'a', 'b', 'c'];
 
 const bytes = (name: string): Uint8Array | null => {
@@ -31,12 +32,15 @@ async function picture(name: string, srgb: boolean): Promise<THREE.Texture> {
 // ---------------------------------------------------------------- figures
 
 /** What the hand holds, as the game lays it (render/operators.ts): the grip in the fist, the other hand's hold. */
-const HOLDS = { rifle: [[0, -0.08, 0.07], [0, -0.01, 0.4]], shotgun: [[0, -0.08, -0.04], [0, -0.03, 0.32]], sniper: [[0, -0.07, -0.11], [0, -0.03, 0.34]], blade: [[0, 0.01, 0], [0, 0.01, 0]] } as const;
+const HOLDS = { rifle: [[0, -0.08, 0.07], [0, -0.01, 0.4]], shotgun: [[0, -0.08, -0.04], [0, -0.03, 0.32]], sniper: [[0, -0.07, -0.11], [0, -0.03, 0.34]], pistol: [[0, -0.07, 0.08], [-0.04, -0.09, 0.07]], blade: [[0, 0.01, 0], [0, 0.01, 0]] } as const;
 const FIST = new THREE.Vector3(0, -0.3, 0.02);
 const PIVOTS = ['hips', 'torso', 'head', 'shoulderL', 'shoulderR', 'upperL', 'upperR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR'];
-/** Concepts that bring their own weapon, or have none to hold. */
-const BARE = new Set(['grunt-c', 'rusher-c', 'sniper-c', 'bomber-a', 'bomber-b', 'bomber-c']);
-const OWN_RIG: Record<string, 'crawler' | 'mine'> = { 'rusher-c': 'crawler', 'bomber-b': 'mine' };
+const infoOf = (kind: Kind, id: string): Info | null => { const v = id.split('-')[1] as Version; return v === 'today' ? null : concepts[kind][v]; };
+/** Brings its own weapon, or has none to hold. */
+const bare = (kind: Kind, id: string) => infoOf(kind, id)?.bare ?? kind === 'ragequit';
+const rigOf = (kind: Kind, id: string) => infoOf(kind, id)?.pose ?? (TYPES[kind].flying ? 'flyer' : null);
+/** How high a flyer hovers over the stage, metres. */
+const LIFT: Partial<Record<Kind, number>> = { flyer: 0.35, carrier: 0.75, moderator: 0.75 };
 
 const V = () => new THREE.Vector3();
 const down = new THREE.Vector3(0, -1, 0);
@@ -56,11 +60,13 @@ class Actor {
   private readonly socket = new THREE.Group();
   private readonly glows: { material: THREE.MeshStandardMaterial; base: number }[] = [];
   private readonly humanoid: boolean;
+  private readonly rig: string | null;
   private phase = 0; private aim = 0; private go = 0; private swing = 0; private brace = 1;
 
   constructor(readonly kind: Kind, readonly id: string, model: THREE.Object3D, prop: THREE.Object3D | null) {
     const stats = TYPES[kind];
-    this.humanoid = stats.kind === 'humanoid' && !OWN_RIG[id];
+    this.rig = rigOf(kind, id);
+    this.humanoid = stats.kind === 'humanoid' && !this.rig;
     this.motion = new OperatorMotion(stats.kind === 'humanoid' ? 'humanoid' : 'machine');
     this.root.add(model);
     this.root.scale.setScalar(stats.scale);
@@ -76,12 +82,12 @@ class Actor {
         if (material.name === 'c-glow') { mesh.material = material.clone(); mesh.material.onBeforeCompile = material.onBeforeCompile; this.glows.push({ material: mesh.material as THREE.MeshStandardMaterial, base: 1 }); mesh.castShadow = false; }
       }
     });
-    const at = this.id === 'rusher-c' ? 0.79 : this.id === 'bomber-c' ? 1.1 : stats.kind === 'blob' ? 0.82 : 1.67;
-    this.face = at * stats.scale;
-    this.ahead = (this.id === 'rusher-c' ? 0.5 : this.id === 'bomber-c' ? 0.05 : stats.kind === 'blob' ? 0.3 : 0.04) * stats.scale;
+    const at = this.id === 'rusher-c' ? 0.79 : this.id === 'bomber-c' ? 1.1 : stats.kind === 'blob' ? 0.82 : stats.flying ? 0.62 : kind === 'turret' && this.rig ? 1.3 : 1.67;
+    this.face = at * stats.scale + (LIFT[kind] ?? 0);
+    this.ahead = (this.id === 'rusher-c' ? 0.5 : this.id === 'bomber-c' ? 0.05 : stats.kind === 'blob' || stats.flying ? 0.3 : 0.04) * stats.scale;
     for (const name of PIVOTS) { const p = this.pivots[name] = new THREE.Object3D(); if (this.rest.has(name)) p.position.copy(this.rest.get(name)!); }
     const fore = this.bones.get('foreR'), weapon = stats.weapon as keyof typeof HOLDS;
-    if (prop && fore && !BARE.has(id) && HOLDS[weapon]) {
+    if (prop && fore && !bare(kind, id) && HOLDS[weapon]) {
       const grip = new THREE.Vector3(...HOLDS[weapon][0]).multiplyScalar(0.8);
       this.socket.rotation.x = Math.PI / 2;
       this.socket.scale.setScalar(0.8);
@@ -100,16 +106,57 @@ class Actor {
     const speed = this.go * Math.min(stats.speed * 0.62, 4.6), w = Math.min(1, speed / 2.4);
     this.phase += (this.humanoid ? strideRate(speed, stats.scale) : speed * 2.2 + (speed > 0.4 ? 3 : 0)) * dt;
     for (const g of this.glows) g.material.emissiveIntensity = this.kind === 'bomber' && attack ? 0.7 + 1.6 * (0.5 + 0.5 * Math.sin(time * 22)) : 1;
-    const rig = OWN_RIG[this.id];
+    const rig = this.rig;
     if (rig === 'crawler') this.crawl(time, w, attack);
     else if (rig === 'mine') this.scuttle(time, w, attack);
+    else if (rig === 'flyer') this.fly(time, w, attack);
+    else if (rig === 'turret') this.guard(time, attack);
     else this.walk(dt, time, speed, w, attack);
     for (const side of ['L', 'R']) {
       const b = this.bones.get(`brace${side}`), lower = this.bones.get(`braceFoot${side}`), s = side === 'L' ? -1 : 1;
       if (b) b.rotation.set(1.9 * (1 - this.brace), 0, s * -0.3 * (1 - this.brace));
       if (lower) lower.rotation.set(-2.2 * (1 - this.brace), 0, 0);
     }
+    this.extras(time, w, attack);
     return speed;
+  }
+
+  /** The bones a version adds, moved by what they are called: rotors, wheels, rings, wings, loose bits, jaws. */
+  private extras(time: number, w: number, attack: boolean) {
+    let i = 0;
+    const cycle = time % 2.4;
+    for (const [name, b] of this.bones) {
+      i++;
+      const axis = name.at(4)?.toLowerCase() as 'x' | 'y' | 'z', back = name.endsWith('B') ? -1 : 1;
+      if (name.includes('-rotor')) b.rotation.set(0, time * 38 * (name.endsWith('F') === name.includes('wingL') ? 1 : -1), 0);
+      else if (name.startsWith('spin')) b.rotation[axis] = time * 5 * back;
+      else if (name.startsWith('turn')) b.rotation[axis] = time * (attack ? 1.1 : 0.45) * back;
+      else if (name.startsWith('flap')) b.rotation.z = (name.includes('L') ? -1 : 1) * Math.sin(time * 26) * 0.55;
+      else if (name.startsWith('sway')) b.rotation.set(0.07 * Math.sin(time * 1.9 + i) - 0.22 * w, 0, 0.07 * Math.sin(time * 1.5 + i * 2.3));
+      else if (name === 'equipment-moderator') b.rotation.z = time * 0.25;
+      else if (name === 'jaw') b.rotation.x = attack ? 0.3 + 0.25 * Math.sin(time * 9) : 0.06 + 0.04 * Math.sin(time * 1.7);
+      else if (name === 'lid') b.rotation.x = attack ? -0.32 - 0.3 * Math.sin(time * 7) : -0.04 - 0.04 * Math.sin(time * 1.7);
+      else if (name === 'aimbot-vent') b.rotation.x = attack ? -0.65 * THREE.MathUtils.smoothstep(cycle, 1.2, 1.4) * (1 - THREE.MathUtils.smoothstep(cycle, 2.2, 2.4)) : 0;
+      else if (name === 'equipment-carrier') { b.position.copy(this.rest.get(name)!); b.position.y -= attack ? 1.1 * THREE.MathUtils.smoothstep(cycle, 0.9, 1.4) * (1 - THREE.MathUtils.smoothstep(cycle, 1.9, 2.4)) : 0; }
+    }
+  }
+
+  /** Hovering, tilting into its flight, and the dive (enemies/model.ts `animate`, the flying branch). */
+  private fly(time: number, w: number, attack: boolean) {
+    const b = this.bones.get('torso')!, t = time % 2.2, dive = attack && this.kind !== 'carrier' ? THREE.MathUtils.smoothstep(t, 0.5, 0.9) * (1 - THREE.MathUtils.smoothstep(t, 1.3, 2)) : 0;
+    const rear = attack && this.kind === 'flyer' ? THREE.MathUtils.smoothstep(t, 0.1, 0.45) * (1 - THREE.MathUtils.smoothstep(t, 0.5, 0.7)) : 0;
+    this.root.position.y = (LIFT[this.kind] ?? 0.3) - (this.kind === 'flyer' ? 0.25 * dive : 0);
+    this.root.position.z = this.kind === 'flyer' ? 0.5 * dive - 0.15 * rear : 0;
+    b.position.y = 0.6 + Math.sin(3 * time) * (this.kind === 'moderator' ? 0.03 : 0.04);
+    b.rotation.set(0.16 * w + (this.kind === 'flyer' ? 0.65 * dive - 0.3 * rear : 0), 0, 0.05 * Math.sin(time * 1.3));
+    const head = this.bones.get('head'); if (head) head.rotation.set(0.15 + 0.1 * Math.sin(time * 0.8), 0.25 * Math.sin(time * 0.6), 0);
+  }
+
+  /** A gun on a mount: looks along its lane, then holds still and kicks at each shot. */
+  private guard(time: number, attack: boolean) {
+    const t = time % 1.4, kick = attack ? Math.exp(-t * 9) : 0;
+    this.bones.get('torso')!.rotation.y = attack ? 0 : 0.5 * Math.sin(time * 0.6);
+    const head = this.bones.get('head')!; head.position.copy(this.rest.get('head')!); head.position.z -= 0.09 * kick; head.rotation.set(-0.12 * kick + (attack ? 0 : 0.05 * Math.sin(time * 0.9)), 0, 0);
   }
 
   private walk(dt: number, time: number, speed: number, w: number, attack: boolean) {
@@ -129,10 +176,19 @@ class Actor {
     if (blob) {
       p.upperL!.rotation.x = -0.45 + s * 0.35 * w; p.upperR!.rotation.x = -0.45 - s * 0.35 * w;
       if (attack) p.torso!.rotation.z = Math.sin(time * 40) * 0.08;
+    } else if (this.kind === 'boss' && attack) {
+      // The stomp: up, hold, down.
+      const t = time % 1.8, raise = Math.min(1, t / 0.6), slam = t >= 0.75 && t < 1.3;
+      p.upperR!.rotation.x = slam ? 0.9 : t < 0.75 ? -2.4 * raise : 0; p.torso!.rotation.x += slam ? 0.5 : t < 0.75 ? -0.3 * raise : 0;
     } else if (stats.weapon === 'blade') {
-      // The lunge, over and over: wind up, strike, a breath.
-      this.swing = attack ? (this.swing + dt) % 1.5 : 0;
-      const left = 0.55 - this.swing;
+      // The lunge, over and over: wind up, strike, a breath. The parry holds its guard first.
+      const guard = this.kind === 'parry' ? 1.2 : 0;
+      this.swing = attack ? (this.swing + dt) % (1.5 + guard) : 0;
+      const left = 0.55 - (this.swing - guard);
+      if (attack && this.swing < guard) {
+        const k = THREE.MathUtils.smoothstep(this.swing, 0, 0.18);
+        p.upperR!.rotation.set(-1.35 * k, 0, -0.6 * k); p.foreR!.rotation.x = -1.15 * k; p.upperL!.rotation.x = -1.1 * k;
+      } else
       if (attack && left > 0) {
         const wind = Math.min(1, (0.55 - left) / 0.37), strike = left <= 0.18 ? 1 - left / 0.18 : 0;
         p.upperR!.rotation.set(-2.2 * wind + 3.7 * strike, 0, 0.7 * wind * (1 - strike));
@@ -146,7 +202,8 @@ class Actor {
       p.upperL!.rotation.y = 0.6 * this.aim; p.torso!.rotation.y = -0.35 * this.aim;
       p.head!.rotation.y = 0.35 * this.aim;
     }
-    const carry = blob ? 'none' : stats.weapon === 'blade' ? 'blade' : 'long';
+    if (this.bones.has('shield')) { p.upperL!.rotation.set(-0.5, 0, 0); p.foreL!.rotation.x = -1.9; p.upperR!.rotation.z = 0.12; }
+    const carry = blob || this.kind === 'boss' ? 'none' : stats.weapon === 'blade' ? 'blade' : stats.weapon === 'pistol' ? 'pistol' : 'long';
     this.motion.update(dt, { speed, phase: this.phase, lateral: 0, aim: blob ? 0 : this.aim, carry, onGround: true, crouch: false, flinch: 0, melee, swingL: this.stride.swingL, swingR: this.stride.swingR });
     const q = new THREE.Quaternion();
     for (const [name, bone] of this.bones) {
@@ -159,7 +216,7 @@ class Actor {
         bone.quaternion.slerp(q.multiplyQuaternions(thigh.quaternion, shin.quaternion).invert(), plant);
       }
     }
-    if (carry === 'long' && this.aim > 0.02 && this.socket.parent) this.reach();
+    if ((carry === 'long' || carry === 'pistol') && this.aim > 0.02 && this.socket.parent && !this.bones.has('shield')) this.reach();
   }
 
   /** The left hand onto the gun: the game's two-bone reach (render/operators.ts `#reach`). */
@@ -227,7 +284,7 @@ function aimBone(bone: THREE.Object3D, dir: THREE.Vector3, weight: number) {
 // ---------------------------------------------------------------- stage
 
 type Pose = 'stand' | 'walk' | 'attack';
-const state = { kind: 'grunt' as Kind, pose: 'stand' as Pose, light: 'day', look: 'full', range: 'near', yaw: 0.5, pitch: 0.12, zoom: 1, spin: true };
+const state = { kind: KINDS[0]!, pose: 'stand' as Pose, light: 'day', look: 'full', range: 'near', yaw: 0.5, pitch: 0.12, zoom: 1, spin: true };
 let clips: ClipLibrary;
 const actors = new Map<string, Actor>();
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -240,6 +297,7 @@ sun.position.set(-3, 6, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 
 Object.assign(sun.shadow.camera, { left: -2.4, right: 2.4, top: 3.2, bottom: -2.4, near: 1, far: 16 });
 rim.position.set(4, 3, -5);
 scene.add(sun, rim, sky);
+const SUN = sun.position.clone(), RIM = rim.position.clone();
 const tile = document.createElement('canvas'); tile.width = tile.height = 256;
 { const g = tile.getContext('2d')!; g.fillStyle = '#8b9298'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#7a8188'; g.lineWidth = 3; g.strokeRect(0, 0, 256, 256); }
 const ground = new THREE.CanvasTexture(tile); ground.wrapS = ground.wrapT = THREE.RepeatWrapping; ground.repeat.set(80, 80); ground.colorSpace = THREE.SRGBColorSpace; ground.anisotropy = 16;
@@ -259,8 +317,10 @@ function mood() {
 // ---------------------------------------------------------------- page
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const store = { get(): Record<string, string> { try { return JSON.parse(localStorage.getItem('enemy-picks') ?? '{}'); } catch { return {}; } }, set(v: Record<string, string>) { try { localStorage.setItem('enemy-picks', JSON.stringify(v)); } catch { /* A private window keeps them for this visit only. */ } } };
-const picks = store.get();
+const store = { get(): Record<string, string> { try { return JSON.parse(localStorage.getItem('enemy-picks-2') ?? '{}'); } catch { return {}; } }, set(v: Record<string, string>) { try { localStorage.setItem('enemy-picks-2', JSON.stringify(v)); } catch { /* A private window keeps them for this visit only. */ } } };
+// What was chosen before counts until it is changed here.
+const SETS: [string, Kind[]][] = ([['New', k => !concepts[k].picked && !TYPES[k].boss], ['New bosses', k => !concepts[k].picked && !!TYPES[k].boss], ['Already picked', k => !!concepts[k].picked]] as [string, (k: Kind) => boolean][]).map(([label, test]): [string, Kind[]] => [label, KINDS.filter(test)]);
+const picks: Record<string, string> = { ...Object.fromEntries(KINDS.flatMap(k => concepts[k].picked ? [[k, concepts[k].picked!]] : [])), ...store.get() };
 const GROUPS: [keyof typeof state, [string, string][]][] = [
   ['pose', [['stand', 'Stand'], ['walk', 'Walk'], ['attack', 'Attack']]], ['light', [['day', 'Day'], ['night', 'Night']]],
   ['look', [['full', 'Full'], ['shape', 'Outline']]], ['range', [['near', 'Close'], ['far', '30 m away']]],
@@ -269,13 +329,16 @@ const views = new Map<Version, HTMLCanvasElement>();
 
 function controls() {
   $('nav').innerHTML = ''; $('#tools').innerHTML = '';
-  for (const kind of KINDS) {
+  for (const [label, kinds] of SETS) {
+    const row = document.createElement('div'); row.className = 'set'; row.innerHTML = `<span>${label}</span>`; $('nav').append(row);
+    for (const kind of kinds) {
     const b = document.createElement('button');
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(kind === state.kind));
     b.textContent = concepts[kind].name;
     if (picks[kind]) b.insertAdjacentHTML('beforeend', `<span class="tick">${picks[kind]!.toUpperCase()}</span>`);
     b.onclick = () => { state.kind = kind; state.zoom = 1; page(); };
-    $('nav').append(b);
+    row.append(b);
+    }
   }
   for (const [key, options] of GROUPS) {
     const g = document.createElement('div'); g.className = 'group'; g.setAttribute('role', 'group');
@@ -293,6 +356,11 @@ function controls() {
 }
 
 function page() {
+  void cast(state.kind);
+  // The sun's shadow covers the largest boss as well as the smallest drone.
+  const reach = Math.max(2.4, frameOf(state.kind).high * 1.1);
+  sun.position.copy(SUN).multiplyScalar(reach / 2.4); rim.position.copy(RIM).multiplyScalar(reach / 2.4);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach * 1.3, bottom: -reach, far: 16 * reach / 2.4 }); sun.shadow.camera.updateProjectionMatrix();
   const sheet = concepts[state.kind];
   $('#name').textContent = sheet.name; $('#does').textContent = sheet.does;
   $('#cards').innerHTML = ''; views.clear();
@@ -302,11 +370,11 @@ function page() {
     const canvas = document.createElement('canvas'); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${sheet.name}: ${info?.title ?? 'today'}`);
     const body = document.createElement('div'); body.className = 'body';
     body.innerHTML = info
-      ? `<span class="style">${v.toUpperCase()} · ${info.style}</span><h2>${info.title}</h2><p class="about">${info.about}</p>${info.rig === 'new' ? '<p class="note">Also needs its own animations, so it takes longer to add to the game.</p>' : ''}`
+      ? `<span class="style">${v.toUpperCase()} · ${info.style}</span><h2>${info.title}</h2><p class="about">${info.about}</p>${info.rig === 'new' ? '<p class="note">Also needs its own animations, so it takes longer to add to the game.</p>' : info.loose ? '<p class="note">Its moving extra parts need a little animation too.</p>' : ''}`
       : `<span class="style">In the game now</span><h2>Today</h2><p class="about">${sheet.today}</p>`;
     if (info) {
       const b = document.createElement('button'); b.className = 'pick'; b.textContent = picks[state.kind] === v ? 'Picked' : `Pick ${v.toUpperCase()}`;
-      b.onclick = () => { if (picks[state.kind] === v) delete picks[state.kind]; else picks[state.kind] = v; store.set(picks); const y = scrollY; page(); scrollTo(0, y); };
+      b.onclick = () => { if (picks[state.kind] === v) picks[state.kind] = ''; else picks[state.kind] = v; store.set(picks); const y = scrollY; page(); scrollTo(0, y); };
       body.append(b);
     }
     card.append(canvas, body); $('#cards').append(card); views.set(v, canvas);
@@ -324,18 +392,30 @@ $('#copy').onclick = async () => {
   setTimeout(() => { $('#copy').textContent = 'Copy my picks'; }, 1600);
 };
 
-/** The tallest an enemy's four versions stand, in metres, and how wide; every card frames the same size. */
-const frame: Record<Kind, [number, number]> = { grunt: [2.05, 0.95], rusher: [1.95, 0.9], heavy: [2.45, 1.15], sniper: [2.36, 1.0], bomber: [1.5, 0.68] };
+/** The lowest and highest point of an enemy's four versions and how far they reach to the sides, metres; every card frames the same. */
+const frames = new Map<Kind, { low: number; high: number; wide: number }>();
+function frameOf(kind: Kind) {
+  let f = frames.get(kind);
+  if (!f) {
+    const stats = TYPES[kind], lift = LIFT[kind] ?? 0;
+    // Today's, by the kind of body; the versions' from their own boxes.
+    const boxes = [stats.flying ? kind === 'moderator' ? [-0.17, 1.37, 0.77] : [0.2, 0.95, 0.66] : stats.kind === 'blob' ? [0, 1.62, 0.6] : [0, 1.92, 0.42],
+      ...['a', 'b', 'c'].map(v => meta[`${kind}-${v}`]).filter(m => m !== undefined).map(m => [m.lo[1]!, m.hi[1]!, Math.max(-m.lo[0]!, m.hi[0]!, 0.85 * m.hi[2]!, -0.75 * m.lo[2]!)])];
+    const low = Math.min(0, ...boxes.map(b => b[0]!)) * stats.scale, high = Math.max(...boxes.map(b => b[1]!)) * stats.scale + lift, wide = Math.max(...boxes.map(b => b[2]!)) * stats.scale;
+    frames.set(kind, f = { low: Math.max(0, low), high, wide });
+  }
+  return f;
+}
 
 function draw(v: Version) {
   const canvas = views.get(v)!, box = canvas.getBoundingClientRect();
   if (!box.width || box.bottom < 0 || box.top > innerHeight) return;
   const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  const [tall] = frame[state.kind], far = state.range === 'far';
+  const { high: tall, wide } = frameOf(state.kind), far = state.range === 'far';
   camera.aspect = w / h;
   // 30 m: as many pixels tall as in play (the game's 82° view on a 1080-line screen), times the zoom.
-  const fit = far ? (30 * 2 * Math.tan(41 * Math.PI / 180)) * (box.height / 1080) : Math.max(tall * 1.16, tall * 0.86 / camera.aspect);
+  const fit = far ? (30 * 2 * Math.tan(41 * Math.PI / 180)) * (box.height / 1080) : Math.max(tall * 1.16, wide * 2.12 / camera.aspect);
   const span = fit / state.zoom, dist = span / (2 * Math.tan(camera.fov * Math.PI / 360));
   // Zooming in closes on the face.
   const middle = tall * (far ? 0.45 : 0.485), face = far ? 0 : THREE.MathUtils.smoothstep(state.zoom, 1.05, 2.2);
@@ -343,8 +423,8 @@ function draw(v: Version) {
   const ahead = (actors.get(`${state.kind}-${v}`)?.ahead ?? 0) * face;
   camera.position.set(Math.sin(state.yaw) * Math.cos(state.pitch) * dist, y + Math.sin(state.pitch) * dist, ahead + Math.cos(state.yaw) * Math.cos(state.pitch) * dist);
   camera.lookAt(0, y, ahead);
-  camera.far = dist + 60; camera.near = far ? 1 : Math.max(0.05, dist - 6); camera.updateProjectionMatrix();
-  if (scene.fog) { (scene.fog as THREE.Fog).near = dist + 5; (scene.fog as THREE.Fog).far = dist + 30; }
+  camera.far = dist + 60; camera.near = far ? 1 : Math.max(0.05, dist - 6 - tall); camera.updateProjectionMatrix();
+  if (scene.fog) { (scene.fog as THREE.Fog).near = dist + 5 + tall; (scene.fog as THREE.Fog).far = dist + 30 + tall * 2; }
   for (const [id, a] of actors) {
     a.root.visible = id === `${state.kind}-${v}`;
   }
@@ -368,25 +448,31 @@ function tick(dt: number) {
   for (const v of VERSIONS) draw(v);
 }
 
+let today: GLTF, props: GLTF;
+const sets = new Map<string, THREE.Material>();
+const dress = (o: THREE.Object3D) => { o.traverse(n => { const m = n as THREE.Mesh; if (m.isMesh) m.material = sets.get((m.material as THREE.Material).name) ?? concept((m.material as THREE.Material).name); }); return o; };
+const prop = (kind: Kind) => { const o = props.scene.getObjectByName(`prop__${TYPES[kind].weapon}`); if (!o) return null; const c = dress(clone(o)); c.traverse(n => { n.castShadow = true; }); return c; };
+const casting = new Map<Kind, Promise<void>>();
+/** Unpack an enemy's four models the first time its tab opens. */
+function cast(kind: Kind): Promise<void> {
+  let done = casting.get(kind);
+  if (!done) casting.set(kind, done = Promise.all(VERSIONS.map(async v => {
+    const model = v === 'today' ? today.scene.getObjectByName(kind) : (await load(`${kind}-${v}.glb`))?.scene;
+    if (!model) return;
+    const actor = new Actor(kind, `${kind}-${v}`, dress(model), prop(kind));
+    actors.set(actor.id, actor); scene.add(actor.root);
+  })).then(() => undefined));
+  return done;
+}
+
 async function main() {
-  const [today, props] = await Promise.all([load('today.glb'), load('props.glb')]);
-  clips = new ClipLibrary(today!.animations, new Set());
-  const sets = new Map<string, THREE.Material>();
-  for (const set of ['operator', 'kit', 'machine', 'mp5', 'shotgun', 'sniper', 'sword']) sets.set(set, surface(await picture(`${set}-albedo.webp`, true), await picture(`${set}-normal.webp`, false), await picture(`${set}-orm.webp`, false), ['operator', 'kit', 'machine'].includes(set)));
-  const dress = (o: THREE.Object3D) => { o.traverse(n => { const m = n as THREE.Mesh; if (m.isMesh) m.material = sets.get((m.material as THREE.Material).name) ?? concept((m.material as THREE.Material).name); }); return o; };
-  const prop = (kind: Kind) => { const o = props!.scene.getObjectByName(`prop__${TYPES[kind].weapon}`); if (!o) return null; const c = dress(clone(o)); c.traverse(n => { n.castShadow = true; }); return c; };
-  for (const kind of KINDS) {
-    const now = today!.scene.getObjectByName(kind);
-    if (now) actors.set(`${kind}-today`, new Actor(kind, `${kind}-today`, dress(now), prop(kind)));
-    for (const v of ['a', 'b', 'c']) {
-      const made = await load(`${kind}-${v}.glb`);
-      if (made) actors.set(`${kind}-${v}`, new Actor(kind, `${kind}-${v}`, dress(made.scene), prop(kind)));
-    }
-  }
-  for (const a of actors.values()) scene.add(a.root);
+  [today, props] = await Promise.all([load('today.glb'), load('props.glb')]) as [GLTF, GLTF];
+  clips = new ClipLibrary(today.animations, new Set());
+  for (const set of ['operator', 'kit', 'machine', 'mp5', 'shotgun', 'sniper', 'pistol', 'sword']) sets.set(set, surface(await picture(`${set}-albedo.webp`, true), await picture(`${set}-normal.webp`, false), await picture(`${set}-orm.webp`, false), ['operator', 'kit', 'machine'].includes(set)));
   const asked = new URLSearchParams(location.hash.slice(1));
   for (const [k, v] of asked) if (k in state) (state as Record<string, unknown>)[k] = typeof (state as Record<string, unknown>)[k] === 'number' ? Number(v) : v === 'false' ? false : v;
   mood(); page();
+  await cast(state.kind);
   Object.assign(window, { viewer: { state, tick, mood, page, meta, actors } });
   if (asked.has('still')) { for (let i = 0; i < (Number(asked.get('still')) > 1 ? Number(asked.get('still')) : 40); i++) tick(1 / 60); document.body.dataset.ready = '1'; return; }
   renderer.setAnimationLoop(t => { const dt = Math.min(0.05, (t - then) / 1000); then = t; tick(Math.max(0, dt)); });

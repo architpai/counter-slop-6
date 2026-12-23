@@ -19,7 +19,8 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-KINDS = ('grunt', 'rusher', 'heavy', 'sniper', 'bomber')
+KINDS = ('grunt', 'rusher', 'heavy', 'sniper', 'bomber', 'shield', 'flyer', 'medic', 'breacher', 'carrier', 'turret', 'packleader', 'smoker',
+         'rubberbander', 'sapper', 'parry', 'boss', 'hitbox', 'lagspike', 'aimbot', 'ragequit', 'moderator')
 JOBS = 8
 
 
