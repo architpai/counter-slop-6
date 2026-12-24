@@ -419,6 +419,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   /** The legs and hands the player sees of who they are. */
   function applyHero(): void {
     legs.wear(settings.hero);
+    player.hero = settings.hero;
+    player.grapple.line.wear(settings.hero);
     showHands(settings.hero);
   }
   applyHero();

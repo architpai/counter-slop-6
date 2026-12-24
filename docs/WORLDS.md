@@ -19,6 +19,8 @@ A stored pick of one opens Downtown. To bring one back, move its row to `LEVELS`
   and pumpkins) and the glitch itself (`shards`, `riftGate`). They are pictures: no colliders. `setPower` sets how bright a map's
   lights are, 1 for the night maps and a small share by day.
 - `level/parts.ts`: floors, walls with openings, rails and markers for the three worlds.
+- `level/planes.ts`: where two faces that look different end in one plane (a wall's top level with its roof), they would flicker
+  (z-fighting), so the smaller goes 12 mm into its own piece as the map is built. Drawn faces only: colliders never move.
 - `glitchDowntown` gives the west side to the gamer world, the east to the army and the north to the dead. It adds nothing that
   can be stood on or shot. `tests/level-visuals.test.ts` holds a hash of the colliders for solo and for the arena.
 - Rifts and pads (`Level.rifts`, `Level.pads`, run by `game/rifts.ts`) move players only. Enemies walk.
@@ -33,6 +35,8 @@ A stored pick of one opens Downtown. To bring one back, move its row to `LEVELS`
    Any change to static geometry or its colours needs a new bake; `tests/lightmaps.test.ts` says so.
 4. `node tests/worlds.shots.mjs URL OUT arcade` for pictures. With `CS6_PREVIEW=1 CS6_VIEWS=card` it also takes the menu's picture
    (`public/maps/<map>.webp`, 1920 x 1080).
+5. `npm run -s zfight -- arcade` lists surfaces that would flicker and the lines that drew them, and `node tests/zfight.check.mjs URL OUT`
+   finds what flickers in the drawn picture, props and signs included.
 
 Stairs run 0.45 m a step and the nav grid is 1 m, so a flight can miss the grid at either end. A floor's opening must start where
 the top step ends, or enemies stop there.
@@ -56,6 +60,20 @@ machine runs every cast, and these rules decide who does what:
 
 Changing character in a run or a match starts the new one on its cooldown, so there is nothing to gain by it.
 `node tests/abilities.check.mjs URL solo|versus|coop` plays all eleven.
+
+## Grapples
+
+Every character's grapple has its own looks (`src/engine/render/grapples.ts`) and sounds (`src/engine/audio.grapples.ts`);
+the operator wears the Field Grapnel. Reach, speed, breath and cooldown are the same for all (`player/grapple.ts`).
+
+- To other players a line is never thinner than the plain rope was (`SEEN`), and they hear none of them, as before.
+- In one's own view the line is small at the hand and full size 7 m out, so it stays off the aim;
+  a first-person spectator sees a teammate's the same way.
+- Every piece is drawn near whoever looks (`NEAR`), and one in four, longer, past that.
+- The state sent between players did not change: `RemotePlayer` tells a hook that holds from one in flight by whether it moves.
+- A new look needs an entry in `LOOKS` and one in `GRAPPLE_SOUNDS`; a new kind of material also goes in `grappleTemplate`,
+  so the menu links it.
+- Checks: `tests/grapples.test.ts`, `node tests/grapples.check.mjs URL` (a live match), `node tests/grapples.shots.mjs URL OUT` (pictures).
 
 ## Menus
 

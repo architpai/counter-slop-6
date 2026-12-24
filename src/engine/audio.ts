@@ -1,6 +1,8 @@
 import { clamp, rand } from './util';
 import { TUNES, scheduleStep } from './audio.tunes';
 import type { TuneKey } from './audio.tunes';
+import { GRAPPLE_SOUNDS, type GrappleCue } from './audio.grapples';
+import type { HeroId } from './heroes';
 import type { SurfaceFamily } from './render/impacts';
 import { Vector3 } from 'three';
 import type { World } from './physics';
@@ -336,7 +338,7 @@ export class Audio {
     if (end !== undefined) param.exponentialRampToValueAtTime(Math.max(20, end), start + duration);
   }
 
-  reelLoop(on: boolean): void {
+  reelLoop(on: boolean, hz = 380): void {
     if (!on) {
       const reel = this.#reel;
       if (!reel) return;
@@ -356,7 +358,7 @@ export class Audio {
     source.loop = true;
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 380;
+    filter.frequency.value = hz;
     filter.Q.value = 0.7;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, context.currentTime);
@@ -443,15 +445,19 @@ export class Audio {
     this.parry();
     this.#tone({ type: 'triangle', freq: 880, end: 1760, duration: 0.25, gain: 0.2, delay: 0.03 });
   }
+  /** The grapple as `hero`'s sounds (audio.grapples.ts; null the operator's): thrown, bitten or let go. */
+  grapple(when: 'fire' | 'hit' | 'release', hero: HeroId | null): void {
+    for (const cue of GRAPPLE_SOUNDS[hero ?? 'operator'][when]) this.#cue(cue);
+  }
+  #cue(cue: GrappleCue): void {
+    if ('noise' in cue) { const { noise: type, ...rest } = cue; this.#noise({ ...rest, type }); }
+    else { const { tone: type, ...rest } = cue; this.#tone({ ...rest, type }); }
+  }
+  /** A plain launch: a thrown grenade, the hologram. The grapple has its own (`grapple`). */
   grappleFire(): void {
     this.#noise({ type: 'highpass', freq: 1500, duration: 0.1, gain: 0.4 });
     this.#tone({ type: 'sawtooth', freq: 500, end: 1500, duration: 0.18, gain: 0.18 });
   }
-  grappleHit(): void {
-    this.#noise({ type: 'highpass', freq: 2000, duration: 0.04, gain: 0.45 });
-    this.#tone({ type: 'square', freq: 300, end: 200, duration: 0.08, gain: 0.25 });
-  }
-  grappleRelease(): void { this.#tone({ type: 'sawtooth', freq: 900, end: 300, duration: 0.12, gain: 0.12 }); }
   machinery(pos: Vector3, lift: boolean): void {
     this.#noise({ pos, freq: lift ? 330 : 780, end: 170, duration: 0.44, gain: 0.12 });
     this.#tone({ pos, freq: lift ? 520 : 130, end: lift ? 520 : 82, duration: 0.32, gain: 0.065 });

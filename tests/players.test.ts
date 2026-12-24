@@ -33,7 +33,7 @@ const ctx = {
       scene.attach(mesh);
       calls.debris.push({ mesh, pos: pos.clone(), vel, spin, options });
     },
-    blood: () => calls.blood++, bloodPool: () => calls.pools++,
+    blood: () => calls.blood++, bloodPool: () => calls.pools++, particle: () => {},
   },
   audio: { nearbyStep() {}, remoteShot: (kind: string) => calls.sounds.push(kind) },
 } as unknown as Ctx;
@@ -228,7 +228,7 @@ test('death, ragdoll and respawn', () => {
   assert(!remote.visible && !remote.alive && calls.debris.length >= 2 && calls.blood === 1 && calls.pools === 1,
     'Overkill transfers head and body to debris with blood.');
   assert(remote.hits.every(hit => hit.obj.position.y === -100), 'Ragdoll parks every hit sphere.');
-  assert(remote._tag === null && !remote._rope.visible && !remote._hookMesh.visible, 'Ragdoll releases the tag and hides grapple objects.');
+  assert(remote._tag === null && !remote._line.visible, 'Ragdoll releases the tag and hides the grapple.');
   const fallen = calls.debris.at(-1)!;
   const { pose } = fallen.options as { pose(dt: number): void };
   const start = fallen.mesh.position.clone();
@@ -280,4 +280,19 @@ test('disposal', () => {
   remote.push(state(10), 6);
   assert(!remote.visible, 'A disposed remote cannot be revived by a late packet.');
   assert(calls.debris.every(item => scene.children.includes(item.mesh)), 'Disposal preserves debris owned by effects.');
+});
+
+test('a hook in flight is not holding; one that stays put lands where it is, once', () => {
+  const thrower = new RemotePlayer(ctx, 'thrower', 'thrower'), hookAt = (z: number) => [...state(0, 0, 80 | 128), 0, 3, z];
+  let t = 10;
+  const step = (z: number) => { thrower.push(hookAt(z), t); for (let i = 0; i < 4; i++) { t += 1 / 60; thrower.update(1 / 60, t); } };
+  step(-4); step(-11); step(-18);
+  expect(thrower._line.visible).toBe(true); expect(thrower._line.holds).toBe(false);
+  for (let i = 0; i < 6; i++) step(-20);
+  expect(thrower._line.holds).toBe(true); expect(thrower._shown.z).toBeCloseTo(-20, 5);
+  // Let go and thrown again between two states: a new throw.
+  step(-6); expect(thrower._line.holds).toBe(false);
+  thrower.push(state(0), t); for (let i = 0; i < 16; i++) { t += 1 / 60; thrower.update(1 / 60, t); }
+  expect(thrower._line.visible).toBe(false);
+  thrower.dispose();
 });

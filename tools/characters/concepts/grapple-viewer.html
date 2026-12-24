@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pick a grapple</title>
+<style>
+:root{--y:#ffd21f;--ink:#111;--red:#ff3b30;--p:#1c2a35;--line:#40535f;--dim:#a9b5c4}
+*{box-sizing:border-box}body{margin:0;background:#111c25;color:#f2f5fa;font:16px/1.45 system-ui,sans-serif;padding-bottom:110px}
+header{background:var(--y);color:var(--ink);padding:26px max(16px,calc(50vw - 700px))}h1{margin:0;font-size:clamp(30px,5vw,52px);line-height:1;font-weight:900;text-transform:uppercase}header p{margin:10px 0 0;max-width:75ch}
+main{max-width:1400px;margin:auto;padding:0 16px}section.row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;padding:22px 0;border-bottom:1px solid var(--line)}
+.who{text-align:center}.who img{width:100%;height:190px;object-fit:cover;object-position:50% 8%;background:radial-gradient(#3a5263,var(--p) 75%)}.who h2{margin:8px 0 0;font-size:20px;color:var(--y);line-height:1.1}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+button{font:inherit;color:inherit;cursor:pointer}.o{display:flex;flex-direction:column;gap:7px;text-align:left;background:var(--p);border:2px solid var(--line);padding:0 14px 14px}.o:hover{border-color:var(--y)}.o:focus-visible,footer button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.o canvas{display:block;width:calc(100% + 28px);margin:0 -14px 5px;aspect-ratio:2;background:linear-gradient(#7f93ad,#4a5a70)}
+.o b{font-size:19px;line-height:1.15}.o small{color:var(--dim);margin-top:auto}.o em{font-style:normal;font-size:12px;font-weight:800;background:var(--y);color:var(--ink);padding:2px 7px;margin-left:4px;vertical-align:2px;white-space:nowrap}
+.o[aria-pressed=true]{background:var(--y);color:var(--ink);border-color:var(--y);box-shadow:5px 5px 0 var(--red)}.o[aria-pressed=true] small{color:#3b3300}.o[aria-pressed=true] em{background:var(--ink);color:var(--y)}
+footer{position:fixed;inset:auto 0 0;background:#0b1218;border-top:3px solid var(--y);padding:12px 16px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}footer button{background:var(--y);color:var(--ink);border:0;padding:11px 18px;font-weight:800}footer button.q{background:none;color:#fff;border:2px solid var(--line)}
+@media(max-width:900px){section.row{grid-template-columns:1fr}.who{display:flex;gap:14px;align-items:center;text-align:left}.who img{width:84px;height:84px}.opts{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>One grapple each</h1><p>Click one per character. This changes only how the grapple looks and sounds. Reach, speed and cooldown stay the same for everyone, so no pick is stronger. The previews are quick sketches, drawn bigger than in the game.</p></header>
+<main id="m"></main>
+<footer><span id="n" role="status"></span><button class="q" id="all">Use my picks for the rest</button><button id="copy">Copy my choices</button></footer>
+<script>/*APP*/</script></body></html>

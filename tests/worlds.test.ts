@@ -5,6 +5,7 @@ import { Body, World } from '@/engine/physics';
 import { NavGrid } from '@/engine/nav';
 import { bakeFor, bakedTriangles } from '@/engine/render/lightmap';
 import type { Level, LevelKey } from '@/engine/types';
+import { fights } from '../tools/levels/coplanar';
 
 const WORLDS = ['arcade', 'outpost', 'gravehollow'] as const;
 function build(key: LevelKey, check: (level: Level, world: World, nav: NavGrid) => void, arena = false): void {
@@ -85,3 +86,11 @@ test('Downtown’s rifts come in pairs, clear at both ends, on foot from the sta
     expect(out.has(nav.nearest(at, 2, 1)), `${show(at)} can be walked to`).toBe(true);
   }
 }, arena); });
+
+// Two surfaces in one plane flicker as the view moves. The maps part them as they are built (level/planes.ts); this looks at
+// the triangles that come out, with a finder of its own. `npm run zfight -- downtown` says where and which lines drew them.
+for (const [key, arena] of [...[...LEVELS, ...SHELVED].map(level => [level.key, false] as const), ['downtown', true] as const, ['training', false] as const]) {
+  test(`${key}${arena ? ' arena' : ''}: no two surfaces share a plane where they can be seen`, () => build(key, (level, world) => {
+    for (const look of ['low', 'real'] as const) expect(fights(level, world, look).map(f => `${f.a} | ${f.b} at ${show(new Vector3(...f.at as [number, number, number]))}`), look).toEqual([]);
+  }, arena));
+}

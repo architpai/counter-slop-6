@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import manifest from './fx-assets.json';
+import { grappleTemplate } from './grapples';
 import { GRID_GLSL, GRID_UNIFORMS, quietly, surfMat, unlitMat, withGrid } from './materials';
 import { TONE, TONE_HEX } from './palette';
 import { TEXTURE_SIZE } from './surfaces';
@@ -704,6 +705,11 @@ export function fxTemplate(look: 'lowpoly' | 'realistic', soft = false): THREE.G
   // links or frees one. Made without a uuid draw: the template's other meshes keep the ones they had.
   add(quietly(() => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01),
     new THREE.MeshBasicMaterial({ name: 'fx:see-through', transparent: true, side: THREE.DoubleSide, depthWrite: false }))));
+  // The relay's ring (beacon.ts): the same, but both faces in one draw, a program of its own.
+  add(quietly(() => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01),
+    new THREE.MeshBasicMaterial({ name: 'fx:see-through-once', transparent: true, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true }))));
+  // The grapples (grapples.ts): matt and glowing, alone and by the piece.
+  for (const mesh of quietly(grappleTemplate)) add(mesh);
   templates.set(key, group);
   return group;
 }

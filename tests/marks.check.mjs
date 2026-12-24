@@ -39,6 +39,9 @@ try {
 
   // The host looks down at the floor and marks it.
   await host.evaluate(() => { window.__game.player.pitch = -0.5; });
+  // This browser may not hand over the mouse, and then the game waits behind "click to play", where no mark is placed.
+  await host.waitForTimeout(500);
+  await host.evaluate(() => { const g = window.__game; g.gs.menu = false; g.hud.hideScreen(); });
   // Held until the mark shows: a busy first frame can miss a short press.
   await host.keyboard.down('z');
   await wait(host, () => document.querySelectorAll('.squad-marks span').length === 1);

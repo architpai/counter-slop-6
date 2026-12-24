@@ -5,10 +5,10 @@
   "arcade": {
    "map": "arcade",
    "arena": false,
-   "hash": "2dbb08f3a016b97b",
-   "density": 6.114,
+   "hash": "885a95ab08ee9150",
+   "density": 6.112,
    "triangles": 15796,
-   "charts": 6312,
+   "charts": 6358,
    "rows": 2040,
    "scale": 150,
    "aoScale": 4,
@@ -27,10 +27,10 @@
     "cell": 2.5
    },
    "bytes": {
-    "light-2048": 1940862,
-    "light-1024": 553970,
-    "ao-512": 78345,
-    "probes": 291790
+    "light-2048": 1944333,
+    "light-1024": 557228,
+    "ao-512": 78680,
+    "probes": 291962
    },
    "sky": "arcade",
    "sun": [
@@ -38,7 +38,7 @@
     2.02771,
     3.27049
    ],
-   "seconds": 161,
+   "seconds": 183.3,
    "samples": {
     "indirect": 4096,
     "direct": 1024
@@ -48,11 +48,11 @@
   "downtown": {
    "map": "downtown",
    "arena": false,
-   "hash": "12b5159033b568c4",
+   "hash": "bf4b89d44b445dcb",
    "density": 4.982,
    "triangles": 16884,
-   "charts": 6724,
-   "rows": 2004,
+   "charts": 6864,
+   "rows": 2016,
    "scale": 4.3,
    "aoScale": 4,
    "probeScale": 2.3,
@@ -70,10 +70,10 @@
     "cell": 2.5
    },
    "bytes": {
-    "light-2048": 1941289,
-    "light-1024": 577682,
-    "ao-512": 143519,
-    "probes": 424164
+    "light-2048": 1951699,
+    "light-1024": 582371,
+    "ao-512": 144662,
+    "probes": 424252
    },
    "sky": "downtown",
    "sun": [
@@ -81,7 +81,7 @@
     4.94773,
     3.57713
    ],
-   "seconds": 88.9,
+   "seconds": 105.1,
    "samples": {
     "indirect": 4096,
     "direct": 1024
@@ -91,11 +91,11 @@
   "downtown-arena": {
    "map": "downtown",
    "arena": true,
-   "hash": "a975e907588a4419",
-   "density": 4.073,
+   "hash": "ed87475b71544d40",
+   "density": 4.052,
    "triangles": 28612,
-   "charts": 7596,
-   "rows": 2044,
+   "charts": 7767,
+   "rows": 2024,
    "scale": 1.7,
    "aoScale": 4,
    "probeScale": 1.2,
@@ -113,10 +113,10 @@
     "cell": 4
    },
    "bytes": {
-    "light-2048": 2081467,
-    "light-1024": 647214,
-    "ao-512": 153645,
-    "probes": 265095
+    "light-2048": 2081247,
+    "light-1024": 649564,
+    "ao-512": 156344,
+    "probes": 265448
    },
    "sky": "downtown",
    "sun": [
@@ -124,7 +124,7 @@
     4.94773,
     3.57713
    ],
-   "seconds": 70.9,
+   "seconds": 84.3,
    "samples": {
     "indirect": 4096,
     "direct": 1024
@@ -134,11 +134,11 @@
   "gravehollow": {
    "map": "gravehollow",
    "arena": false,
-   "hash": "442cbc4a03cecb12",
-   "density": 6.663,
+   "hash": "a7fb3f36ca6c67d6",
+   "density": 6.665,
    "triangles": 12888,
-   "charts": 5096,
-   "rows": 2008,
+   "charts": 5103,
+   "rows": 1996,
    "scale": 3.8,
    "aoScale": 4,
    "probeScale": 2.4,
@@ -156,10 +156,10 @@
     "cell": 2.5
    },
    "bytes": {
-    "light-2048": 2436578,
-    "light-1024": 704599,
-    "ao-512": 172105,
-    "probes": 350054
+    "light-2048": 2434980,
+    "light-1024": 701979,
+    "ao-512": 171822,
+    "probes": 350055
    },
    "sky": "gravehollow",
    "sun": [
@@ -167,7 +167,7 @@
     3.93654,
     3.38543
    ],
-   "seconds": 122.2,
+   "seconds": 121.4,
    "samples": {
     "indirect": 4096,
     "direct": 1024
@@ -177,12 +177,12 @@
   "house": {
    "map": "house",
    "arena": false,
-   "hash": "156a56aacf81e2cb",
-   "density": 5.489,
+   "hash": "dedd7aba7cc47b1d",
+   "density": 5.517,
    "triangles": 12828,
-   "charts": 4388,
-   "rows": 2044,
-   "scale": 0.57,
+   "charts": 4404,
+   "rows": 2048,
+   "scale": 0.56,
    "aoScale": 4,
    "probeScale": 0.7,
    "grid": {
@@ -199,10 +199,10 @@
     "cell": 2
    },
    "bytes": {
-    "light-2048": 1808522,
-    "light-1024": 542992,
-    "ao-512": 122778,
-    "probes": 258580
+    "light-2048": 1794518,
+    "light-1024": 536150,
+    "ao-512": 121265,
+    "probes": 258665
    },
    "sky": "house",
    "sun": [
@@ -210,22 +210,22 @@
     4.5496,
     3.32332
    ],
-   "seconds": 31.7,
+   "seconds": 45.1,
    "samples": {
     "indirect": 4096,
     "direct": 1024
    },
-   "device": "GPU (METAL: Apple M4 Pro (GPU - 20 cores))"
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
   },
   "mexico": {
    "map": "mexico",
    "arena": false,
-   "hash": "7b937cace3d789a2",
-   "density": 5.312,
+   "hash": "62525144cef9d444",
+   "density": 5.303,
    "triangles": 31068,
-   "charts": 6246,
+   "charts": 6255,
    "rows": 2028,
-   "scale": 0.96,
+   "scale": 0.95,
    "aoScale": 4,
    "probeScale": 1.4,
    "grid": {
@@ -242,10 +242,10 @@
     "cell": 3
    },
    "bytes": {
-    "light-2048": 2241534,
-    "light-1024": 674341,
-    "ao-512": 150202,
-    "probes": 284711
+    "light-2048": 2149423,
+    "light-1024": 647458,
+    "ao-512": 149804,
+    "probes": 284617
    },
    "sky": "mexico",
    "sun": [
@@ -253,17 +253,17 @@
     4.71427,
     3.369
    ],
-   "seconds": 48.3,
+   "seconds": 51.3,
    "samples": {
     "indirect": 4096,
     "direct": 1024
    },
-   "device": "GPU (METAL: Apple M4 Pro (GPU - 20 cores))"
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
   },
   "outpost": {
    "map": "outpost",
    "arena": false,
-   "hash": "4ace17d4df3962bc",
+   "hash": "82925ad4ab0c869c",
    "density": 7.081,
    "triangles": 11652,
    "charts": 4768,
@@ -285,10 +285,10 @@
     "cell": 2
    },
    "bytes": {
-    "light-2048": 2008554,
-    "light-1024": 572318,
-    "ao-512": 129384,
-    "probes": 374469
+    "light-2048": 2005969,
+    "light-1024": 572480,
+    "ao-512": 129377,
+    "probes": 374432
    },
    "sky": "outpost",
    "sun": [
@@ -296,7 +296,7 @@
     5.01686,
     3.4666
    ],
-   "seconds": 61.8,
+   "seconds": 73.2,
    "samples": {
     "indirect": 4096,
     "direct": 1024
@@ -306,12 +306,12 @@
   "shibuya": {
    "map": "shibuya",
    "arena": false,
-   "hash": "39fd48320f0a014a",
-   "density": 4.423,
+   "hash": "60bf235227582449",
+   "density": 4.203,
    "triangles": 14112,
-   "charts": 5223,
-   "rows": 2028,
-   "scale": 52,
+   "charts": 5528,
+   "rows": 2044,
+   "scale": 49,
    "aoScale": 4,
    "probeScale": 18,
    "grid": {
@@ -328,10 +328,10 @@
     "cell": 3
    },
    "bytes": {
-    "light-2048": 2216667,
-    "light-1024": 655602,
-    "ao-512": 132147,
-    "probes": 352328
+    "light-2048": 2148631,
+    "light-1024": 636970,
+    "ao-512": 130522,
+    "probes": 351564
    },
    "sky": "shibuya",
    "sun": [
@@ -339,7 +339,7 @@
     0,
     0
    ],
-   "seconds": 133.7,
+   "seconds": 154.5,
    "samples": {
     "indirect": 4096,
     "direct": 1024

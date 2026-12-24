@@ -30,7 +30,7 @@ server.on('request', (req, res) => {
     return;
   }
   // The viewers come from where they are built: a build of the game empties `out/`.
-  const page = /^\/((?:enemy|player|ability)-concepts)(?:\.html)?$/.exec(path);
+  const page = /^\/((?:enemy|player|ability|grapple)-concepts)(?:\.html)?$/.exec(path);
   if (page) {
     try {
       // The abilities' page is written by hand, not built.

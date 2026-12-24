@@ -103,7 +103,7 @@ const layers: [string, number, (a: Audio) => void][] = [
   ['cylinder', 3, a => a.cylinder()], ['reload', 4, a => a.reload()], ['empty', 1, a => a.empty()],
   ['winded', 1, a => a.winded()], ['switchWeapon', 1, a => a.switchWeapon()], ['katanaSwing', 1, a => a.katanaSwing()],
   ['katanaHit', 3, a => a.katanaHit()], ['parry', 4, a => a.parry()], ['perfectParry', 5, a => a.perfectParry()],
-  ['grappleFire', 2, a => a.grappleFire()], ['grappleHit', 2, a => a.grappleHit()], ['grappleRelease', 1, a => a.grappleRelease()],
+  ['grappleFire', 2, a => a.grappleFire()], ['grapple', 3, a => a.grapple('fire', null)],
   ['footstep', 1, a => a.footstep(1)], ['jump', 2, a => a.jump()], ['land', 1, a => a.land(1)],
   ['slide', 1, a => a.slide()], ['wallJump', 2, a => a.wallJump()], ['mantle', 1, a => a.mantle()],
   ['dash', 1, a => a.dash()], ['hurt', 2, a => a.hurt()], ['death', 2, a => a.death()],

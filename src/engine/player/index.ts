@@ -51,6 +51,8 @@ export class Player implements Target {
   /** True while the idle camera drives the transform, which freezes the getters. */
   _idle: boolean;
   name: string;
+  /** Who the player looks like, null the plain operator: their grapple's looks and sounds. */
+  hero: HeroId | null = null;
   team: number;
   motion = 1;
   /** Hip-fire vertical field of view (Settings → View). */
@@ -275,6 +277,7 @@ export class Player implements Target {
     this.ctx.input.clearTouch();
     this._idle = false;
     this.detachGrapple(false);
+    this.grapple.line.hide();
     this.clearNades();
     clearWaves(this);
     this._lend(null);
@@ -346,6 +349,7 @@ export class Player implements Target {
       this.coyote = 0.13;
       updateCamera(this, dt);
       this.weapon.animate(this.weaponState(), dt);
+      updateGrappleVisual(this, dt);
       return;
     }
     updateMovement(this, dt);
@@ -357,7 +361,7 @@ export class Player implements Target {
     updateBreath(this, dt);
     updateBob(this, dt);
     updateCamera(this, dt);
-    updateGrappleVisual(this);
+    updateGrappleVisual(this, dt);
     updateGrenades(this, dt, this.alive);
     updateWaves(this, dt);
     this._updateWeapons(dt);
@@ -505,6 +509,7 @@ export class Player implements Target {
     this.deathTime = 0;
     this.ctx.audio.death();
     this.detachGrapple(false);
+    this.grapple.line.hide();
     this.ctx.game.onPlayerDeath();
   }
 

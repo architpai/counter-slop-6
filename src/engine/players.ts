@@ -1,8 +1,9 @@
 import { DEATH_END, deathPose, planDeath } from './enemies/model';
 import { Stride, strideRate } from './render/stride';
-import { Mesh, Object3D, Vector3 } from 'three';
-import { alignSegment, clamp, damp, rand, round1, round2, wrapAngle } from './util';
-import { makeFigure, makeNameTag, cylGeo, sphereGeo, surfMat, TONE, TONE_HEX } from './render/index';
+import { Object3D, Vector3 } from 'three';
+import { clamp, damp, rand, round1, round2, wrapAngle } from './util';
+import { makeFigure, makeNameTag, TONE, TONE_HEX } from './render/index';
+import { GrappleLine } from './render/grapples';
 import type { Figure, FigureAnchorName, FigureAnchors, FigureParts } from './render/figure';
 import { flashAmount, raycastFigure } from './render/figure';
 import type { HeroId } from './heroes';
@@ -10,6 +11,7 @@ import { STILL, type MotionInput } from './render/operator-motion';
 import { PS_FLAG } from './types';
 import type { Ctx, Enemy, Snap, StatePacket, Target } from './types';
 import type { Player } from './player/index';
+import { grappleHand } from './player/grapple';
 import { WEAPON_KINDS } from './weapons/stats';
 import type { WeaponKind } from './weapons/stats';
 import { SLASH_TIME } from './weapons/sword';
@@ -53,6 +55,7 @@ const FLASH_TIME = 0.08;
 const toneHex = (tone: number): number => TONE_HEX[tone] ?? TONE_HEX[TONE.HOSTILE];
 const target = new Vector3();
 const hand = new Vector3();
+const hookAt = new Vector3();
 const muzzle = new Vector3();
 const endpoint = new Vector3();
 const facing = new Vector3();
@@ -154,8 +157,13 @@ export class RemotePlayer implements Target {
   /** The name the current tag was drawn with. Set with every tag. */
   _tagName = '';
   _teamLabel = '';
-  _rope: Mesh;
-  _hookMesh: Mesh;
+  /** Its grapple, as its character throws it. */
+  readonly _line: GrappleLine;
+  /** Where the line is drawn to, between two states, and whether the hook holds: the state says neither. */
+  readonly _shown = new Vector3();
+  _hooked = false;
+  /** A spectator looks out of its eyes now (ffa.ts): its line is drawn as it sees it itself. */
+  watched = false;
 
   constructor(ctx: Ctx, id: string, name: string, team = 0, tone: number = TONE.HOSTILE) {
     this._ctx = ctx;
@@ -184,11 +192,7 @@ export class RemotePlayer implements Target {
     this._kind = null;
     this._disposed = false;
     this._figure = this._tag = null;
-    this._rope = new Mesh(cylGeo(0.03, 1, 6), surfMat('dark'));
-    this._hookMesh = new Mesh(sphereGeo(0.12, 8), surfMat('dark'));
-    this._hookMesh.castShadow = true;
-    this._rope.visible = this._hookMesh.visible = false;
-    ctx.scene.add(this._rope, this._hookMesh);
+    this._line = new GrappleLine(ctx, ctx.scene, false);
     const figure = this._buildFigure();
     figure.root.visible = false;
     this._derive();
@@ -223,6 +227,7 @@ export class RemotePlayer implements Target {
   setHero(hero: HeroId | null): void {
     if (this.hero === hero) return;
     this.hero = hero;
+    this._line.wear(hero);
     this._rebuild();
   }
 
@@ -295,12 +300,21 @@ export class RemotePlayer implements Target {
     const alive = !!(flags & PS_FLAG.ALIVE);
     if (this.alive && !alive) this.deadT = 0;
     this.alive = alive;
+    const grappled = this.grappling;
     this.grappling = !!(flags & PS_FLAG.GRAPPLING) && arr.length === 14;
     this.parryWindow = !!(flags & PS_FLAG.PARRY_WINDOW);
     this.hp = arr[7];
     if (arr.length >= 11) this.body.vel.set(num(arr[8]), num(arr[9]), num(arr[10]));
     else this.body.vel.set(0, 0, 0);
-    if (this.grappling) this.hook.set(num(arr[11]), num(arr[12]), num(arr[13]));
+    if (this.grappling) {
+      hookAt.set(num(arr[11]), num(arr[12]), num(arr[13]));
+      // A hook in flight goes metres between two states; one that has hold stays, or rides a drone.
+      const moved = hookAt.distanceToSquared(this.hook);
+      // Let go and thrown again between two states.
+      if (this._hooked && moved > 9) this._line.hide();
+      this._hooked = grappled && moved < 0.8 ** 2;
+      this.hook.copy(hookAt);
+    } else this._hooked = false;
     if (alive && !this._figure) {
       this.stride = new Stride();
       this._buildFigure();
@@ -345,16 +359,27 @@ export class RemotePlayer implements Target {
       }
       this._figure.setTint(flashAmount(this._flashT, FLASH_TIME), toneHex(this._tone));
     }
-    const ropeVisible = !!this._figure && this.alive && this.grappling;
-    this._rope.visible = this._hookMesh.visible = ropeVisible;
-    if (ropeVisible) {
-      hand.copy(this.body.pos).addScaledVector(this.right, 0.35);
-      hand.y += 1.25;
-      alignSegment(this._rope, hand, this.hook);
-      this._rope.visible = hand.distanceToSquared(this.hook) >= 0.0025;
-      this._hookMesh.position.copy(this.hook);
-    }
     this._placeHits();
+    this._throw(dt);
+  }
+
+  _joint(part: HitJoint): Vector3 | null { return this.hits.find(hit => hit.part === part)?.obj.position ?? null; }
+
+  /** Its grapple's line, from its hand. */
+  _throw(dt: number): void {
+    if (!this._figure || !this.alive) { this._line.hide(); return; }
+    // The left one: most of the way again past the forearm's middle as that is from the upper arm's.
+    const fore = this._joint('foreL'), upper = this._joint('armL');
+    this._line.own = this.watched;
+    if (this.watched) grappleHand(this, hand);
+    else if (fore && upper) hand.copy(fore).lerp(upper, -0.8);
+    else { hand.copy(this.body.pos).addScaledVector(this.right, -0.35); hand.y += 1.25; }
+    if (!this.grappling) { this._line.rest(dt, hand); this._shown.copy(hand); return; }
+    if (!this._line.visible) this._shown.copy(hand);
+    this._shown.lerp(this.hook, 1 - Math.exp(-28 * dt));
+    const lands = this._hooked && !this._line.holds && this._shown.distanceToSquared(this.hook) < 0.3 ** 2;
+    if (lands) this._shown.copy(this.hook);
+    this._line.update(dt, hand, this._shown, lands);
   }
 
   _derive(): void {
@@ -484,7 +509,7 @@ export class RemotePlayer implements Target {
     this.alive = false;
     this.deadT = 0;
     this._removeTag();
-    this._rope.visible = this._hookMesh.visible = false;
+    this._line.hide();
     const figure = this._figure;
     figure.setTint(0, toneHex(this._tone));
     figure.setEyes(true);
@@ -547,10 +572,7 @@ export class RemotePlayer implements Target {
     this._removeTag();
     this._figure?.dispose();
     this._figure = null;
-    this._rope.removeFromParent();
-    this._hookMesh.removeFromParent();
-    this._rope.geometry.dispose();
-    this._hookMesh.geometry.dispose();
+    this._line.dispose();
     this._a = this._b = null;
     this.onDamage = this.onKnock = null;
     this._placeHits();

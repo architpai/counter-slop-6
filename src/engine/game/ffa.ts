@@ -678,7 +678,8 @@ export function createFFA(app: App): FfaApi {
   function update(dt: number, t: number = now()): void {
     if (!net.active) return;
     for (const [id, hit] of pendingHeadshots) if (hit.until < t) pendingHeadshots.delete(id);
-    for (const r of ctx.remotes.values()) r.update(dt, t);
+    const out = watchedFigure();
+    for (const r of ctx.remotes.values()) { r.watched = out !== null && r.root === out; r.update(dt, t); }
     if (inMatch()) {
       for (const [rid, r] of [...ctx.remotes]) {
         if (!(r.lastSeen > 0) || t * 1000 - r.lastSeen <= SILENT_MS) continue;

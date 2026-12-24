@@ -54,7 +54,7 @@ export function buildGravehollow(level: LevelBuilder): void {
 function ground(b: LevelBuilder): void {
   b.box(0, -1, 0, 2 * P + 6, 1, 2 * P + 6, { mat: 'foliage', material: 'grass', tint: 0xffffff });
   const path: BuildOpts = { ...FLAG, noCollide: true };
-  b.box(0, 0, 32, 5, 0.03, 36, path); b.box(0, 0, 20, 84, 0.028, 4, path); b.box(16.5, 0, 0, 15, 0.03, 4, path); b.box(-17, 0, 6, 15, 0.03, 4, path); b.box(-13, 0, -20, 4, 0.03, 40, path); b.box(14, 0, -20, 4, 0.03, 40, path);
+  b.box(0, 0, 32, 5, 0.03, 36, path); b.box(0, 0, 20, 84, 0.028, 4, path); b.box(16.5, 0, 0, 15, 0.03, 4, path); b.box(-17, 0, 6, 15, 0.03, 4, path); b.box(-13, 0, -13, 4, 0.03, 26, path); b.box(14, 0, -20, 4, 0.03, 40, path);
 }
 
 /** The churchyard wall, railings on it, and the woods outside. */

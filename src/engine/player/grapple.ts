@@ -1,7 +1,7 @@
-import { Group, Mesh, Vector3 } from 'three';
-import type { Object3D } from 'three';
-import { alignSegment, clamp } from '../util';
-import { cylGeo, torusGeo, surfMat, unlitMat, TONE, TONE_HEX } from '../render/index';
+import { Vector3 } from 'three';
+import { clamp } from '../util';
+import { GrappleLine } from '../render/grapples';
+import { GRAPPLE_SOUNDS } from '../audio.grapples';
 import type { BoxFilter, GrappleMover } from '../types';
 import type { EnemyRecord } from '../enemies/index';
 import type { Player } from './index';
@@ -20,8 +20,8 @@ export interface Grapple {
   origin: Vector3;
   /** Rope start, recomputed every frame. */
   hand: Vector3;
-  rope: Mesh;
-  marker: Group;
+  /** What it looks like: the character's (render/grapples.ts). */
+  line: GrappleLine;
   /**
    * The full manager record, not the narrower cross-module `Enemy`: it comes
    * from `enemies.raycast`/`list` and goes back to `enemies.yank`.
@@ -52,26 +52,15 @@ export interface GrappleState {
   _grappleTarget: GrappleTarget;
 }
 
-/** Duck-typed like the rest of three, so a mesh from any build still matches. */
-const isMesh = (node: Object3D): node is Mesh => 'isMesh' in node && node.isMesh === true;
-
 const relative = new Vector3();
 const direction = new Vector3();
 const saved = new Vector3();
 const noGrapple: BoxFilter = box => !!box.data.noGrapple;
 
 export function initGrapple(p: Player): void {
-  const rope = new Mesh(cylGeo(1, 1, 6), unlitMat(TONE_HEX[TONE.PRIMARY]));
-  const marker = new Group();
-  const ring = new Mesh(torusGeo(0.11, 0.018, 6, 12), surfMat('accent'));
-  ring.rotation.x = Math.PI / 2;
-  marker.add(ring, new Mesh(cylGeo(0.014, 0.2, 6), surfMat('metal')));
-  marker.traverse(obj => { if (isMesh(obj)) obj.castShadow = true; });
-  rope.visible = marker.visible = false;
-  p.ctx.scene.add(rope, marker);
   p.grapple = {
     mode: 'idle', hook: new Vector3(), anchor: new Vector3(), origin: new Vector3(), hand: new Vector3(),
-    rope, marker, enemy: null, mover: null, flyTime: 0, flyDuration: 0, ropeLength: 0,
+    line: new GrappleLine(p.ctx, p.ctx.scene, true), enemy: null, mover: null, flyTime: 0, flyDuration: 0, ropeLength: 0,
     cooldown: 0, blocked: 0, checkTime: 0, swingTime: 0, reticleTime: 0,
   };
   p._grappleTarget = { point: new Vector3(), enemy: null, mover: null };
@@ -136,12 +125,13 @@ function target(p: Player): GrappleTarget | null {
   return null;
 }
 
-function hand(p: Player): Vector3 {
-  const handPos = p.grapple.hand;
-  handPos.copy(p.eye).addScaledVector(p.right, -0.55).addScaledVector(p.forward, 0.9);
-  handPos.y -= 0.42;
-  return handPos;
+/** Where a line starts as its thrower sees it: low on the left of the view. */
+export function grappleHand(p: Pick<Player, 'eye' | 'right' | 'forward'>, out: Vector3): Vector3 {
+  out.copy(p.eye).addScaledVector(p.right, -0.55).addScaledVector(p.forward, 0.9);
+  out.y -= 0.42;
+  return out;
 }
+const hand = (p: Player): Vector3 => grappleHand(p, p.grapple.hand);
 
 export function updateGrapple(p: Player, dt: number): void {
   const g = p.grapple, b = p.body;
@@ -171,7 +161,7 @@ export function updateGrapple(p: Player, dt: number): void {
     g.hook.copy(g.origin);
     g.flyTime = 0;
     g.flyDuration = clamp(p.eye.distanceTo(g.anchor) / 110, 0.04, 0.6);
-    audio.grappleFire();
+    audio.grapple('fire', p.hero);
     input.rumble(0.15, 0.4, 40);
     p.weapon.kickPos(-0.3, 0.2, 0.5);
     return;
@@ -186,7 +176,7 @@ export function updateGrapple(p: Player, dt: number): void {
       if (g.enemy.alive) {
         if (enemies?.yank(g.enemy, p.center)) {
           game.addScore(30, 'YANKED');
-          audio.grappleHit();
+          audio.grapple('hit', p.hero);
           input.rumble(0.5, 0.5, 90);
         } else {
           audio.shieldHit(g.enemy.center);
@@ -199,8 +189,8 @@ export function updateGrapple(p: Player, dt: number): void {
     g.mode = 'on';
     g.ropeLength = Math.max(1.5, p.center.distanceTo(g.anchor) * 0.94);
     g.blocked = g.checkTime = g.swingTime = 0;
-    audio.grappleHit();
-    audio.reelLoop(true);
+    audio.grapple('hit', p.hero);
+    audio.reelLoop(true, GRAPPLE_SOUNDS[p.hero ?? 'operator'].reel);
     hud.setGrappleTarget(2);
     input.rumble(0.3, 0.6, 60);
     if (b.onGround) {
@@ -250,7 +240,6 @@ export function detachGrapple(p: Player, boost: boolean): void {
   g.mode = 'idle';
   g.cooldown = 0.12;
   g.enemy = g.mover = null;
-  g.rope.visible = g.marker.visible = false;
   p.ctx.audio.reelLoop(false);
   p.ctx.hud.setGrappleTarget(0);
   if (!attached) return;
@@ -262,7 +251,7 @@ export function detachGrapple(p: Player, boost: boolean): void {
     p.kickFov(3);
   } else {
     p.body.vel.y += 2.5;
-    p.ctx.audio.grappleRelease();
+    p.ctx.audio.grapple('release', p.hero);
   }
 }
 
@@ -274,11 +263,8 @@ export function updateBreath(p: Player, dt: number): void {
   }
 }
 
-export function updateGrappleVisual(p: Player): void {
+export function updateGrappleVisual(p: Player, dt: number): void {
   const g = p.grapple;
-  if (g.mode === 'idle') return;
-  alignSegment(g.rope, hand(p), g.hook, 0.008);
-  g.marker.visible = true;
-  g.marker.position.copy(g.hook);
-  g.marker.quaternion.copy(g.rope.quaternion);
+  if (g.mode === 'idle') g.line.rest(dt, hand(p));
+  else g.line.update(dt, hand(p), g.hook, g.mode === 'on');
 }
