@@ -22,6 +22,22 @@ const layouts: Record<Exclude<Level['key'], 'training'>, Layout> = {
     gates: [[-1.3, 0, 10.4, 2.34, 3.38], [7.67, 0, -7.8, 2.34, 3.38]],
     partition: [3.9, 0, 9.23, 2.08, 3.38, true], bench: [-6, 0, 13], lift: [4, 0, 16, 5.8],
   },
+  arcade: {
+    // The server farm's and the PC room's front doors; the lift stands by the loot shop's end of the square.
+    gates: [[-20, 0, -27, 4, 3.4], [26, 0, -27, 4, 3.4]],
+    partition: [-26, 0, 30, 4, 3.4], bench: [6, 0, 38], lift: [-14, 0, -30, 6],
+  },
+  outpost: {
+    // Two of the motor pool's bays; the lift goes to the catwalk.
+    gates: [[25, 0, 32.2, 6, 3.7], [41, 0, 32.2, 6, 3.7]],
+    partition: [30.5, 0, 7.75, 3, 3.3], bench: [6, 0, 38], lift: [6.3, 0, -20, 5.5],
+  },
+  gravehollow: {
+    // The way from the nave under the bell tower, and the cottage's door; the lift goes to the bridge from the church
+    // to the manor. Not the great door: the bell tower's roost is reached through it (boss-perch.ts).
+    gates: [[0, 0, -13.6, 3.2, 3.6], [24.5, 0, -28.2, 3, 3.3]],
+    partition: [39.5, 0, 13.8, 3, 3.3], bench: [6, 0, 38], lift: [15, 0, 3, 6],
+  },
   downtown: {
     gates: [[-25, 0, 11.5, 3, 3.2, true], [-34, 0, 20, 4, 3.2]],
     partition: [-29, 0, 20, 4, 3.2], bench: [5, 0, 29], lift: [8.7, 0, 2, 12.9],

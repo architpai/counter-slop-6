@@ -13,6 +13,7 @@ import type {
   ReactNode,
 } from 'react';
 import type { DamageMark, HealthState, HudStore, KillLine as KillLineState } from '@/engine/hud/store';
+import { Backdrop, worldOf } from './Backdrop';
 import { Bold, BoardPanel, PvpPanel, Screen, SCREEN_TITLE_ID } from './Screens';
 import { InstallPrompt } from './InstallPrompt';
 import { useHud, useHudSelect } from './useHud';
@@ -84,6 +85,7 @@ export function Hud({ store, children }: HudProps) {
           <div className="bottom-left hud-block">
             <Health store={store} />
             <Ammo store={store} />
+            <Ability store={store} />
           </div>
           <div className="bottom-right hud-block">
             <Slots store={store} />
@@ -211,6 +213,17 @@ export const Boss = memo(function Boss({ store }: { store: HudStore }) {
   const state = useHud(store, 'boss');
   const shown = state.name !== null;
   return <div className={`boss-bar${shown ? ' is-visible' : ''}`} data-hud="boss" aria-hidden={!shown}><div className="boss-name" data-hud="bossName">{state.name ?? ''}</div><div className="boss-track"><div ref={store.hostRef('--boss')} data-hud="bossFill" /></div></div>;
+});
+
+/** The character's ability at the foot of the screen: its key, and a ring that fills as it comes back. */
+export const Ability = memo(function Ability({ store }: { store: HudStore }) {
+  rendered();
+  const state = useHud(store, 'ability'), pad = useHud(store, 'device'), mobile = useHud(store, 'mobile');
+  if (!state.name || mobile.active) return null;
+  return <div className={`ability hud-block${state.ready ? ' ready' : ''}${state.active ? ' active' : ''}`} data-hud="ability">
+    <i ref={store.hostRef('--ability')} className="ability-ring"><kbd>{pad ? '▲' : 'B'}</kbd></i>
+    <span>{state.name}{state.hint ? <small>{state.hint}</small> : null}</span>
+  </div>;
 });
 
 export const FocusMeter = memo(function FocusMeter({ store }: { store: HudStore }) {
@@ -633,7 +646,9 @@ export const ScreenOverlay = memo(function ScreenOverlay({ store }: { store: Hud
   }, [view, device, mobile.active]);
 
   return (
-    <div className="screen-overlay" data-hud="screen" data-screen-kind={kind ?? undefined} hidden={view === null} onClick={click} onKeyDown={key} onKeyUp={key}>
+    <div className="screen-overlay" data-hud="screen" data-screen-kind={kind ?? undefined} data-world={worldOf(view?.world)} data-calm={view?.calm ? '' : undefined}
+      hidden={view === null} onClick={click} onKeyDown={key} onKeyUp={key}>
+      {view === null || view.world === undefined ? null : <Backdrop world={worldOf(view.world)} open={kind !== 'main' && kind !== 'online' && kind !== 'lobby'} />}
       <section ref={panelRef} className="screen-panel" data-hud="panel" data-screen-kind={kind ?? undefined} role="dialog" aria-modal="true" aria-label="Game menu" aria-labelledby={SCREEN_TITLE_ID} tabIndex={-1}>
         <div className="screen-content"><QualityPrompt store={store} inPanel={true} />{view === null ? null : <Screen view={view} pad={device} onAction={(act, value, ev) => store.onUiAction?.(act, value, ev)} />}<InstallPrompt visible={view?.kind === 'main' && mobile.active} /></div>
       </section>

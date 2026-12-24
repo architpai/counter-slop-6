@@ -1517,6 +1517,10 @@ export interface BuildOpts { mat?: string; noCollide?: boolean; noNav?: boolean;
                              light?: number }                               // how strongly it lights the bake, in place of glow
 ```
 
+The picker's maps (`LEVELS`) are Downtown and the three worlds; House, Mexico and Shibuya are `SHELVED`: built and
+tested, not offered. [WORLDS.md](WORLDS.md) says how the worlds, Downtown's glitch, the rifts, the pads, the characters'
+abilities and the menus' look fit together.
+
 `buildLevel` must:
 
 - add every collider through one internal helper taking `(cx, bottomY, cz, w, h, d, opts)` so

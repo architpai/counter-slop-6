@@ -23,7 +23,7 @@ def _legs(m, colour, r=(0.055, 0.045, 0.042), finish='cloth', fold=0.004, tris=7
 # ------------------------------------------------------------------ A: pull the pin
 
 def a():
-    m = Model('bomber-a', L.blob_bones([]), girth=BLOB)
+    m = Model('bomber-a', L.blob_bones([('spark', 'torso', (0, 0.785, 0.03))]), girth=BLOB)
     olive, brass, steel, glove = 0x5b6a2e, 0xb08d45, 0x8b9197, 0xf1efe8
     cy = 0.80
 
@@ -77,7 +77,7 @@ def a():
     o = L.obj_from('spoon', verts, faces); L.W.bevel(o, 0.004, 2, 40); L.W.apply_all(o)
     L.place(o, (0, -(cy + 0.55), 0.07)); L.place(o, (0, cy + 0.55, -0.07), (-0.42, 0, 0.1))
     m.put(o, steel, 'metal', 'torso')
-    m.put(L.tube('fusehole', (-0.077, cy + 0.485, 0.03), (0.077, cy + 0.485, 0.03), 0.018, 12), 0xff7a1a, 'glow', 'torso')
+    m.put(L.tube('fusehole', (-0.077, cy + 0.485, 0.03), (0.077, cy + 0.485, 0.03), 0.018, 12), 0xff7a1a, 'glow', 'spark')
 
     # A face having second thoughts: wide eyes, one brow up, teeth clenched.
     z0 = 0.325

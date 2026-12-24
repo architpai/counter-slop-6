@@ -1,3 +1,4 @@
+import type { HeroId } from '../heroes';
 import { Vector3 } from 'three';
 import { Body } from '../physics';
 import { clamp, damp, rand } from '../util';
@@ -26,7 +27,7 @@ const isGun = (w: Weapon): w is Gun => w.isGun;
 const STILL_LOOK = Object.freeze({ x: 0, y: 0 });
 
 /** What a first-person spectator copies of the player it watches: the weapon it holds, and whether it aims. */
-export interface WatchedGun { kind: WeaponKind; aim: boolean }
+export interface WatchedGun { /** Who they look like: their hands' colours. */ hero?: HeroId | null; kind: WeaponKind; aim: boolean }
 
 const direction = new Vector3();
 const point = new Vector3();
@@ -76,6 +77,10 @@ export class Player implements Target {
   grenades: number;
   gravityScale: number;
   dashLock: boolean;
+  /** Seconds left held to the spot (a snare, a charging beam): no steps and no jump. */
+  rootT = 0;
+  /** Seconds left of flying on back rockets (game/abilities.ts). */
+  thrustT = 0;
   firing: boolean;
   /** Set by `main` / PvP, for kill credit. */
   lastHitBy: string | null;
@@ -288,6 +293,7 @@ export class Player implements Target {
     this.recoilPitch.set(0);
     this.recoilYaw.set(0);
     this.hurtFx = this.flashFx = this.deathTime = 0;
+    this.rootT = this.thrustT = 0;
     this.crouching = this.sliding = this.dashLock = this.airCrouch = this.jumpRise = false;
     this.sinceDamage = 10;
     this.dashCd = 0;
@@ -343,6 +349,7 @@ export class Player implements Target {
       return;
     }
     updateMovement(this, dt);
+    this._held(dt);
     updateGrapple(this, dt);
     integrateMovement(this, dt);
     if (this.sinceDamage > this.regenDelay) this.heal(this.regenRate * dt);
@@ -354,6 +361,23 @@ export class Player implements Target {
     updateGrenades(this, dt, this.alive);
     updateWaves(this, dt);
     this._updateWeapons(dt);
+  }
+
+  /** What an ability does to how this player moves: roots stop them, rockets carry them. */
+  _held(dt: number): void {
+    const vel = this.body.vel, { input } = this.ctx;
+    if (this.rootT > 0) {
+      this.rootT -= dt;
+      vel.x = damp(vel.x, 0, 18, dt); vel.z = damp(vel.z, 0, 18, dt);
+      if (vel.y > 0) vel.y = 0;
+      this.sliding = false;
+    } else if (this.thrustT > 0) {
+      this.thrustT = Math.max(0, this.thrustT - dt);
+      // Weightless while they burn: up with jump, down with crouch, a slow drift up by themselves.
+      vel.y = damp(vel.y, input.down('jump') ? 8.5 : input.down('crouch') ? -8 : 1.2, 7, dt);
+      vel.x = damp(vel.x, this.wish.x * 11, 4.5, dt); vel.z = damp(vel.z, this.wish.z * 11, 4.5, dt);
+      this.body.onGround = this.sliding = false;
+    }
   }
 
   _updateWeapons(dt: number): void {

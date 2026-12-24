@@ -1,3 +1,4 @@
+import { MIX_DEFAULTS } from '@/engine/hud/screens';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -97,13 +98,13 @@ test('the slots show keys 1 to 3 in order, keep an empty slot in its place, and 
 
 function uiFixture(carried: string[]) {
   const showScreen = vi.fn();
-  const settings = { loadout: ['r4c', 'pistol', 'sword'], optic: 'acog', r4cOptic: 'acog' };
+  const settings = { mix: MIX_DEFAULTS, loadout: ['r4c', 'pistol', 'sword'], optic: 'acog', r4cOptic: 'acog' };
   const pickLoadout = vi.fn((kinds: string[]) => { settings.loadout = [...kinds]; return true; });
   const app = {
     settings, pickLoadout, loadoutOpen: () => false, screen: 'pause', coop: { active: () => false },
     gs: { state: 'pause', mode: 'solo', wave: 1, score: 0 },
     quality: { choice: 'high', autoPreset: 'high', values: {}, fpsCounter: false },
-    ctx: { player: { loadout: carried }, input: { usingTouch: false, clearTouch: vi.fn(), touch: { enabled: false } }, net: {}, hud: { showScreen, key: () => 'Enter' } },
+    ctx: { level: { key: 'downtown' }, player: { loadout: carried }, input: { usingTouch: false, clearTouch: vi.fn(), touch: { enabled: false } }, net: {}, hud: { showScreen, key: () => 'Enter' } },
   };
   const ui = createUI(app as unknown as App);
   const act = (action: 'loadout' | 'loadoutSet', value: string) => ui.onUiAction(action, value, new Event('click'));

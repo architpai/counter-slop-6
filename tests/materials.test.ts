@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildLevel, disposeLevel } from '@/engine/level';
 import { World } from '@/engine/physics';
 import { Renderer, SLOT_BYTES, UPLOAD_GAP_MS, UPLOAD_SETTLE_MS } from '@/engine/render/index';
-import { casterGroups, hiddenMat, realMat, realMaterials, standInMaps, surfMat } from '@/engine/render/materials';
+import { casterGroups, hiddenMat, realMat, realMaterials, standInMaps, surfMat, glowMat } from '@/engine/render/materials';
 import { MATERIAL_COLOR, SURF } from '@/engine/render/palette';
 import { PRESET_VALUES } from '@/engine/render/quality';
 import {
@@ -14,7 +14,7 @@ import { TextureStreamer, textureBytes } from '@/engine/render/textures';
 import type { SurfKey } from '@/engine/render/palette';
 import type { Level } from '@/engine/types';
 
-const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['training', false]] as const;
+const MAPS = [['downtown', false], ['downtown', true], ['arcade', false], ['outpost', false], ['gravehollow', false], ['house', false], ['mexico', false], ['training', false]] as const;
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const done of cleanup.splice(0)) done(); });
 
@@ -39,39 +39,183 @@ async function sha(text: string): Promise<string> {
 /**
  * Low's geometry per flat colour (and shadow flags), before R2: triangle count and a hash of the
  * sorted world-space triangles. Merging per (surface, tag) instead of per surface, and the
- * per-face UVs, must leave every colour's triangles exactly as they were.
+ * per-face UVs, must leave every colour's triangles exactly as they were. Downtown's two were taken again with the glitch, and
+ * the three worlds' when they were made: from there on they hold what Low draws.
  */
 const LOW_BEFORE_R2: Record<string, Record<string, string>> = {
   downtown: {
+    "263640|falsetrue": "6148:a07f8bc17756d446",
     "263640|truetrue": "1168:2a0f658c50b2697a",
+    "343a63|falsetrue": "300:3c7169e23f89f39d",
+    "3e5262|falsetrue": "16:232658975fd7e5d1",
+    "405562|falsetrue": "2004:2ed36e44463b17fc",
     "405562|truetrue": "168:26f1934431267251",
+    "40b7b7|falsetrue": "12:21128f105115be8f",
+    "4f8766|falsetrue": "396:959c4ecb6e1f5344",
     "4f8766|truetrue": "48:feca48125386832c",
     "52606a|truetrue": "648:b867a179728a76f2",
-    "96a9b4|truetrue": "1696:2370e8f513945097",
-    "9f7858|truetrue": "228:79d7eea81e5d2fca",
-    "a887b7|truetrue": "44:11df15cf9a43ce58",
+    "6a4fa0|falsetrue": "84:5f23685fdcc3ce54",
+    "6a4fa0|truetrue": "1584:286895ffa6aeaa00",
+    "7c8557|falsetrue": "416:6163fc03c5734b6f",
+    "7c8557|truetrue": "900:71eaf6759e4dd10c",
+    "868c92|falsetrue": "326:8a6a50ff7a8d62e0",
+    "868c92|truetrue": "540:c0c29bb82f0aad48",
+    "86ff4a|falsetrue": "248:cb4e14cd7b150983",
+    "96a9b4|falsetrue": "264:2189cbab36caf1fd",
+    "96a9b4|truetrue": "1144:009eb5f51571cd4a",
+    "9b5cff|falsetrue": "224:b0cc29798c6fb6d4",
+    "9f7858|falsetrue": "156:9c7d039af4034bc9",
+    "9f7858|truetrue": "216:75394fa22d5fb2c3",
+    "a887b7|truetrue": "2392:b154478ae62d9835",
+    "b0222e|falsetrue": "864:2ed04cd989d4ffc2",
+    "b0222e|truetrue": "12:760ac7909e6871a7",
     "b5b7ad|truetrue": "228:b7b55cde6d5873c6",
-    "b8c6cc|truetrue": "6440:29985f0bb759d7f3",
-    "c87651|truetrue": "60:c40ca7f7e0599236",
+    "b7a279|falsetrue": "3904:c2752af83956664c",
+    "b8c6cc|falsetrue": "4784:9e3588d4c0f621ee",
+    "b8c6cc|truetrue": "6608:6d1bcb4a6d2f6d96",
+    "c87651|falsetrue": "1440:3af987a5bb2c3a19",
+    "c87651|truetrue": "48:f14764ea5de12e01",
+    "c96557|falsetrue": "276:78de847a29149473",
     "e1d8c3|truetrue": "1080:9477fd2229739156",
-    "e5e4d9|truetrue": "786:aa2494b917781dae",
-    "e7b34f|truetrue": "672:502c33bc0a4bbcb1",
+    "e5e4d9|truetrue": "66:f6cdcbcc63a8ac75",
+    "e6dcc0|falsetrue": "1536:718005e48bcf3516",
+    "e6dcc0|truetrue": "1980:6fd91abb5e1a8819",
+    "e7b34f|falsetrue": "1844:433e44453b8fb25c",
+    "e7b34f|truetrue": "708:0e05b50be9d3752f",
     "fbfaf5|falsefalse": "3360:1dcdf3c574f31886",
+    "fbfaf5|falsetrue": "1440:8009f9741134f3a4",
+    "fbfaf5|truetrue": "192:979267e2e875d94b",
+    "ff3cc8|falsetrue": "32:990e657e2c7b5e72",
   },
-  "downtown-arena": {
+  'downtown-arena': {
+    "263640|falsetrue": "4828:e457c04a8f649f0f",
     "263640|truetrue": "1332:00636415c85f82f3",
+    "343a63|falsetrue": "196:0172e0e5e172f6ca",
+    "3e5262|falsetrue": "16:232658975fd7e5d1",
+    "405562|falsetrue": "1716:47ac84d95a16597d",
+    "40b7b7|falsetrue": "12:21128f105115be8f",
+    "4f8766|falsetrue": "188:795ba51456347008",
     "4f8766|truetrue": "12:b2c70826c66dfa15",
     "52606a|truetrue": "648:617543fd97fdea4a",
-    "96a9b4|truetrue": "852:f422bab56815a4eb",
-    "9f7858|truetrue": "60:f24ae4d88ccb676a",
+    "6a4fa0|falsetrue": "84:5f23685fdcc3ce54",
+    "6a4fa0|truetrue": "1308:1ca11429199c6834",
+    "7c8557|falsetrue": "236:58b3525e953fc33c",
+    "7c8557|truetrue": "972:f76a095c98f9fd27",
+    "868c92|falsetrue": "150:15413f8b10805cc7",
+    "868c92|truetrue": "612:a9cc6e69972db1a5",
+    "86ff4a|falsetrue": "32:00a51f937912fe77",
+    "96a9b4|falsetrue": "88:cc6d2cf7f652fd79",
+    "96a9b4|truetrue": "300:964da827049608ff",
+    "9b5cff|falsetrue": "56:4ce664cc8d4ec4ae",
+    "9f7858|falsetrue": "156:451701b2d44a95c3",
+    "9f7858|truetrue": "48:e38b4e70fe78daaf",
+    "a887b7|truetrue": "2348:878c28b9f886da0d",
+    "b0222e|falsetrue": "576:91335bf6f23887d4",
+    "b0222e|truetrue": "12:760ac7909e6871a7",
     "b5b7ad|truetrue": "228:329f3646aced66bb",
-    "b8c6cc|truetrue": "4304:ce823d3b9bddfb21",
-    "c87651|truetrue": "60:c40ca7f7e0599236",
+    "b7a279|falsetrue": "3904:6d272422bcd7bc67",
+    "b8c6cc|falsetrue": "4784:15eabb40220d786c",
+    "b8c6cc|truetrue": "4472:d1553be388dbc1de",
+    "c87651|falsetrue": "864:c6e8f5a1164a78e3",
+    "c87651|truetrue": "48:f14764ea5de12e01",
+    "c96557|falsetrue": "176:cf680c518cbef5b3",
     "c96557|truetrue": "48:32d5193f61cc2e9a",
     "e1d8c3|truetrue": "1296:4e831de41f62023b",
-    "e5e4d9|truetrue": "13464:416489c1f45cb120",
-    "e7b34f|truetrue": "3348:a4a64c723ead343c",
+    "e5e4d9|truetrue": "12744:652d8a10b678c5e8",
+    "e6dcc0|falsetrue": "576:3e241cb108d3ab20",
+    "e6dcc0|truetrue": "1980:6fd91abb5e1a8819",
+    "e7b34f|falsetrue": "1172:313203b8cf4c81d7",
+    "e7b34f|truetrue": "3384:fc7a4f05fbc75306",
     "fbfaf5|falsefalse": "3360:1dcdf3c574f31886",
+    "fbfaf5|falsetrue": "1224:e54556afc3b6fd36",
+    "fbfaf5|truetrue": "128:c9dcd8b0eecdc2bb",
+    "ff3cc8|falsetrue": "32:0ae1ec9a20f1ae4a",
+  },
+  arcade: {
+    "263640|falsetrue": "1516:d47d07279999f6cf",
+    "263640|truetrue": "80:9f3f58b9c7c2b62a",
+    "343a63|falsetrue": "2148:f3367bb7e8a563a7",
+    "343a63|truetrue": "840:0201d61cb7baeb49",
+    "405562|truetrue": "564:6622f523fd9c1535",
+    "40b7b7|falsetrue": "144:6aa317b6b3d9cec6",
+    "4f8766|truetrue": "480:2b5cd6f7b7a55967",
+    "6a4fa0|falsetrue": "312:790fc61cd7a9bde6",
+    "6a4fa0|truetrue": "1524:cc52c6e91abde03f",
+    "86ff4a|falsetrue": "1444:f2aa689387153c72",
+    "86ff4a|truetrue": "24:030db251d9db2cca",
+    "96a9b4|truetrue": "3048:4fbb9fb926610028",
+    "9b5cff|truetrue": "144:2ed78dd61b375d16",
+    "9f7858|falsetrue": "264:88525bc1a175c365",
+    "9f7858|truetrue": "164:ec861906e23862a6",
+    "a887b7|falsetrue": "36:ac652c0ac9760da0",
+    "a887b7|truetrue": "12:f184178670d08a32",
+    "b8c6cc|falsetrue": "432:2b092c67516fdad0",
+    "b8c6cc|truetrue": "6420:0fa7ffb0f9f87039",
+    "c87651|falsetrue": "270:182d086d41179bfd",
+    "c87651|truetrue": "288:cadee2e188d9f2d4",
+    "c96557|falsetrue": "1184:f9711844ba9f5b4b",
+    "c96557|truetrue": "288:9398dcb6cff8460e",
+    "e7b34f|falsetrue": "928:53bd27cc151510a0",
+    "e7b34f|truetrue": "1872:7baf1248e5d7dea2",
+    "fbfaf5|falsetrue": "2814:0ce8958200dc1f97",
+    "ff3cc8|falsetrue": "544:2279e5fd5dc2d8a0",
+    "ff3cc8|truetrue": "642:ea71295a7acca2d0",
+  },
+  outpost: {
+    "263640|falsetrue": "10276:9df51b628bc7393e",
+    "263640|truetrue": "200:573f97220cc4808a",
+    "2ee6ff|falsetrue": "32:526cde225f312414",
+    "40b7b7|truetrue": "24:5dacaf999f155180",
+    "4f8766|falsetrue": "156:cf0d3f88082ae1ec",
+    "52606a|truetrue": "12:e0df5243b6d33c1a",
+    "7c8557|falsetrue": "956:bdfc55c8fabcb0ee",
+    "7c8557|truetrue": "1554:b8ab999529da418f",
+    "96a9b4|falsetrue": "1200:015e611e8221358a",
+    "96a9b4|truetrue": "948:86393cf3283b3628",
+    "9f7858|falsetrue": "2328:64f2392bf344969c",
+    "9f7858|truetrue": "948:2f2efe72aea35b6f",
+    "b5b7ad|truetrue": "12:f188c52e2f3c43c4",
+    "b7a279|falsetrue": "12996:eca46a5b74ee3918",
+    "b7a279|truetrue": "48:62e15e2484f0eaee",
+    "b8c6cc|falsetrue": "47538:828bbf0285aba691",
+    "b8c6cc|truetrue": "6444:22b485cf95d2e55d",
+    "be845d|falsetrue": "324:7e5a2787ee3d8560",
+    "be845d|truetrue": "108:d44c302e061128bb",
+    "c87651|truetrue": "24:eb95ef42a4baa07b",
+    "c96557|falsetrue": "296:7874d1236f69fd17",
+    "dbc59c|falsetrue": "12:4e05db75687ad378",
+    "dbc59c|truetrue": "12:f184178670d08a32",
+    "e1d8c3|truetrue": "312:3c9809091f01fef3",
+    "e7b34f|falsetrue": "720:06696c9d679c9600",
+    "e7b34f|truetrue": "1368:9b516436dd346814",
+    "fbfaf5|falsetrue": "1968:2164626c79ba3109",
+    "fbfaf5|truetrue": "256:77d93408a2482aff",
+  },
+  gravehollow: {
+    "263640|falsetrue": "50434:fe5bfb5acce192ac",
+    "263640|truetrue": "5268:64cf8f734cc82ade",
+    "343a63|falsetrue": "592:69d22396b93acd7c",
+    "3e5262|falsetrue": "24:9f1e3e9b158a6512",
+    "3e5262|truetrue": "116:0f1de38736646631",
+    "405562|falsetrue": "3072:88e232f9bee26db8",
+    "4f8766|falsetrue": "312:f7a9ebc34a0f9b81",
+    "4f8766|truetrue": "48:77a1c1537f09eeb9",
+    "6a4fa0|truetrue": "3136:c9d67e97cc8e1b78",
+    "868c92|falsetrue": "1128:c2f1e026212be17d",
+    "868c92|truetrue": "2440:94b96c390cdf270f",
+    "96a9b4|falsetrue": "852:10a76582d164871d",
+    "96a9b4|truetrue": "408:138d571bfa16c91e",
+    "9f7858|falsetrue": "764:eec22c252503ed66",
+    "9f7858|truetrue": "2616:a40a00d94cb3ab42",
+    "a887b7|truetrue": "828:a7233a500c118170",
+    "b0222e|falsetrue": "576:cb7abdccc7c6322c",
+    "b0222e|truetrue": "42:6e7d3a62cb8db673",
+    "c87651|falsetrue": "3744:e3aa7ff6b7755682",
+    "c87651|truetrue": "48:bb9de6a0787ecbda",
+    "e6dcc0|falsetrue": "4388:da04942e8c7db7fb",
+    "e6dcc0|truetrue": "2772:b0df215f14e64369",
+    "e7b34f|falsetrue": "232:1681f81336ba8b1f",
+    "e7b34f|truetrue": "1344:a95ced5b51706675",
   },
   house: {
     "263640|truetrue": "816:b0f6f5ba98ee4b75",
@@ -147,7 +291,7 @@ test('Low draws every map exactly as before the material tags', async () => {
     for (const [id, list] of [...tris].sort()) actual[id] = `${list.length}:${await sha(list.sort().join('\n'))}`;
     expect(actual, `${key}${arena ? ' arena' : ''}`).toEqual(LOW_BEFORE_R2[`${key}${arena ? '-arena' : ''}`]);
     // Built in the flat palette: each surface mesh wears its key's shared Lambert; realistic-only trim (R6) is hidden.
-    for (const { mesh, surf, realOnly } of level.surfaces) expect(mesh.material).toBe(realOnly ? hiddenMat() : surfMat(surf));
+    for (const { mesh, surf, realOnly, glow } of level.surfaces) expect(mesh.material).toBe(realOnly ? hiddenMat() : glow ? glowMat(surf) : surfMat(surf));
   }
 });
 
@@ -294,8 +438,9 @@ test('the drones cast no shadow on the realistic tiers, and do again on Low', ()
   const renderer = new Renderer(canvas);
   cleanup.push(() => { renderer.dispose(); canvas.remove(); });
   const level = build('downtown');
-  const drones = level.surfaces.filter(s => s.moving), rest = level.surfaces.filter(s => !s.moving);
-  expect(drones.map(s => s.mesh)).toEqual(level.movers.map(m => m.mesh));
+  // `moving` is also what the glitch hangs in the air (`unbakedDetail`): never baked.
+  const own = new Set(level.movers.map(m => m.mesh)), drones = level.surfaces.filter(s => own.has(s.mesh)), rest = level.surfaces.filter(s => !s.moving);
+  expect(drones).toHaveLength(level.movers.length);
   renderer.setSurfaces(level.surfaces);
   const casting = (list: typeof drones) => list.map(s => s.mesh.castShadow);
   const before = casting(rest);

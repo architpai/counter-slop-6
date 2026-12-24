@@ -53,6 +53,7 @@ export const DEFAULT_MATERIAL: Readonly<Record<SurfKey, MaterialTag>> = Object.f
   dark: 'painted-metal', accent: 'painted-metal', foliage: 'foliage', water: 'water', hot: 'painted-metal',
   boss: 'painted-metal', lawn: 'grass', siding: 'siding', shingle: 'shingles', plaster: 'plaster', adobe: 'adobe',
   sandstone: 'sandstone', sand: 'sand', paving: 'paving', magenta: 'plastic', cyan: 'plastic', violet: 'plastic',
+  olive: 'painted-metal', khaki: 'fabric', stone: 'cast-concrete', bone: 'plaster', crimson: 'painted-metal', slime: 'plastic', plum: 'stucco', midnight: 'painted-metal',
 });
 
 export const isMaterialTag = (value: unknown): value is MaterialTag => MATERIAL_TAGS.includes(value as MaterialTag);

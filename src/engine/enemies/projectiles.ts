@@ -187,6 +187,13 @@ export function updateProjectiles(m: EnemyManager, dt: number): void {
     const len = seg.length();
     if (len < 1e-6) continue;
     const wall = world.raycast(p.prev, dir.copy(seg).divideScalar(len), len, seeThrough);
+    const stop = game.barrier?.(p.prev, dir, wall ? wall.dist : len) ?? null;
+    if (stop !== null) {
+      sample.copy(p.prev).addScaledVector(dir, stop);
+      if (p.blast) burst(m, p, sample.clone());
+      else { effects.sparks(sample, dir.clone().negate(), TONE.ACCENT, 7, 6); audio.shieldHit(sample); }
+      removeProjectile(m, i); continue;
+    }
     if (wall) {
       if (p.blast) burst(m, p, wall.point);
       else { effects.bulletImpact(wall.point, wall.normal, wall.box.data, dir); if (Math.random() < 0.5) audio.bulletImpact(wall.point); }

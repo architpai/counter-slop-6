@@ -160,7 +160,7 @@ export class Audio {
   }
 
   setTune(key: string): void {
-    const tune: TuneKey = key === 'mexico' || key === 'shibuya' ? key : 'downtown';
+    const tune: TuneKey = Object.hasOwn(TUNES, key) ? key as TuneKey : 'downtown';
     if (tune === this.#tune) return;
     const running = this.#musicTimer !== null;
     this.#tune = tune;
@@ -201,6 +201,15 @@ export class Audio {
       for (const delay of [0, 0.32]) this.#tone({ ambient: true, freq: 440, end: 370, gain: 0.014, delay, duration: 0.26 });
     } else if (event === 'blackout') {
       this.#tone({ ambient: true, freq: 90, end: 57, gain: 0.028, attack: 0.14, duration: 2.1 });
+    } else if (map === 'arcade' && Math.floor(ctx.currentTime / 2.8) % 4 === 0) {
+      // Somewhere, a machine takes a coin.
+      for (const [i, freq] of [988, 1319].entries()) this.#tone({ ambient: true, freq, delay: i * 0.09, duration: i ? 0.5 : 0.1, gain: 0.006 });
+    } else if (map === 'gravehollow' && Math.floor(ctx.currentTime / 2.8) % 4 === 0) {
+      // An owl.
+      for (const delay of [0, 0.5, 0.75]) this.#tone({ ambient: true, freq: 392, end: 340, delay, attack: 0.05, duration: delay ? 0.2 : 0.4, gain: 0.008 });
+    } else if (map === 'outpost' && Math.floor(ctx.currentTime / 2.8) % 5 === 0) {
+      // Guns a long way off.
+      for (const delay of [0, 0.35, 1.1]) this.#noise({ ambient: true, type: 'lowpass', freq: 190, end: 60, delay, attack: 0.02, duration: 0.9, gain: 0.05 });
     } else if (map === 'shibuya' && Math.floor(ctx.currentTime / 2.8) % 5 === 0) {
       for (const [i, freq] of [659, 784, 988, 880].entries()) {
         this.#tone({ ambient: true, freq, delay: i * 0.21, duration: 0.65, gain: indoors ? 0.013 : 0.006 });

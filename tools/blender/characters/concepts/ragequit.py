@@ -97,7 +97,7 @@ def S_box(p, s):
 # ------------------------------------------------------------------ C: the boiling point
 
 def c():
-    m = Model('ragequit-c', L.humanoid_bones(1.3) + [('jaw', 'head', (0, 0.08, 0.04))], girth=GIRTH, sigma=0.03); X_, H_ = 0.338, 0.169
+    m = Model('ragequit-c', L.humanoid_bones(1.3) + [('jaw', 'head', (0, 0.08, 0.04)), ('heavy-melee', 'foreR', (0, 0, 0))], girth=GIRTH, sigma=0.03); X_, H_ = 0.338, 0.169
     crust, ash, lava, white = 0x241c1c, 0x5a4a46, 0xff5a14, 0xffd060
     crack = lambda p, k=6.5: np.clip(1 - np.minimum(np.abs(noise(p, k, 3)) * 7.5, np.abs(noise(p, k * 1.7, 9)) * 9), 0, 1)
     # Two layers: the light inside, and a crust that no longer covers it.
@@ -137,7 +137,7 @@ def c():
     # Flames off the back of the head.
     for i in range(13): t = (i - 6) * 0.26; q = np.array((math.sin(t) * 0.09, 1.80 - 0.02 * abs(i - 6) * 0.4, -0.02 - 0.02 * math.cos(t))); n = 0.17 + 0.09 * math.cos(t) + 0.03 * (i % 2); m.put(cable([tuple(q), tuple(q + (math.sin(t) * 0.04, n * 0.5, -0.02)), tuple(q + (math.sin(t) * 0.05 + 0.012 * (-1) ** i, n, -0.08))], [0.034, 0.026, 0.002], 7, 5), lambda p, q=q: mix(white, lava, np.clip((p[:, 1] - q[1]) / 0.13, 0, 1)), 'glow', 'head')
     # The cleaver: a slab of cooled slag with a molten edge, the handle fused to its fist.
-    g = P.hand(m, 1, 1.3, y=0.755); g(cable([(0, 0.0, -0.17), (0, 0.005, 0.02), (0, 0, 0.18)], [0.024, 0.028, 0.034], 10), crust, 'bark'); f = Field(); out = np.array(((-0.07, 0.15), (0.17, 0.17), (0.20, 0.46), (0.15, 0.80), (-0.05, 0.72), (-0.09, 0.40)))
+    g = P.hand(m, 1, 1.3, y=0.755, bone='heavy-melee'); g(cable([(0, 0.0, -0.17), (0, 0.005, 0.02), (0, 0, 0.18)], [0.024, 0.028, 0.034], 10), crust, 'bark'); f = Field(); out = np.array(((-0.07, 0.15), (0.17, 0.17), (0.20, 0.46), (0.15, 0.80), (-0.05, 0.72), (-0.09, 0.40)))
     def slab(p):
         d = np.full(p.shape[:-1], -9.0)
         for (y0, z0), (y1, z1) in zip(out, np.roll(out, -1, 0)): n = np.array((z1 - z0, -(y1 - y0))); n = n / np.linalg.norm(n); d = np.maximum(d, -((p[..., 1] - y0) * n[0] + (p[..., 2] - z0) * n[1])) if False else np.maximum(d, (p[..., 1] - y0) * n[0] + (p[..., 2] - z0) * n[1])

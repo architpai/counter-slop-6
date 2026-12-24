@@ -46,6 +46,8 @@ export interface HudView {
   setAmmo(mag: number, reserve: number, magSize: number, reloading: boolean): void;
   setSlots(slots: SlotView[]): void;
   setGrenades(n: number): void;
+  /** The character's ability: null for none; `frac` is how ready it is, or how much of it is left while it is `active`. */
+  setAbility(name: string | null, frac: number, active: boolean, hint: string): void;
   setBreath(frac: number): void;
   setHealth(hp: number, max: number): void;
   setSpread(px: number): void;

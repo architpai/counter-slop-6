@@ -126,7 +126,7 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
       takeDamage(amount: number, from: Vector3 | null = null) { this.onDamage?.(amount, from); },
       knockback(dir: Vector3, amount: number) { this.onKnock?.(dir, amount); },
       tryDeflect: () => false as const, tryBlockMelee: () => false,
-      setTeam(team: number) { this.team = team; }, update: noop, shots: noop, flash: noop, dispose: noop,
+      setTeam(team: number) { this.team = team; }, setHero: noop, update: noop, shots: noop, flash: noop, dispose: noop,
       push(data: number[]) { pos.fromArray(data); this.alive = !!((data[6] ?? 0) & 64); },
       ragdoll() { this.alive = false; }, raycast: () => null,
     };
@@ -155,8 +155,8 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
   } as unknown as Ctx;
   const enemies = ctx.enemies = new EnemyManager(ctx);
   // The host's lobby fills through the join path; a client's comes with the host's lobby message.
-  const lobby = { mode: 'coop' as const, teams: {}, players: new Map((isHost ? ['host'] : ids).map(pid => [pid, pid])), hostId: 'host', code: 'ABCDE', isPublic: false, status: '', map: 'downtown' };
-  const settings = { name: id, mapKey: 'downtown', startWave: 1, checkpoint: 0 };
+  const lobby = { mode: 'coop' as const, teams: {}, heroes: {}, players: new Map((isHost ? ['host'] : ids).map(pid => [pid, pid])), hostId: 'host', code: 'ABCDE', isPublic: false, status: '', map: 'downtown' };
+  const settings = { name: id, mapKey: 'downtown', startWave: 1, checkpoint: 0, hero: null };
   const app = {
     ctx, gs, lobby, scores: new Map(), settings, busy: false, screen: null,
     breakables: { breakProp: noop }, saveCheckpoint: vi.fn((n: number) => { settings.checkpoint = n; }),
@@ -219,7 +219,7 @@ test('co-op is an online mode with its own discovery slots, a four-player lobby 
   expect(publicCode('coop', 3)).toBe('COP3');
   expect(playerCap('coop')).toBe(COOP.MAX_PLAYERS);
   expect(playerCap('ffa')).toBe(NET.MAX_PLAYERS);
-  expect(NET.PREFIX_LIVE).toContain('v5');
+  expect(NET.PREFIX_LIVE).toContain('v6');
 });
 
 test('the co-op state is checked field by field before it is used', () => {

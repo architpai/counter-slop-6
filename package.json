@@ -16,6 +16,8 @@
     "effects": "node tools/effects/build.mjs",
     "characters": "node tools/characters/build.mjs",
     "operators": "node tools/characters/operators.mjs",
+    "audit": "node --no-warnings --experimental-transform-types --import ./tools/lightmaps/register.mjs tools/levels/audit.ts",
+    "heroes": "node tools/characters/heroes.mjs",
     "props": "node tools/props/build.mjs",
     "concepts": "node tools/characters/concepts/build.mjs"
   },

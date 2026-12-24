@@ -3,6 +3,7 @@ import { Scene, Vector3, PerspectiveCamera, Group } from 'three';
 import { createFFA } from '@/engine/game/ffa';
 import { makeGameState } from '@/engine/game/state';
 import type { App } from '@/engine/boot';
+import type { HeroId } from '@/engine/heroes';
 import type { GameState, GameStateName } from '@/engine/types';
 import { createTeamMatch, assignTeams } from '@/engine/game/team-rules';
 import type { OnlineMode, TeamMatch } from '@/engine/game/team-rules';
@@ -59,6 +60,7 @@ function setup(isHost = false, mode: OnlineMode = 'ffa') {
   const remote = {
     id: other, name: other, alive: true, visible: true, lastSeen: 0, team: 0,
     setTeam(team: number) { this.team = team; },
+    hero: null as string | null, setHero(hero: string | null) { this.hero = hero; },
     body: { pos: new Vector3(20, 0, 0) }, center: new Vector3(20, 1, 0), eye: new Vector3(20, 1.6, 0), root: new Group(),
     forward: new Vector3(0, 0, -1), right: new Vector3(1, 0, 0), hits: [], blocking: false, parryWindow: false,
     raycast: (_o: Vector3, _d: Vector3, _max: number): { part: 'torso'; dist: number; point: Vector3 } | null => null,
@@ -89,7 +91,7 @@ function setup(isHost = false, mode: OnlineMode = 'ffa') {
     world: { lineOfSight: () => true, groundBelow: () => 0, raycast: (..._args: unknown[]): { dist: number; point: Vector3 } | null => null }, game: { hitstop: noop },
   };
   const lobby = {
-    mode, teams: mode === 'ffa' ? {} : assignTeams(['host', 'client']),
+    mode, teams: mode === 'ffa' ? {} : assignTeams(['host', 'client']), heroes: {} as Record<string, HeroId>,
     players: new Map([['host', 'Host'], ['client', 'Client']]),
     hostId: 'host', code: 'ABCDE', isPublic: false, status: '', map: 'downtown',
   };
@@ -104,7 +106,7 @@ function setup(isHost = false, mode: OnlineMode = 'ffa') {
     pickupItems.splice(i, 1); return true;
   });
   const app = {
-    ctx, gs, lobby, scores, settings: { name: id, mapKey: 'downtown' }, busy: false,
+    ctx, gs, lobby, scores, settings: { name: id, mapKey: 'downtown', hero: null as HeroId | null }, busy: false,
     pickups: { items: pickupItems, spawn: noop, remove: removePickup, clear: noop }, breakables: { breakProp: noop },
     loadLevel(arena: boolean, key = 'downtown') { ctx.level.key = key; },
     resetRun() {
@@ -353,6 +355,35 @@ test('the host moves a lobby player to the requested team, but not into a full t
   expect(solo.lobby.teams).toEqual({});
 });
 
+test('every player is seen as the character they chose, and an unknown one as the plain operator', () => {
+  const host = setup(true);
+  host.receive('look', { hero: 'paladin' });
+  expect(host.lobby.heroes).toEqual({ client: 'paladin' });
+  expect(host.remote.hero).toBe('paladin');
+  expect(host.sent.at(-1)).toEqual({ type: 'looks', data: { client: 'paladin' } });
+  host.app.settings.hero = 'markvii'; host.ffa.sendLook();
+  expect(host.lobby.heroes).toEqual({ host: 'markvii', client: 'paladin' });
+  // Not on the list, not in the lobby, or claiming to be the host's.
+  host.receive('look', { hero: 'nobody' });
+  expect(host.lobby.heroes).toEqual({ host: 'markvii' });
+  expect(host.remote.hero).toBeNull();
+  host.receive('look', { hero: 'paladin' }, 'stranger'); host.receive('looks', { host: 'paladin' });
+  expect(host.lobby.heroes).toEqual({ host: 'markvii' });
+
+  const client = setup(false);
+  client.app.settings.hero = 'dragoon'; client.ffa.sendLook();
+  expect(client.sent.at(-1)).toEqual({ type: 'look', data: { hero: 'dragoon' } });
+  client.receive('looks', { host: 'eclipse', client: 'paladin', stranger: 'fallen' });
+  expect(client.lobby.heroes, 'its own pick, whatever the host has heard yet').toEqual({ host: 'eclipse', client: 'dragoon' });
+  expect(client.remote.hero).toBe('eclipse');
+  client.receive('looks', { host: 'constructor' });
+  expect(client.remote.hero).toBeNull();
+  client.receive('looks', { host: 'fallen' }, 'stranger');
+  expect(client.remote.hero, 'only the host says who looks like whom').toBeNull();
+  client.ffa.leave();
+  expect(client.lobby.heroes).toEqual({});
+});
+
 test('team host grants a wave, rejects duplicate deaths and keeps cumulative scores after leave', () => {
   const t = setup(true, 'tdm');
   try {
@@ -417,7 +448,7 @@ test('a waiting player cycles teammates and swaps first and third person', () =>
     expect(ctx.camera.position.toArray()).toEqual([-20, 1.6, 0]); // their eyes
     expect(t.ffa.watchedFigure()).toBe(mate.root);
     // Their figure is left out, so our own weapon of their kind stands in for theirs, with their aim.
-    expect(ctx.player.watched).toEqual({ kind: 'sniper', aim: true });
+    expect(ctx.player.watched).toEqual({ kind: 'sniper', aim: true, hero: null });
     expect(ctx.renderer.rig.visible).toBe(true);
     step('aim');
     expect(ctx.camera.position.toArray()).toEqual([20, 1.6, 0]); // back to the client

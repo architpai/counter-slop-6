@@ -1,4 +1,4 @@
-export const CONTROL_IDS = ['move', 'fire', 'fire-left', 'aim', 'grapple', 'jump', 'slide', 'reload', 'weapon'] as const;
+export const CONTROL_IDS = ['move', 'fire', 'fire-left', 'aim', 'grapple', 'jump', 'slide', 'reload', 'weapon', 'ability'] as const;
 export type ControlId = typeof CONTROL_IDS[number];
 export type ControlPlacement = { x: number; y: number; size: number; opacity: number };
 export type TouchLayout = {
@@ -18,6 +18,7 @@ const THUMBS: TouchLayout['controls'] = {
   jump: { x: .94, y: .86, size: 58, opacity: 1 },
   slide: { x: .82, y: .87, size: 58, opacity: 1 },
   reload: { x: .68, y: .87, size: 50, opacity: 1 },
+  ability: { x: .735, y: .66, size: 52, opacity: 1 },
   // The centre is clamped inward by fitControl, keeping the bottom edge at zero.
   weapon: { x: .47, y: 1, size: 158, opacity: 1 },
 };
@@ -57,6 +58,9 @@ function validLayout(value: unknown): value is TouchLayout {
 export function loadTouchLayout(): TouchLayout {
   try {
     const value: unknown = JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    // One saved before there were abilities keeps everything else as it was.
+    const controls = (value as TouchLayout | null)?.controls;
+    if (controls && typeof controls === 'object' && !controls.ability) controls.ability = { ...THUMBS.ability };
     if (validLayout(value)) return value;
   } catch { /* Storage can be denied, or the saved JSON can be invalid. */ }
   return presetLayout('thumbs');

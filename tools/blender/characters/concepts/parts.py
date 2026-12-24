@@ -229,7 +229,7 @@ def beast_legs(m, colour, w=1.0, r=(0.105, 0.09, 0.052, 0.045), finish='fur', tr
 
 # ------------------------------------------------------------------ things in the hand
 
-def hand(m, s=1, w=1.0, y=0.76):
+def hand(m, s=1, w=1.0, y=0.76, bone=None):
     """
     Puts pieces built like a gun (grip at the origin, barrel along +z, up +y)
     into a fist: `put(o, colour, finish)`. In the rest pose the arm hangs, so
@@ -240,7 +240,7 @@ def hand(m, s=1, w=1.0, y=0.76):
     def put(o, colour, finish='paint', wear=None):
         L.place(o, (0, 0, 0), (math.pi / 2, 0, 0))
         L.place(o, (x, y, 0.02))
-        return m.put(o, colour, finish, f'fore{side(s)}', wear)
+        return m.put(o, colour, finish, bone or f'fore{side(s)}', wear)
     return put
 
 

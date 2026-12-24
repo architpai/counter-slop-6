@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { ClipLibrary, OperatorMotion } from '../../../src/engine/render/operator-motion';
 import { TONE, TONE_HEX } from '../../../src/engine/render/palette';
@@ -9,9 +14,12 @@ import { Stride, strideRate } from '../../../src/engine/render/stride';
 import { TEAM, surface, concept } from './surfaces';
 import { FIST, HOLDS, V, load, picture, reach } from './shared';
 
-interface Info { name: string; line: string; about: string; skins: string }
-const { concepts, meta } = JSON.parse(document.getElementById('concepts')!.textContent!) as { concepts: Record<string, Info>; meta: Record<string, { triangles: number }> };
-const NAMES = Object.keys(concepts), ALL = ['today', ...NAMES];
+interface Version { title: string; line: string; about: string }
+interface Hero { name: string; world: string; rival: string; versions: Record<string, Version> }
+const { concepts, meta } = JSON.parse(document.getElementById('concepts')!.textContent!) as { concepts: Record<string, Hero>; meta: Record<string, { triangles: number }> };
+/** Every model on the page by its file: a hero's first version (`player-`), then the second round (`hero-`, a letter each). */
+const HEROES = Object.entries(concepts), ALL = HEROES.flatMap(([id, hero]) => [`player-${id}`, ...Object.keys(hero.versions).map(v => `hero-${id}${v}`)]);
+const titleOf = (file: string) => { const id = file.slice(5, -1); return `${concepts[id]!.name} ${file.at(-1)} (${concepts[id]!.versions[file.at(-1)!]!.title})`; };
 
 type Pose = 'stand' | 'run' | 'aim' | 'crouch' | 'slide' | 'sword';
 type Gun = 'r4c' | 'pistol' | 'blade';
@@ -44,6 +52,17 @@ class Figure {
     }
     this.socket.rotation.x = Math.PI / 2; this.socket.scale.setScalar(0.8);
     this.bones.get('foreR')!.add(this.socket);
+  }
+
+  /** The bones a character adds, moved by what they are called, as the enemies' are (viewer.ts `extras`). */
+  private loose(name: string, b: THREE.Object3D, time: number, w: number, i: number): boolean {
+    if (name === 'swayC') b.rotation.set(0.05 + 0.04 * Math.sin(time * 1.7) + 0.55 * w + 0.08 * w * Math.sin(this.phase * 2), 0, 0.04 * Math.sin(time * 1.3) * (1 + w));
+    else if (name === 'swayF') { b.rotation.set(-0.25 * w, 0, 0.12 * Math.sin(time * 7)); b.scale.set(1, 1 + 0.18 * Math.sin(time * 11) + 0.1 * Math.sin(time * 17), 1); }
+    else if (name.startsWith('sway')) b.rotation.set(0.10 * Math.sin(time * 2.1 + i) + 0.45 * w, 0.14 * Math.sin(time * 1.6 + i), 0.08 * Math.sin(time * 1.5 + i * 2.3));
+    else if (name.startsWith('spin')) b.rotation[name.at(4)!.toLowerCase() as 'x' | 'y' | 'z'] = time * 6 * (name.endsWith('B') ? -1 : 1);
+    else if (name === 'jaw') b.rotation.x = 0.05 + 0.05 * Math.sin(time * 1.7);
+    else return false;
+    return true;
   }
 
   /** players.ts `_pose`, on the same inputs a remote player sends. */
@@ -79,7 +98,10 @@ class Figure {
     p.head!.rotation.x = -look * 0.7;
     this.motion.update(dt, { speed, phase: this.phase, lateral: 0, aim, carry: blade ? 'blade' : gun === 'pistol' ? 'pistol' : 'long', onGround: true, crouch: crouching || sliding, flinch: 0, melee: swing, swingL: this.stride.swingL, swingR: this.stride.swingR });
     const q = new THREE.Quaternion();
+    let i = 0;
     for (const [name, bone] of this.bones) {
+      i++;
+      if (!p[name] && this.loose(name, bone, time, w, i)) continue;
       const pivot = p[name];
       if (pivot) { bone.quaternion.copy(pivot.quaternion); if (name === 'hips') bone.position.copy(pivot.position); } else bone.quaternion.identity();
       bone.quaternion.multiply(this.motion.delta(clips, name, q));
@@ -111,6 +133,27 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStan
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const flat = new THREE.MeshBasicMaterial({ color: 0x0b0d0f });
 
+// The glow the game's own bloom gives a light (render/postfx.ts), so eyes and flames look as they will in play: the lights
+// alone are drawn and blurred, then laid over the picture (white armour in the sun must not glow).
+const target = () => new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 4 });
+const lights = new EffectComposer(renderer, target()), composer = new EffectComposer(renderer, target());
+lights.renderToScreen = false; lights.addPass(new RenderPass(scene, camera)); lights.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, glow: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+  fragmentShader: 'uniform sampler2D tDiffuse, glow; varying vec2 vUv; void main() { gl_FragColor = texture2D( tDiffuse, vUv ) + 0.5 * vec4( texture2D( glow, vUv ).rgb, 0.0 ); }' })));
+composer.addPass(new OutputPass());
+const dark = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }), black = new THREE.Color(0x000000);
+function drawGlowing(figure: THREE.Object3D) {
+  const hidden: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [], back = scene.background, fog = scene.fog;
+  for (const root of [figure, floor]) root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && !/^c-(team)?(glow|hot)$/.test((m.material as THREE.Material).name)) { hidden.push([m, m.material]); m.material = dark; } });
+  scene.background = black; scene.fog = null; renderer.shadowMap.autoUpdate = false;
+  lights.render();
+  scene.background = back; scene.fog = fog; renderer.shadowMap.autoUpdate = true;
+  for (const [m, material] of hidden) m.material = material;
+  (composer.passes[1] as ShaderPass).uniforms.glow!.value = lights.readBuffer.texture;
+  composer.render();
+}
+
 function mood() {
   const night = state.light === 'night', shape = state.look === 'shape', back = new THREE.Color(shape ? 0xc4cbd0 : night ? 0x10151c : 0x97a3ad);
   scene.background = back; scene.fog = new THREE.Fog(back, 14, 26);
@@ -124,8 +167,8 @@ function mood() {
 // ---------------------------------------------------------------- page
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const KEY = 'player-picks-1';
-const picks = new Set<string>((() => { try { return (JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]).filter(n => n in concepts); } catch { return []; } })());
+const KEY = 'player-picks-3';
+const picks = new Set<string>((() => { try { return (JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]).filter(n => ALL.includes(n)); } catch { return []; } })());
 /** The picks, kept in this browser and sent to the server this page came from (serve.mjs), so nobody has to paste them. */
 function save(changed = true) {
   if (changed) try { localStorage.setItem(KEY, JSON.stringify([...picks])); } catch { /* A private window keeps them for this visit only. */ }
@@ -156,35 +199,40 @@ function controls() {
 }
 
 function page() {
-  for (const name of ALL) {
-    const info = concepts[name], card = document.createElement('article'), canvas = document.createElement('canvas'), body = document.createElement('div');
-    card.className = 'card'; body.className = 'body';
-    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', info?.name ?? "Today's player");
-    body.innerHTML = info ? `<h2>${info.name}</h2><p class="line">“${info.line}”</p><p class="about">${info.about}</p><p class="note">Easy to reskin later: ${info.skins}.</p>`
-      : '<h2>Today</h2><p class="line">In the game now</p><p class="about">Everyone looks like this: grey suit, helmet and goggles, no face.</p>';
+  for (const [id, hero] of HEROES) {
+    const section = document.createElement('section'), row = document.createElement('div');
+    section.innerHTML = `<h2>${hero.name}</h2><p class="note">${hero.world} · rival of ${hero.rival}</p>`; row.className = 'cards'; section.append(row); $('#heroes').append(section);
+    card(row, `player-${id}`, null);
+    for (const [v, info] of Object.entries(hero.versions)) card(row, `hero-${id}${v}`, { ...info, letter: v, hero: hero.name });
+  }
+  controls();
+}
+function card(row: HTMLElement, name: string, info: (Version & { letter: string; hero: string }) | null) {
+    const card = document.createElement('article'), canvas = document.createElement('canvas'), body = document.createElement('div');
+    card.className = info ? 'card' : 'card before'; body.className = 'body';
+    canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', info ? `${info.hero}: ${info.title}` : 'What you picked');
+    body.innerHTML = info ? `<h3><span>${info.letter}</span> ${info.title}</h3><p class="line">“${info.line}”</p><p class="about">${info.about}</p>` : '<h3>What you picked</h3><p class="about">The first version, to compare with.</p>';
     if (info) {
       const b = document.createElement('button'); b.className = 'pick';
-      const mark = () => { const on = picks.has(name); card.classList.toggle('picked', on); b.textContent = on ? 'Picked' : 'Pick'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', `${on ? 'Picked' : 'Pick'}: ${info.name}`); };
+      const mark = () => { const on = picks.has(name); card.classList.toggle('picked', on); b.textContent = on ? 'Picked' : `Pick ${info.letter}`; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', `${on ? 'Picked' : 'Pick'}: ${info.hero} ${info.letter}`); };
       b.onclick = () => { if (!picks.delete(name)) picks.add(name); mark(); controls(); save(); };
       mark(); body.append(b);
     }
-    card.append(canvas, body); $('#cards').append(card); views.set(name, canvas);
+    card.append(canvas, body); row.append(card); views.set(name, canvas);
     let last: number | null = null, lastY = 0;
     canvas.onpointerdown = e => { last = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); if (state.spin) { state.spin = false; controls(); } };
     canvas.onpointermove = e => { if (last === null) return; state.yaw -= (e.clientX - last) * 0.01; state.pitch = THREE.MathUtils.clamp(state.pitch + (e.clientY - lastY) * 0.005, -0.3, 1.1); last = e.clientX; lastY = e.clientY; };
     canvas.onpointerup = canvas.onpointercancel = () => { last = null; };
     canvas.addEventListener('wheel', e => { e.preventDefault(); state.zoom = THREE.MathUtils.clamp(state.zoom * Math.exp(-e.deltaY * 0.0015), 0.7, 5); }, { passive: false });
-  }
-  controls();
 }
 $('#note').onchange = () => save();
 $('#copy').onclick = async () => {
-  const note = $<HTMLInputElement>('#note').value, text = `Playable characters: ${[...picks].map(n => concepts[n]!.name).join(', ') || 'none picked yet'}${note ? `\nNotes: ${note}` : ''}`;
+  const note = $<HTMLInputElement>('#note').value, text = `Playable characters: ${[...picks].map(titleOf).join(', ') || 'none picked yet'}${note ? `\nNotes: ${note}` : ''}`;
   try { await navigator.clipboard.writeText(text); $('#copy').textContent = 'Copied'; } catch { prompt('Copy your picks:', text); }
   setTimeout(() => { $('#copy').textContent = 'Copy my picks'; }, 1600);
 };
 
-const TALL = 1.95, FACE = 1.68;
+const TALL = 2.08, FACE = 1.71;
 function draw(name: string) {
   const canvas = views.get(name)!, box = canvas.getBoundingClientRect(), figure = figures.get(name);
   if (!figure || !box.width) return;
@@ -193,7 +241,7 @@ function draw(name: string) {
   camera.aspect = w / h;
   const far = state.range === 'far', near = state.range === 'face';
   // 30 m: as many pixels tall as in play (the game's 82° view on a 1080-line screen), times the zoom.
-  const fit = far ? 30 * 2 * Math.tan(41 * Math.PI / 180) * (box.height / 1080) : near ? 0.52 : TALL * 1.14;
+  const fit = far ? 30 * 2 * Math.tan(41 * Math.PI / 180) * (box.height / 1080) : near ? 0.66 : TALL * 1.14;
   const span = fit / state.zoom, dist = span / (2 * Math.tan(camera.fov * Math.PI / 360));
   const close = near ? 1 : far ? 0 : THREE.MathUtils.smoothstep(state.zoom, 1.05, 2.4);
   const low = state.pose === 'crouch' ? 0.42 : state.pose === 'slide' ? 0.62 : 0, y = THREE.MathUtils.lerp(TALL * 0.49, FACE - low, close), ahead = near || close ? (state.pose === 'slide' ? -0.35 : 0) * close : 0;
@@ -205,8 +253,8 @@ function draw(name: string) {
   const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
   if (state.look === 'shape') figure.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { swapped.push([m, m.material]); m.material = flat; } });
   const size = renderer.getSize(new THREE.Vector2());
-  if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
-  renderer.render(scene, camera);
+  if (size.x !== w || size.y !== h) { renderer.setSize(w, h, false); composer.setSize(w, h); lights.setSize(w, h); }
+  if (state.look === 'shape' || far) renderer.render(scene, camera); else drawGlowing(figure.root);
   for (const [m, material] of swapped) m.material = material;
   canvas.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
 }
@@ -216,13 +264,13 @@ function tick(dt: number) {
   clock += dt;
   if (state.spin) state.yaw += dt * 0.45;
   let speed = 0;
-  for (const f of figures.values()) speed = f.update(dt, clock);
+  for (const [name, f] of figures) if (shown(name) || dt < 0.001) speed = f.update(dt, clock);
   ground.offset.y = (ground.offset.y + speed * dt) % 1;
-  // Ten figures on screen are too many for some machines every frame: as many cards a frame as keep it smooth, in turn.
+  // Ten figures or more on screen are too many for some machines every frame: as many cards a frame as keep it smooth, in turn.
   const seen = ALL.filter(shown);
   for (let i = 0; i < Math.min(budget, seen.length); i++) draw(seen[turn++ % seen.length]!);
 }
-const shown = (name: string) => { const box = views.get(name)!.getBoundingClientRect(); return figures.has(name) && box.width > 0 && box.bottom > 0 && box.top < innerHeight - footer.offsetHeight; };
+const shown = (name: string) => { const box = views.get(name)?.getBoundingClientRect(); return !!box && figures.has(name) && box.width > 0 && box.bottom > 0 && box.top < innerHeight - footer.offsetHeight; };
 let budget = ALL.length, turn = 0, slow = 0;
 /** Fewer cards a frame after a few slow ones, more again after a long smooth run. */
 function pace(ms: number) {
@@ -239,11 +287,14 @@ async function main() {
   props = guns; clips = new ClipLibrary(today.animations, new Set());
   for (const set of ['operator', 'kit', 'r4c', 'pistol', 'sword']) sets.set(set, surface(await picture(`${set}-albedo.webp`, true), await picture(`${set}-normal.webp`, false), await picture(`${set}-orm.webp`, false), ['operator', 'kit'].includes(set)));
   await Promise.all(ALL.map(async name => {
-    const model = name === 'today' ? today.scene.getObjectByName('player') : (await load(`player-${name}.glb`))?.scene;
+    const model = (await load(`${name}.glb`))?.scene;
     if (!model) return;
     const figure = new Figure(dress(model)); figures.set(name, figure); scene.add(figure.root);
   }));
-  Object.assign(window, { viewer: { state, tick, mood, controls, meta, figures, views } });
+  // Not on the page: for its picture in the game's menu (player-portraits.mjs).
+  const plain = today.scene.getObjectByName('player');
+  if (plain) { const figure = new Figure(dress(plain)); figures.set('operator', figure); scene.add(figure.root); }
+  Object.assign(window, { viewer: { state, tick, mood, controls, meta, figures, views, scene, floor, draw } });
   const still = Number(asked.get('still') ?? 0);
   if (still) { for (let i = 0; i < Math.max(40, still); i++) tick(1 / 60); }
   else renderer.setAnimationLoop(t => { const dt = Math.min(0.05, (t - then) / 1000); pace(t - then); then = t; tick(Math.max(0, dt)); });

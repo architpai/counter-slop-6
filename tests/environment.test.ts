@@ -65,7 +65,7 @@ test('weather respects shelter and skips the invisible ceiling, Low and Training
 test('each survival map has usable lift stops, responsive shutters and breakable furniture', async () => {
   const { installDistrict } = await import('@/engine/game/district');
   const { Survival } = await import('@/engine/game/survival');
-  for (const key of ['house', 'downtown', 'shibuya', 'mexico']) {
+  for (const key of ['house', 'downtown', 'shibuya', 'mexico', 'arcade', 'outpost', 'gravehollow']) {
     const scene = new Scene(), world = new World(), level = buildLevel(scene, world, key);
     placeWindows(level, world);
     const district = installDistrict(scene, world, level)!;

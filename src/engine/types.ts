@@ -10,6 +10,7 @@
  * quietly depend on a module it has not converted yet. Grep `UNPORTED` for the
  * remaining work.
  */
+import type { HeroId } from './heroes';
 import type * as THREE from 'three';
 import type { Body, Box, World } from './physics';
 import type { NavGrid } from './nav';
@@ -109,6 +110,8 @@ export interface GameHooks {
   breakHit(prop: Breakable, damage: number, point: THREE.Vector3, dir: THREE.Vector3): void;
   breakablesInArc(pos: THREE.Vector3, dir: THREE.Vector3, range: number, cosHalf: number): Breakable[];
   blastBreakables(center: THREE.Vector3, radius: number): void;
+  /** How far along a shot something a character put up stops it (game/abilities.ts), or null; absent where there are none. */
+  barrier?(from: THREE.Vector3, dir: THREE.Vector3, max: number, own?: boolean): number | null;
 
   readonly state: GameStateName;
   readonly mode: GameMode;
@@ -222,7 +225,9 @@ export type BoxFilter = (box: Box) => boolean;
 
 // ------------------------------------------------------------------ 5.6 level
 
-export type LevelKey = 'downtown' | 'mexico' | 'house' | 'shibuya' | 'training';
+export type LevelKey = 'downtown' | 'arcade' | 'outpost' | 'gravehollow' | 'mexico' | 'house' | 'shibuya' | 'training';
+/** The three worlds the characters and enemies come from; Downtown is where they all leak in (level/kits.ts). */
+export type WorldStyle = 'gamer' | 'military' | 'horror';
 
 /** Sky and light colours a level asks the renderer for. Missing fields keep the default. */
 export interface Mood {
@@ -239,6 +244,8 @@ export interface Mood {
   fogFar?: number;
   /** Draw a sun disc and glow in the sky dome. */
   sunDisc?: boolean;
+  /** It is night there already: a run's own nightfall, a storm and a blackout only touch it, or nobody could see. */
+  night?: boolean;
   /**
    * Towards the sun, any length: the disc and the shadow-casting light both use
    * it. Keep it 30° or more above the horizon, or shadows outgrow the shadow box
@@ -446,7 +453,26 @@ export interface DisplayPanel {
   colour: 'cyan' | 'magenta' | 'violet' | 'accent';
 }
 
+/** Two places the glitch joined (game/rifts.ts): step into one, come out of the other, facing its way. Players only. */
+export interface Rift {
+  a: THREE.Vector3;
+  b: THREE.Vector3;
+  /** The way each end lets a player out, radians about +y (0 looks down -z, as a player's yaw does). */
+  yawA: number;
+  yawB: number;
+  style: WorldStyle;
+}
+
+/** A pad that throws a player: where it lies, how far from its middle it works, and the speed it gives. */
+export interface BouncePad {
+  pos: THREE.Vector3;
+  radius: number;
+  velocity: THREE.Vector3;
+}
+
 export interface Level {
+  rifts?: Rift[];
+  pads?: BouncePad[];
   displays?: DisplayPanel[];
   windows?: { min: THREE.Vector3; max: THREE.Vector3 }[];
   key: LevelKey;
@@ -621,6 +647,8 @@ export interface ScoreRow {
 export interface Lobby {
   mode: OnlineMode;
   teams: Record<string, Team>;
+  /** Peer id -> the character they look like (heroes.ts); missing for the plain operator. */
+  heroes: Record<string, HeroId>;
   /** Peer id -> name, insertion ordered. */
   players: Map<string, string>;
   hostId: string | null;

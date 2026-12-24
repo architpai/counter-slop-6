@@ -157,6 +157,9 @@ export class OperatorMotion {
   readonly shots = new Map<OneShot, { t: number; weight: number }>();
   /** The drones' rotor angle, radians. */
   spin = 0;
+  /** Seconds it has moved (none once dead), and how hard it is moving, 0 to 1: capes, scarves and jaws (render/operators.ts `sway`). */
+  time = 0;
+  pace = 0;
   /** What the figure carries and how far it aims, as last told: the support hand reaches for the gun by it (render/operators.ts). */
   carry: Carry = 'none';
   aim = 0;
@@ -189,6 +192,8 @@ export class OperatorMotion {
     this.swingL = input.swingL ?? Math.max(0, lift);
     this.swingR = input.swingR ?? Math.max(0, -lift);
     this.spin = (this.spin + dt * 70) % (2 * Math.PI);
+    if (!input.still) this.time += dt;
+    this.pace += ((input.still ? 0 : Math.min(1, input.speed / 4)) - this.pace) * (1 - Math.exp(-6 * dt));
     if (input.melee !== null) {
       if (this.#meleeProgress === null) this.shots.set('melee', { t: 0, weight: 1 });
       const melee = this.shots.get('melee');

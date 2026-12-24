@@ -26,7 +26,7 @@ def blades(m, c, r, bone, n=3, colour=0x1b1c20, axis='y', w=0.035, hub=0.022):
 # ------------------------------------------------------------------ A: birds aren't real
 
 def a():
-    rig = [('torso', None, (0, Y, 0)), ('head', 'torso', (0, 0.11, 0.20)), ('wingL', 'torso', (-0.15, 0.05, 0)), ('wingR', 'torso', (0.15, 0.05, 0)), ('wingL-rotorF', 'wingL', (-0.22, 0.03, 0.01)), ('wingR-rotorF', 'wingR', (0.22, 0.03, 0.01)), ('tail', 'torso', (0, 0.0, -0.22))]
+    rig = [('torso', None, (0, Y, 0)), ('swayN', 'torso', (0, 0.11, 0.20)), ('wingL', 'torso', (-0.15, 0.05, 0)), ('wingR', 'torso', (0.15, 0.05, 0)), ('wingL-rotorF', 'wingL', (-0.22, 0.03, 0.01)), ('wingR-rotorF', 'wingR', (0.22, 0.03, 0.01)), ('tail', 'torso', (0, 0.0, -0.22))]
     m = Model('flyer-a', rig, girth=GIRTH, sigma=0.03)
     grey, dark, pale, green, plum = 0x8d97a3, 0x4a525c, 0xc8cdd2, 0x2f8a6a, 0x6a4a8a
     def plume(p):
@@ -35,8 +35,8 @@ def a():
     f.cut(B, (0.12, Y + 0.02, -0.03), (0.06, 0.055, 0.075), blend=0.004); m.put(sculpt(f, (-0.2, Y - 0.18, -0.38), (0.2, Y + 0.18, 0.28), 0.0068, 5000), plume, 'fur', 'torso')
     # The panel that fell off.
     m.put(bx((0.02, 0.10, 0.14), (0.085, Y + 0.02, -0.03)), 0x17191c, 'polymer', 'torso'); [m.put(bx((0.012, 0.018, 0.028), (0.098, Y + 0.045 - 0.025 * (i // 3), -0.07 + 0.04 * (i % 3)), bev=0.002), (0x2f7f4a, 0xc99a34, 0x3a3f44)[i % 3], 'polymer', 'torso') for i in range(6)]; m.put(ball((0.104, Y + 0.0, 0.02), 0.008, 8), 0xff2a1c, 'glow', 'torso'); [m.put(cable([(0.10, Y + 0.04 - 0.02 * i, -0.06), (0.15, Y + 0.02, -0.03 + 0.02 * i), (0.10, Y - 0.01, 0.02)], 0.004, 5), (0xc4202c, 0x2f7fd8, 0xe8c04a)[i], 'rubber', 'torso') for i in range(3)]
-    f = Field(); f.limb([(0, Y + 0.06, 0.17), (0, Y + 0.17, 0.22), (0, Y + 0.235, 0.255)], [0.09, 0.062, 0.066], blend=0.04); f.add(E, (0, Y + 0.24, 0.27), (0.066, 0.064, 0.078), blend=0.02); f.push(lambda p: -0.003 * np.abs(noise(p, 40, 3))); m.put(sculpt(f, (-0.12, Y - 0.03, 0.06), (0.12, Y + 0.33, 0.37), 0.0058, 2600), lambda p: mix(mix(green, plum, np.clip(0.5 + np.sin(p[:, 1] * 60) * 0.5, 0, 1)), dark, K.smooth01(Y + 0.19, Y + 0.24, p[:, 1])), 'mask', ['torso', 'head'])
-    h = lambda o, c, f_='polymer': m.put(o, c, f_, 'head')
+    f = Field(); f.limb([(0, Y + 0.06, 0.17), (0, Y + 0.17, 0.22), (0, Y + 0.235, 0.255)], [0.09, 0.062, 0.066], blend=0.04); f.add(E, (0, Y + 0.24, 0.27), (0.066, 0.064, 0.078), blend=0.02); f.push(lambda p: -0.003 * np.abs(noise(p, 40, 3))); m.put(sculpt(f, (-0.12, Y - 0.03, 0.06), (0.12, Y + 0.33, 0.37), 0.0058, 2600), lambda p: mix(mix(green, plum, np.clip(0.5 + np.sin(p[:, 1] * 60) * 0.5, 0, 1)), dark, K.smooth01(Y + 0.19, Y + 0.24, p[:, 1])), 'mask', ['torso', 'swayN'])
+    h = lambda o, c, f_='polymer': m.put(o, c, f_, 'swayN')
     h(hull([(-0.022, Y + 0.25, 0.33), (0.022, Y + 0.25, 0.33), (-0.02, Y + 0.215, 0.33), (0.02, Y + 0.215, 0.33), (0, Y + 0.222, 0.415), (0, Y + 0.205, 0.40)], 0.005), 0x3a3230, 'bone'); h(ball((0, Y + 0.258, 0.342), (0.02, 0.012, 0.016), 10), 0xe4dfd6, 'skin')
     h(ball((-0.06, Y + 0.262, 0.29), 0.021, 14), 0xff8a2a, 'glow'); h(ball((-0.078, Y + 0.263, 0.294), 0.009, 10), 0x0d0e10, 'mask')        # a real-looking eye on one side, the camera on the other
     h(lat([(-0.01, 0.034), (0.03, 0.034), (0.045, 0.03), (0.045, 0.022)], (0.052, Y + 0.262, 0.288), 'x', 22, rot=(0, -0.35, 0)), 0x2a2c31, 'metal'); h(lat([(0.03, 0.023), (0.042, 0.0)], (0.052, Y + 0.262, 0.288), 'x', 20, rot=(0, -0.35, 0)), 0xff2a1c, 'glow'); h(cable([(0.0, Y + 0.30, 0.25), (0.0, Y + 0.38, 0.22), (0.02, Y + 0.44, 0.19)], [0.005, 0.004, 0.003], 6), 0x2a2c31, 'metal'); h(ball((0.02, Y + 0.44, 0.19), 0.011, 8), 0xff2a1c, 'glow')

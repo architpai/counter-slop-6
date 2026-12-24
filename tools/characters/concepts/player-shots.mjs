@@ -1,5 +1,5 @@
 // Pictures of the playable characters, for checking them:
-//   node tools/characters/concepts/player-shots.mjs <out dir> <operator,nan|all> [state...]   e.g. range=face,yaw=0 pose=run,yaw=0.6
+//   node tools/characters/concepts/player-shots.mjs <out dir> <hero-respawnedA,player-vanguard|all> [state...]   e.g. range=face,yaw=0 pose=run,yaw=0.6
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ const page = fileURLToPath(new URL('../.build/concepts/player-concepts.html', im
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 let bad = 0;
 await Promise.all((states.length ? states : ['yaw=0', 'yaw=0.6', 'yaw=3.5']).map(async (want, i) => {
-  const tab = await browser.newPage({ viewport: { width: 2300, height: 2400 }, deviceScaleFactor: 1.4 });
+  const tab = await browser.newPage({ viewport: { width: 1760, height: 4300 }, deviceScaleFactor: 1.5 });
   tab.on('pageerror', e => { bad++; console.log(want, 'error', e.message); });
   tab.on('console', m => { if (m.type() === 'error' || /THREE/.test(m.text())) { bad++; console.log(want, m.text().slice(0, 600)); } });
   await tab.goto(`file://${page}#still=${/still=(\d+)/.exec(want)?.[1] ?? 60}&${want.replaceAll(',', '&')}`);

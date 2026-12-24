@@ -1,6 +1,7 @@
 import { clamp, store, SKEY } from '../util';
 import { dailyChallenge, leaderboard } from './daily';
 import { LEVELS, validKey } from '../level/index';
+import { heroOf } from '../heroes';
 import { isOnlineMode } from './team-rules';
 import { GUN_STATS, LOADOUT_SIZE, SWORD_HANDLING, WEAPON_KINDS, isWeaponKind } from '../weapons/stats';
 import type { WeaponKind } from '../weapons/stats';
@@ -47,7 +48,7 @@ export function createUI(app: App): UiApi {
     mix: settings.mix, fov: settings.fov, brightness: settings.brightness, invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: hud.key('confirm'), gfx: gfx() });
   /** A pick under way: `LOADOUT_SIZE` slots, some of them empty. Saved (`pickLoadout`) once full. */
   let draft: (WeaponKind | null)[] | null = null;
-  const weapons = () => ({ optic: settings.optic, r4cOptic: settings.r4cOptic, choices: LOADOUT_CHOICES,
+  const weapons = () => ({ hero: settings.hero, optic: settings.optic, r4cOptic: settings.r4cOptic, choices: LOADOUT_CHOICES,
     loadout: [...(draft ?? settings.loadout)], loadoutNote: loadoutNote() });
   function loadoutNote(): string {
     if (draft) return `Pick ${draft.filter(kind => kind === null).length} more.`;
@@ -121,10 +122,10 @@ export function createUI(app: App): UiApi {
     online: () => ({ name: settings.name, mode: lobby.mode, isPublic: lobby.isPublic, status: lobby.status, busy: app.busy, code: joinCode }),
     lobby: () => ({
       code: net.code ?? lobby.code ?? '', mode: lobby.mode, isPublic: lobby.isPublic, isHost: net.isHost, mapKey: lobby.map ?? settings.mapKey, maps: LEVELS, ...weapons(),
-      players: [...lobby.players].map(([id, name]) => ({ id, name, team: lobby.teams[id], host: id === lobby.hostId, self: id === net.id })), status: lobby.status,
+      players: [...lobby.players].map(([id, name]) => ({ id, name, team: lobby.teams[id], hero: lobby.heroes[id] ?? null, host: id === lobby.hostId, self: id === net.id })), status: lobby.status,
       checkpoint: settings.checkpoint, startWave: settings.startWave,
     }),
-    pause: () => ({ wave: gs.wave, score: gs.score, training: gs.mode === 'training', ...look(), ...weapons() }),
+    pause: () => ({ wave: gs.wave, score: gs.score, training: gs.mode === 'training', world: ctx.level.key, place: LEVELS.find(level => level.key === ctx.level.key)?.name, ...look(), ...weapons() }),
     menu: () => ({ code: net.code ?? lobby.code ?? '', rows: app.ffa.boardRows(), ...app.ffa.onlineInfo(), ...look(), ...weapons() }),
     matchOn: () => ({ confirmKey: hud.key('confirm'), ...app.ffa.onlineInfo() }),
     dead: () => {
@@ -155,15 +156,19 @@ export function createUI(app: App): UiApi {
     // The death screen can redraw (start-wave select); "NEW BEST" must outlive the save in `models.dead`.
     if (kind === 'dead' && app.screen !== 'dead') newBest = false;
     app.screen = kind;
+    const look = {
+      world: kind === 'lobby' ? lobby.map ?? settings.mapKey : kind === 'main' || kind === 'online' ? settings.mapKey : ctx.level.key,
+      calm: settings.mix.flash < 50 || settings.mix.motion < 50,
+    };
     switch (kind) {
-      case 'main': hud.showScreen({ kind, model: models.main() }); break;
-      case 'online': hud.showScreen({ kind, model: models.online() }); break;
-      case 'lobby': hud.showScreen({ kind, model: models.lobby() }); break;
-      case 'pause': hud.showScreen({ kind, model: models.pause() }); break;
-      case 'menu': hud.showScreen({ kind, model: models.menu() }); break;
-      case 'matchOn': hud.showScreen({ kind, model: models.matchOn() }); break;
-      case 'dead': hud.showScreen({ kind, model: models.dead() }); break;
-      case 'over': hud.showScreen({ kind, model: models.over() }); break;
+      case 'main': hud.showScreen({ ...look, kind, model: models.main() }); break;
+      case 'online': hud.showScreen({ ...look, kind, model: models.online() }); break;
+      case 'lobby': hud.showScreen({ ...look, kind, model: models.lobby() }); break;
+      case 'pause': hud.showScreen({ ...look, kind, model: models.pause() }); break;
+      case 'menu': hud.showScreen({ ...look, kind, model: models.menu() }); break;
+      case 'matchOn': hud.showScreen({ ...look, kind, model: models.matchOn() }); break;
+      case 'dead': hud.showScreen({ ...look, kind, model: models.dead() }); break;
+      case 'over': hud.showScreen({ ...look, kind, model: models.over() }); break;
     }
   }
   const redraw = (): void => { if (app.screen) showScreen(app.screen); };
@@ -211,6 +216,7 @@ export function createUI(app: App): UiApi {
     r4cOptic: value => setOptic('r4cOptic', value),
     loadout: value => toggleLoadout(value),
     loadoutSet: value => setLoadout(value),
+    hero: value => { app.setHero(heroOf(value)?.id ?? null); redraw(); },
     invert: value => { settings.invert = value === '1'; app.applyLook(); },
     mix: value => {
       const [key, raw] = (value ?? '').split(':');

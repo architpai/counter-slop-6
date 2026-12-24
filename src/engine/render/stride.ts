@@ -2,7 +2,8 @@ import { Group, type Object3D } from 'three';
 import type { World } from '../physics';
 import type { Target } from '../types';
 import { clamp, damp } from '../util';
-import { tacticalPart } from './tactical';
+import type { HeroId } from '../heroes';
+import { heroPart, loadHeroParts, tacticalPart } from './tactical';
 
 interface Legs { hips: Object3D; thighL: Object3D; thighR: Object3D; shinL: Object3D; shinR: Object3D }
 type Feet = Target['body'];
@@ -140,15 +141,35 @@ export function firstPersonLegs() {
     thigh.position.set(x, -0.02, 0);
     shin.position.y = -length;
     hips.add(thigh);
-    thigh.add(tacticalPart('player', 'thigh' + side), shin);
-    shin.add(tacticalPart('player', 'shin' + side));
+    thigh.add(shin);
     return { thigh, shin };
   };
   const l = leg('L', -0.17), r = leg('R', 0.17);
   const parts = { hips, thighL: l.thigh, shinL: l.shin, thighR: r.thigh, shinR: r.shin };
-  root.traverse(node => { node.castShadow = false; node.raycast = () => {}; });
+  const worn: Object3D[] = [];
+  /** The legs of `hero`, or the plain operator's (null, and until the character's are in). */
+  const dress = (hero: HeroId | null): boolean => {
+    const made = ([['thighL', l.thigh], ['shinL', l.shin], ['thighR', r.thigh], ['shinR', r.shin]] as const)
+      .map(([part, on]) => [hero ? heroPart(hero, part) : tacticalPart('player', part), on] as const);
+    if (made.some(([surface]) => surface === null)) return false;
+    for (const surface of worn.splice(0)) surface.removeFromParent();
+    for (const [surface, on] of made) {
+      surface!.traverse(node => { node.castShadow = false; node.raycast = () => {}; });
+      on.add(surface!);
+      worn.push(surface!);
+    }
+    return true;
+  };
+  dress(null);
+  let wanted: HeroId | null = null;
   return {
     root,
+    wear(hero: HeroId | null) {
+      wanted = hero;
+      if (dress(hero) || !hero) return;
+      dress(null);
+      loadHeroParts(hero).then(() => { if (wanted === hero) dress(hero); }, (error: unknown) => console.warn(`character ${hero}:`, error));
+    },
     reset() { stride = new Stride(); root.visible = false; },
     update(body: Feet, yaw: number, phase: number, dt: number, world: World, crouch: boolean, slide: boolean) {
       root.position.copy(body.pos);

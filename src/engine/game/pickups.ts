@@ -12,7 +12,7 @@ export interface PickupsApi {
   clear(): void;
 }
 
-/** A pickup's model: an ammo can, a med cross, on Mexico a taco, on Shibuya an onigiri. */
+/** A pickup's model: an ammo can, a med cross, and what heals on the maps that have their own (a pixel heart, a bottle, a taco, an onigiri). */
 function pickupModel(kind: 'ammo' | 'health', levelKey: string): THREE.Group {
   const mesh = new THREE.Group();
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): void => {
@@ -23,6 +23,15 @@ function pickupModel(kind: 'ammo' | 'health', levelKey: string): THREE.Group {
     add(new THREE.CylinderGeometry(0.23, 0.23, 0.5, 8), surfMat('metal'));
     add(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 8), surfMat('dark'), 0, 0.285);
     add(new THREE.BoxGeometry(0.24, 0.2, 0.03), unlitMat(TONE_HEX[TONE.PRIMARY]), 0, 0, 0.22);
+  } else if (levelKey === 'arcade') {
+    // A heart of seven-by-six pixels.
+    const mat = unlitMat(TONE_HEX[TONE.HEAL]);
+    for (const [y, from, to] of [[2, -2, -1], [2, 1, 2], [1, -3, 3], [0, -3, 3], [-1, -2, 2], [-2, -1, 1], [-3, 0, 0]] as const) add(new THREE.BoxGeometry((to - from + 1) * 0.1, 0.1, 0.16), mat, (from + to) * 0.05, y * 0.1 + 0.05);
+  } else if (levelKey === 'gravehollow') {
+    // A corked bottle of something that glows.
+    add(new THREE.SphereGeometry(0.27, 12, 8), unlitMat(TONE_HEX[TONE.HEAL]), 0, -0.08);
+    add(new THREE.CylinderGeometry(0.08, 0.1, 0.22, 8), unlitMat(TONE_HEX[TONE.HEAL]), 0, 0.24);
+    add(new THREE.CylinderGeometry(0.095, 0.08, 0.1, 8), surfMat('wood'), 0, 0.38);
   } else if (levelKey === 'mexico') {
     const shell = new THREE.CylinderGeometry(0.42, 0.42, 0.2, 8, 1, false, 0, Math.PI);
     shell.rotateX(Math.PI / 2);
@@ -44,8 +53,8 @@ function pickupModel(kind: 'ammo' | 'health', levelKey: string): THREE.Group {
 export function createPickups(ctx: Ctx): PickupsApi {
   const items: Pickup[] = [];
   let nextId = 1, arenaClock = 0;
-  // A wave's first drops link no programs: every pickup's (the ammo can, the med cross, Mexico's taco, Shibuya's onigiri) compile at the menu.
-  ctx.renderer.prewarm?.(new THREE.Group().add(pickupModel('ammo', 'downtown'), pickupModel('health', 'downtown'), pickupModel('health', 'mexico'), pickupModel('health', 'shibuya')));
+  // A wave's first drops link no programs: every pickup's (the ammo can, the med cross, the heart, the bottle) compile at the menu.
+  ctx.renderer.prewarm?.(new THREE.Group().add(pickupModel('ammo', 'downtown'), pickupModel('health', 'downtown'), pickupModel('health', 'arcade'), pickupModel('health', 'gravehollow')));
   function spawn(kind: string, pos: THREE.Vector3, id?: number): Pickup | null {
     if (!['ammo', 'health'].includes(kind) || (id != null && items.some(p => p.id === id))) return null;
     const pickupKind = kind === 'health' ? 'health' : 'ammo';
@@ -75,7 +84,7 @@ export function createPickups(ctx: Ctx): PickupsApi {
       ctx.hud.kill('+AMMO · +GRENADE');
     } else {
       const gained = Math.ceil(player.heal(35));
-      const food = ctx.level.key === 'mexico' ? 'TACO · ' : ctx.level.key === 'shibuya' ? 'ONIGIRI · ' : '';
+      const food = ({ arcade: '1UP · ', gravehollow: 'POTION · ', outpost: 'RATIONS · ', mexico: 'TACO · ', shibuya: 'ONIGIRI · ' } as Record<string, string | undefined>)[ctx.level.key] ?? '';
       ctx.hud.kill(`${food}+${gained} HP`);
     }
     ctx.audio.pickup(); ctx.effects.strokeBurst(p.mesh.position, p.kind === 'ammo' ? TONE.PRIMARY : TONE.HEAL, 12, 4, { life: 0.3 });

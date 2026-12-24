@@ -195,7 +195,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .screen-panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: repeating-linear-gradient(-45deg, var(--signal) 0 12px, var(--ink) 12px 24px); }
 .screen-panel:is([data-screen-kind="online"], [data-screen-kind="lobby"]) { width: min(740px, calc(100vw - 24px)); }
 /* Pause and in-match menus: wide, so the Weapons page sets the slots beside the arsenal. */
-.screen-panel:is([data-screen-kind="pause"], [data-screen-kind="menu"]) { width: min(1120px, calc(100vw - 24px)); max-width: none; }
+.screen-panel:is([data-screen-kind="pause"], [data-screen-kind="menu"]) { width: min(1280px, calc(100vw - 24px)); max-width: none; }
 .screen-panel:is([data-screen-kind="pause"], [data-screen-kind="menu"]) .control-column { max-width: none; }
 .screen-panel[data-screen-kind="menu"] .score-rows { max-width: 560px; margin-inline: auto; }
 .screen-panel:focus { outline: none; }
@@ -249,6 +249,63 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .optic-picker legend { padding: 0 0 8px; color: var(--fg-dim); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
 .optic-picker .screen-button { min-height: 44px; padding: 10px 14px; font-size: 14px; }
 .optic-picker .screen-button[aria-pressed="true"] { border-color: var(--signal); background: var(--signal); color: var(--ink); }
+/* The character's power in play: its key in a ring that fills as it comes back. */
+.ability { position: absolute; left: 0; bottom: 100%; margin-bottom: 12px; white-space: nowrap; display: flex; align-items: center; gap: 10px; color: var(--fg-dim); font-size: 15px; text-shadow: 0 1px 3px #000; }
+.ability-ring { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(var(--cool) calc(var(--ability, 0) * 360deg), rgba(14, 24, 32, .84) 0); font-style: normal; }
+.ability-ring kbd { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #10181f; font: 700 16px/1 var(--font-display), sans-serif; }
+.ability small { display: block; color: #cedbeb; font: 400 12px/1.3 var(--font-body), sans-serif; }
+.ability.ready { color: #fff; }
+.ability.ready .ability-ring { background: var(--signal); }
+.ability.ready kbd { color: var(--signal); }
+.ability.active .ability-ring { background: conic-gradient(var(--signal) calc(var(--ability, 0) * 360deg), rgba(14, 24, 32, .84) 0); }
+
+/* Characters: the one worn, whole, beside everyone's face. */
+.weapons-section:has(.character-picker) { container: characters / inline-size; }
+.character-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 26px; }
+.character-stage { position: relative; display: grid; place-items: end center; height: 300px; margin: 0; overflow: hidden; background: radial-gradient(ellipse 70% 55% at 50% 55%, #3a5263, var(--panel-2) 75%); border: 2px solid var(--line); }
+.character-stage img { width: auto; height: 100%; object-fit: contain; animation: character-in .22s ease-out; }
+@keyframes character-in { from { opacity: 0; transform: translateY(10px); } }
+.character-model { position: absolute; inset: 0; }
+.character-model canvas { display: block; width: 100%; height: 100%; }
+.character-stage:not([data-live]) canvas { visibility: hidden; }
+.character-stage[data-live] .character-model { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.character-stage .character-model[data-held] { cursor: grabbing; }
+.character-model:focus-visible { outline: 3px solid var(--signal); outline-offset: -3px; }
+.character-tools { position: absolute; top: 8px; left: 10px; right: 8px; display: flex; align-items: center; justify-content: flex-end; min-height: 30px; pointer-events: none; }
+.character-stage .character-tools span { flex: 1; color: var(--fg-dim); font-size: 12px; text-align: center; }
+.character-tools i { font-style: normal; }
+.stage-touch { display: none; }
+@media (pointer: coarse) { .stage-mouse { display: none; } .stage-touch { display: inline; } }
+.character-tools button { flex-shrink: 0; min-height: 30px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 0; background: rgba(17, 17, 17, .7); color: var(--fg); font: 700 11px/1 var(--font-display), sans-serif; cursor: pointer; pointer-events: auto; }
+.character-tools button:hover { border-color: var(--signal); color: var(--signal); }
+@media (pointer: coarse) { .character-tools button { min-height: 44px; } }
+.character-stage figcaption { pointer-events: none; position: absolute; left: 0; bottom: 0; right: 0; padding: 34px 14px 12px; background: linear-gradient(transparent, rgba(17, 17, 17, .72)); display: grid; gap: 4px; text-align: left; text-shadow: 0 1px 6px var(--ink); }
+.character-stage b { color: var(--signal); font: 400 34px/1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.character-stage span { font: 400 14px/1.3 var(--font-body), sans-serif; }
+.character-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 12px 0; }
+.character-card { display: grid; grid-template-rows: auto 1fr; min-width: 0; padding: 0; border: 2px solid var(--line); border-radius: 0; background: var(--panel-2); color: var(--fg); cursor: pointer; }
+.character-card:hover { border-color: var(--signal); }
+.character-card b { align-self: center; padding: 6px 4px; font: 400 15px/1.1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; }
+.character-card small { padding: 0 4px 7px; color: var(--fg-dim); font: 500 11px/1.2 var(--font-body), sans-serif; }
+.character-card[aria-pressed="true"] small { color: var(--ink); }
+.character-stage p { margin: 4px 0 0; font: 400 14px/1.4 var(--font-body), sans-serif; }
+.character-stage em { color: var(--signal); font-style: normal; font-weight: 700; }
+.character-stage p small { color: var(--fg-dim); white-space: nowrap; }
+.character-card[aria-pressed="true"] { border-color: var(--signal); background: var(--signal); color: var(--ink); box-shadow: 4px 4px 0 var(--alarm); }
+.character-face { display: block; aspect-ratio: 1.15; overflow: hidden; background: radial-gradient(circle at 50% 60%, #3a5263, var(--panel)); }
+.character-face img { width: 210%; max-width: none; height: auto; margin: -8% 0 0 -55%; }
+.roster-face { display: inline-block; width: 40px; height: 40px; margin: -4px 12px -4px 0; vertical-align: middle; border-radius: 3px; background: var(--panel-2) 47% 13% / 250% auto no-repeat; }
+@container characters (min-width: 560px) {
+  .character-picker { grid-template-columns: minmax(210px, 4fr) minmax(0, 6fr); }
+  .character-stage { height: auto; min-height: 420px; }
+  .character-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+}
+/* The lobby's: every face in two short rows. */
+.character-picker.compact { display: block; }
+.character-picker.compact .character-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.character-picker.compact .character-card b { padding: 5px 2px; font-size: 13px; }
+.character-picker.compact .weapon-customization-note { margin: 0 0 12px; }
+@media (prefers-reduced-motion: reduce) { .character-stage img { animation: none; } }
 /* Loadout: the slots beside the arsenal, side by side once the page is wide enough (`weapons` container). */
 .weapon-customization { container: weapons / inline-size; }
 .loadout-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 30px; margin-bottom: 10px; }
@@ -445,7 +502,6 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .screen-panel :is(.menu-nav, .control-switch) button { padding: 7px 12px; border: 2px solid rgba(245, 243, 234, .3); color: var(--fg); }
 .screen-panel :is(.menu-nav, .control-switch) button:hover { border-color: var(--signal); color: var(--signal); }
 .screen-panel :is(.menu-nav, .control-switch) button[aria-pressed="true"] { border-color: var(--signal); background: var(--signal); color: var(--ink); }
-.screen-panel[data-screen-kind]:not([data-screen-kind="main"]) .menu-nav { justify-content: center; }
 
 /* Checkboxes: a square that fills yellow with an ink tick. Radios: a ring with a yellow dot. */
 .screen-panel :is(input[type="checkbox"], input[type="radio"]) { appearance: none; -webkit-appearance: none; display: inline-grid; place-content: center; width: 22px; height: 22px; margin: 0; border: 2.5px solid var(--fg); border-radius: 0; background: transparent; cursor: pointer; transition: background .1s, border-color .1s; }
@@ -503,88 +559,114 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .screen-panel .graphics-grid label { font: 600 12px/1.3 var(--font-display), sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 .screen-panel .graphics-grid .graphics-check { gap: 10px; font-size: 13px; letter-spacing: .02em; text-transform: none; }
 
-/* ---------------------------------------------------------------- main menu
-   The poster: hazard yellow fills the screen, ink type, hard shadows. The
-   brand and launch buttons sit on the left on every page; the right holds the
-   slanted map panels (Play) or an ink sheet (Weapons, Controls, Settings). */
-.screen-overlay[data-screen-kind="main"] { background: var(--signal); }
-.screen-overlay[data-screen-kind="main"]::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(rgba(0, 0, 0, .09) 1.1px, transparent 1.6px) 0 0 / 7px 7px;
-  -webkit-mask-image: linear-gradient(115deg, #000, transparent 55%); mask-image: linear-gradient(115deg, #000, transparent 55%); }
-.screen-overlay[data-screen-kind="main"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; pointer-events: none;
-  background: repeating-linear-gradient(-45deg, var(--ink) 0 12px, var(--signal) 12px 24px); }
-.screen-panel[data-screen-kind="main"] { z-index: 1; width: min(1480px, calc(100vw - 48px)); max-width: none; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
+/* ---------------------------------------------------------- the worlds' menus
+   Every menu wears the colours of the world it is about: `--signal` is its
+   light, `--alarm` its second one. Downtown keeps the poster's yellow and red. */
+.screen-overlay { --rift-a: #22E6FF; --rift-b: #FF2E88; }
+.screen-overlay[data-world="arcade"] { --signal: #5CF2FF; --alarm: #FF3FB4; --rift-a: #B66BFF; --rift-b: #FF3FB4; }
+.screen-overlay[data-world="outpost"] { --signal: #FFA63D; --alarm: #E5512B; --rift-a: #C9D67A; --rift-b: #FF5A2B; }
+.screen-overlay[data-world="gravehollow"] { --signal: #9DFF6B; --alarm: #9C5CFF; --rift-a: #9DFF6B; --rift-b: #9C5CFF; }
+.map-choice[data-world="downtown"] { --world: #FFD21F; }
+.map-choice[data-world="arcade"] { --world: #5CF2FF; }
+.map-choice[data-world="outpost"] { --world: #FFA63D; }
+.map-choice[data-world="gravehollow"] { --world: #9DFF6B; }
+
+/* The world's picture, torn open on the others. */
+.backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.backdrop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.backdrop::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(9, 9, 14, .93) 0%, rgba(9, 9, 14, .8) 30%, rgba(9, 9, 14, .18) 62%, rgba(9, 9, 14, .1) 80%, rgba(9, 9, 14, .4)),
+    linear-gradient(0deg, rgba(9, 9, 14, .82), transparent 40%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 3px); }
+.screen-overlay:is([data-screen-kind="online"], [data-screen-kind="lobby"]) .backdrop::after { background: rgba(9, 9, 14, .62); }
+.screen-overlay:is([data-screen-kind="pause"], [data-screen-kind="menu"], [data-screen-kind="dead"], [data-screen-kind="over"], [data-screen-kind="matchOn"]) .backdrop::after { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 3px); }
+.tear { position: absolute; inset: 0; filter: drop-shadow(-3px 0 0 var(--rift-a)) drop-shadow(3px 0 0 var(--rift-b)); }
+.tear-1 img { clip-path: polygon(38% 0, 49% 0, 47.6% 6%, 50.5% 11%, 46.8% 17%, 49.6% 22%, 45.2% 31%, 48% 35%, 43% 46%, 45.6% 40%, 42.8% 33%, 44.8% 24%, 41.6% 18%, 44% 10%, 40.4% 6%); }
+.tear-2 img { clip-path: polygon(100% 8%, 100% 39%, 95.4% 35%, 92.8% 41%, 88% 34%, 85.2% 38%, 77% 33%, 83.6% 31%, 86.4% 26%, 91% 28%, 93.6% 18%, 97% 20%); }
+.tear-3 img { clip-path: polygon(52% 100%, 56.4% 88%, 54.4% 82%, 59.6% 73%, 57.6% 69%, 64% 58%, 62.4% 69%, 66.4% 73%, 62.6% 84%, 66% 90%, 63.4% 100%); }
+/* Behind a menu in the middle of the screen they open at the edges. */
+.screen-overlay:not([data-screen-kind="main"]) .tear-1 img { clip-path: polygon(0 0, 24% 0, 19% 5%, 21% 9%, 12% 12%, 14% 18%, 6% 21%, 8% 34%, 3.4% 38%, 5% 52%, 0 60%); }
+.screen-overlay:not([data-screen-kind="main"]) .tear-2 img { clip-path: polygon(100% 30%, 100% 100%, 74% 100%, 81% 95%, 79% 91%, 89% 87%, 87% 80%, 95% 74%, 92.6% 62%, 97.4% 55%, 95% 44%); }
+.screen-overlay:not([data-screen-kind="main"]) .tear-3 img { clip-path: polygon(62% 0, 84% 0, 80% 3.4%, 82% 6.4%, 72% 7.4%, 70% 4%, 66% 4.6%); }
+
+/* A word seen twice, once in each of the rift's colours; now and then slices of it jump out of line. */
+.glitch { position: relative; display: inline-block; isolation: isolate; }
+.glitch::before, .glitch::after { content: attr(data-text) / ''; position: absolute; z-index: -1; inset: 0; white-space: inherit; pointer-events: none; }
+.glitch::before { color: var(--rift-a); transform: translate(-.045em, .012em); }
+.glitch::after { color: var(--rift-b); transform: translate(.045em, -.012em); }
+
+.screen-overlay[data-screen-kind="main"] { background: #09090e; }
+.screen-panel[data-screen-kind="main"] { z-index: 1; width: min(1760px, calc(100vw - 48px)); max-width: none; padding: 0; border: 0; background: none; box-shadow: none; text-align: left; }
 .screen-panel[data-screen-kind="main"]::before { display: none; }
-.screen-panel[data-screen-kind="main"] :is(button, input, select, textarea, summary):focus-visible { outline-color: var(--ink); }
-.screen-panel[data-screen-kind="main"] .menu-sheet :is(button, input, select, textarea, summary):focus-visible { outline-color: var(--signal); }
-/* --map-row is the height of the map panels; every page keeps it, so switching pages never moves the tabs. */
-.main-menu { --map-row: clamp(220px, calc(100vh - 140px), 760px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 3.5vw, 64px); align-items: stretch; min-height: var(--map-row); }
-.main-side { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; color: var(--ink); }
-/* Anton's tall glyphs overflow the title's line box: keep the tabs above it. */
+/* --map-row is the height of the Play page; every page keeps it, so switching pages never moves the tabs. */
+.main-menu { --map-row: clamp(240px, calc(100vh - 96px), 1000px); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(24px, 3.5vw, 64px); align-items: stretch; min-height: var(--map-row); }
+.main-side { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .main-menu .menu-nav { position: relative; z-index: 2; flex-wrap: wrap; gap: 4px; border: 0; }
-.main-menu .menu-nav button { padding: 7px 12px; border: 2.5px solid var(--ink); color: var(--ink); white-space: nowrap; }
-.main-menu .menu-nav button:hover { background: rgba(17, 17, 17, .08); color: var(--ink); }
-.main-menu .menu-nav button[aria-pressed="true"] { background: var(--ink); color: var(--signal); border-color: var(--ink); }
-.main-menu .main-title { margin: clamp(14px, 3vh, 36px) 0 0; color: var(--ink); font-size: clamp(56px, min(10vw, 15.5vh), 160px); line-height: .84; letter-spacing: 0; overflow-wrap: normal; pointer-events: none; }
-.main-title > span { display: block; }
-.main-title .six { display: inline-block; margin-left: .04em; color: var(--alarm); font-size: 1.2em; line-height: .7; -webkit-text-stroke: .018em var(--ink); text-shadow: .04em .04em 0 var(--ink); }
-.main-side .screen-subtitle { margin: 14px 0 0; color: rgba(17, 17, 17, .72); font-size: 15px; }
-.main-launch { position: relative; width: min(100%, 540px); margin-top: auto; padding-top: clamp(20px, 4vh, 48px); }
+.main-menu .menu-nav button { padding: 8px 12px; border: 0; border-bottom: 3px solid var(--line); background: rgba(9, 9, 14, .55); color: var(--fg); white-space: nowrap; }
+.main-menu .menu-nav button:hover { border-color: var(--fg); }
+.main-menu .menu-nav button[aria-pressed="true"] { background: var(--signal); color: var(--ink); border-color: var(--rift-b); }
+.main-menu .main-title { margin: clamp(14px, 3vh, 36px) 0 0; color: #fff; font-size: clamp(56px, min(10vw, 15.5vh), 190px); line-height: .9; letter-spacing: 0; overflow-wrap: normal; pointer-events: none; }
+.main-title > span { display: block; width: max-content; }
+.main-title .slop { color: var(--signal); }
+.main-title .six { display: inline-block; margin-left: .04em; color: var(--alarm); font-size: 1.03em; line-height: .8; text-shadow: .035em .035em 0 #000; }
+.main-side .screen-subtitle { margin: 16px 0 0; color: #D8D6CC; font-size: 15px; }
+.main-launch { width: min(100%, 540px); margin-top: auto; padding-top: clamp(20px, 4vh, 48px); }
 .main-menu .launch-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; margin: 0; }
-.main-menu .launch-actions .screen-button { min-height: 0; padding: 10px 14px 11px; border: 3px solid var(--ink); background: rgba(255, 255, 255, .2); color: var(--ink); text-align: left; font: 400 26px/1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; box-shadow: none; }
-.main-menu .launch-actions .screen-button:hover { background: rgba(255, 255, 255, .5); border-color: var(--ink); }
-.main-menu .launch-actions .screen-button small { margin-top: 5px; font: 500 12px/1.3 var(--font-display), sans-serif; opacity: .85; }
-.main-menu .launch-actions .screen-button.primary { position: relative; grid-column: 1 / -1; padding: 14px 84px 14px 22px; background: var(--ink); color: var(--signal); font-size: clamp(36px, 5.4vh, 52px); box-shadow: 7px 7px 0 var(--alarm); }
-.main-menu .launch-actions .screen-button.primary:hover { background: #000; }
-.main-menu .launch-actions .screen-button.primary small { color: #fff; font-size: 13px; }
-.main-menu .launch-actions .screen-button.primary::after { content: '→'; position: absolute; right: 24px; top: 50%; transform: translateY(-50%); font-size: 1.15em; transition: transform .15s; }
+.main-menu .launch-actions .screen-button { min-height: 0; padding: 11px 14px 12px; border: 2px solid rgba(245, 243, 234, .34); background: rgba(9, 9, 14, .62); color: var(--fg); text-align: left; font: 400 26px/1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; box-shadow: none; }
+.main-menu .launch-actions .screen-button:hover { border-color: var(--signal); background: rgba(9, 9, 14, .85); }
+.main-menu .launch-actions .screen-button small { margin-top: 6px; font: 500 12px/1.3 var(--font-display), sans-serif; opacity: .85; }
+/* The way in is torn off along its right edge. */
+.main-menu .launch-actions .screen-button.primary { position: relative; grid-column: 1 / -1; padding: 16px 84px 16px 22px; border: 0; background: var(--signal); color: var(--ink); font-size: clamp(36px, 5.4vh, 52px);
+  clip-path: polygon(0 0, 97% 0, 98.6% 16%, 96.6% 30%, 100% 47%, 97.4% 62%, 99.2% 78%, 97% 100%, 0 100%); }
+.main-menu .launch-actions .screen-button.primary:hover { background: #fff; }
+.main-menu .launch-actions .screen-button.primary small { font-size: 13px; }
+.main-menu .launch-actions .screen-button.primary::after { content: '→' / ''; position: absolute; right: 34px; top: 50%; transform: translateY(-50%); font-size: 1.15em; transition: transform .15s; }
 .main-menu .launch-actions .screen-button.primary:hover::after { transform: translate(6px, -50%); }
 .main-menu .launch-actions .screen-button:active { transform: translate(2px, 2px); }
-.main-launch .start-wave { margin: 18px 0 0; color: var(--ink); font: 700 14px/1.2 var(--font-display), sans-serif; }
-.main-launch .start-wave select { margin-left: 10px; border-color: var(--ink); background-color: var(--ink); color: var(--signal); box-shadow: 4px 4px 0 var(--alarm); }
-.main-launch .start-wave select:hover { border-color: var(--ink); }
-.main-launch .screen-footer { margin: 16px 0 0; color: var(--ink); font-size: 13px; opacity: .75; }
-/* The personal best is a price tag slapped on the corner of the map panels. */
-.main-launch .best-tag { position: absolute; z-index: 3; left: calc(100% - 8px); bottom: 0; display: flex; flex-direction: column; margin: 0; padding: 10px 12px 9px 28px; border: 3px solid var(--ink); background: #fff; box-shadow: 5px 5px 0 var(--ink); opacity: 1; transform: rotate(-7deg); pointer-events: none;
-  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 50%); }
-.main-launch .best-tag::before { content: ''; position: absolute; left: 13px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: 2px solid var(--ink); border-radius: 50%; background: var(--signal); }
-.best-tag small { font: 700 10px/1.2 var(--font-display), sans-serif; letter-spacing: .14em; }
-.best-tag b { color: var(--alarm); font: 400 44px/1 var(--font-poster), sans-serif; }
-.screen-panel[data-screen-kind="main"] .install-prompt { color: var(--ink); border-top-color: var(--ink); }
+.launch-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-top: 16px; }
+.launch-foot .start-wave { margin: 0; color: var(--fg); font: 700 14px/1.2 var(--font-display), sans-serif; }
+.launch-foot .start-wave select { margin-left: 10px; }
+.best-tag { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.best-tag small { color: var(--fg-dim); font: 700 11px/1.2 var(--font-display), sans-serif; letter-spacing: .12em; }
+.best-tag b { color: var(--signal); font: 400 30px/1 var(--font-poster), sans-serif; }
 
-/* Play: the maps are tall slanted panels; the selected one, or the one under
-   the pointer, opens wide. */
+/* Play: the world by name, the character about to walk into it, and the others below. */
 .main-menu .menu-page { min-width: 0; padding: 0; }
-/* An 8° skew leans each panel past its box by about 7% of its height: pad the row for it. */
-.main-menu .map-previews { display: flex; gap: 12px; height: var(--map-row); margin: 0; padding: 0 clamp(24px, 7.5vh, 60px); border: 0; }
-.map-previews h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.map-previews .map-choice { position: relative; flex: 1 1 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; border: 4px solid var(--ink); background: var(--ink); color: #fff; text-align: left;
-  transform: skewX(-8deg); box-shadow: 6px 6px 0 var(--ink); transition: flex-grow .45s cubic-bezier(.2, .8, .2, 1); }
-.map-previews .map-choice:hover, .map-previews .map-choice.selected { border-color: var(--ink); background: var(--ink); color: #fff; }
-.map-previews .map-choice:active { transform: skewX(-8deg) translateY(1px); }
-.map-previews img { position: absolute; top: 0; left: -64px; width: calc(100% + 128px); height: 100%; object-fit: cover; transform: skewX(8deg); filter: saturate(.85) brightness(.8); transition: filter .3s; }
-.map-number { position: absolute; top: 10px; left: 18px; color: var(--signal); font: 400 30px/1 var(--font-poster), sans-serif; -webkit-text-stroke: 1.5px var(--ink); transform: skewX(8deg); }
-.map-previews .map-name { position: absolute; left: 50%; bottom: 18px; writing-mode: vertical-rl; transform: skewX(8deg) translateX(-50%) rotate(180deg); color: #fff; font: 400 clamp(26px, 4.4vh, 40px)/1 var(--font-poster), sans-serif; letter-spacing: .04em; text-shadow: 3px 3px 0 var(--ink); white-space: nowrap; }
-.map-previews small { display: none; }
-/* Open: the selected panel, unless the pointer or focus is on another one. */
-.map-previews .map-choice:is(.selected, :hover, :focus-visible) { flex-grow: 3.2; }
-.map-previews .map-choice:is(.selected, :hover, :focus-visible) img { filter: none; }
-.map-previews .map-choice:is(.selected, :hover, :focus-visible) .map-name { left: 28px; bottom: 58px; writing-mode: horizontal-tb; transform: skewX(8deg); padding: 6px 12px 4px; border: 3px solid var(--ink); background: var(--signal); color: var(--ink); font-size: clamp(20px, min(5vh, 3vw), 46px); text-shadow: none; animation: panel-label .3s .12s both; }
-.map-previews .map-choice:is(.selected, :hover, :focus-visible) small { display: block; position: absolute; left: 28px; bottom: 22px; max-width: calc(100% - 56px); padding: 6px 12px; background: var(--ink); color: #fff; font: 500 13px/1.3 var(--font-display), sans-serif; transform: skewX(8deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: panel-label .3s .16s both; }
-.map-previews .map-choice.selected::after { content: 'SELECTED'; position: absolute; top: 14px; right: 22px; padding: 5px 10px; border: 2.5px solid var(--ink); background: var(--alarm); color: #fff; font: 700 12px/1 var(--font-display), sans-serif; letter-spacing: .14em; transform: skewX(8deg) rotate(4deg); }
-.map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible) { flex-grow: 1; }
-.map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible) img { filter: saturate(.85) brightness(.8); }
-.map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible) .map-name { left: 50%; bottom: 18px; writing-mode: vertical-rl; transform: skewX(8deg) translateX(-50%) rotate(180deg); padding: 0; border: 0; background: none; color: var(--signal); font-size: clamp(26px, 4.4vh, 40px); text-shadow: 3px 3px 0 var(--ink); animation: none; }
-.map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible) small,
-.map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible)::after { display: none; }
-.screen-panel .map-previews .map-choice:focus-visible { outline: 3px solid var(--alarm); outline-offset: 3px; }
-@keyframes panel-label { from { opacity: 0; translate: 0 10px; } }
+.main-menu .menu-worlds { display: flex; flex-direction: column; height: var(--map-row); }
+.world-stage { position: relative; flex: 1 1 0; min-height: 0; }
+.world-title { position: absolute; z-index: 2; left: 0; bottom: 20px; max-width: 62%; }
+.world-title small { display: block; width: fit-content; padding: 4px 9px; background: var(--signal); color: var(--ink); font: 700 12px/1.2 var(--font-display), sans-serif; letter-spacing: .14em; }
+.world-title .glitch { margin: 10px 0 8px; color: #fff; font: 400 clamp(40px, min(6.4vw, 11vh), 96px)/.95 var(--font-poster), var(--font-display), sans-serif; text-shadow: 0 3px 18px rgba(0, 0, 0, .6); }
+.world-title .glitch::before, .world-title .glitch::after { text-shadow: none; }
+.world-title p { margin: 0; max-width: 34ch; color: #fff; font: 500 15px/1.45 var(--font-display), sans-serif; text-shadow: 0 1px 8px #000; }
+.world-hero { position: absolute; right: 0; bottom: 0; height: 100%; padding: 0; border: 0; background: radial-gradient(ellipse 46% 7% at 50% 97%, rgba(0, 0, 0, .75), transparent); color: #fff; cursor: pointer; }
+.world-hero img { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(-4px 0 0 var(--rift-a)) drop-shadow(4px 0 0 var(--rift-b)); }
+.world-hero span { position: absolute; right: 0; bottom: 22px; display: grid; justify-items: end; gap: 5px; text-align: right; }
+.world-hero b { padding: 5px 10px 4px; background: rgba(9, 9, 14, .86); font: 400 22px/1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.world-hero small { padding: 5px 10px; background: rgba(9, 9, 14, .86); color: var(--signal); font: 600 12px/1.2 var(--font-display), sans-serif; }
+.world-hero:hover small { background: var(--signal); color: var(--ink); }
 
-/* Weapons, Controls and Settings: an ink sheet with a red sticker shadow. */
-.main-menu .menu-sheet { align-self: start; padding: 30px 30px 26px; position: relative; border: 3px solid var(--ink); background: rgba(17, 17, 17, .97); box-shadow: 10px 10px 0 var(--alarm); color: var(--fg); }
-.main-menu .menu-sheet::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: repeating-linear-gradient(-45deg, var(--signal) 0 12px, var(--ink) 12px 24px); }
+/* The worlds, each a shard of its own picture. */
+.main-menu .map-previews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; flex: none; height: clamp(92px, 19vh, 160px); margin: 0; padding: 0; border: 0; }
+.map-previews h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.map-previews .map-choice { position: relative; display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; text-align: left; filter: drop-shadow(0 0 0 transparent); }
+.map-previews .map-choice:hover, .map-previews .map-choice.selected { background: none; color: #fff; }
+.map-previews img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .78;
+  clip-path: polygon(0 7%, 34% 2%, 52% 6%, 100% 0, 98% 38%, 100% 61%, 97% 95%, 62% 100%, 41% 95%, 1% 99%, 3% 60%); transition: opacity .15s; }
+.map-previews .map-choice:nth-of-type(even) img { clip-path: polygon(2% 1%, 46% 5%, 71% 0, 99% 6%, 97% 44%, 100% 97%, 58% 95%, 31% 100%, 0 94%, 2% 52%); }
+.map-previews .map-choice:is(:hover, :focus-visible, .selected) img { opacity: 1; }
+.map-previews .map-choice:is(:hover, :focus-visible) { filter: drop-shadow(-3px 0 0 var(--rift-a)) drop-shadow(3px 0 0 var(--rift-b)); }
+.map-previews .map-choice.selected { filter: drop-shadow(0 0 0 var(--world)) drop-shadow(0 4px 0 var(--world)); }
+.map-number { position: absolute; top: 9px; left: 10px; color: var(--world); font: 400 20px/1 var(--font-poster), sans-serif; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.map-previews .map-name { position: absolute; left: 8px; right: 8px; bottom: 9px; font: 400 clamp(15px, 1.5vw, 21px)/1.05 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .02em; }
+.map-previews .map-name { width: fit-content; padding: 4px 7px 3px; background: rgba(9, 9, 14, .86); }
+.map-previews .map-choice.selected .map-name { background: var(--world); color: var(--ink); }
+.map-previews small { display: none; }
+.screen-panel .map-previews .map-choice:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Daily, Character, Weapons, Controls and Settings: an ink sheet. */
+.main-menu .menu-sheet { align-self: start; container-type: inline-size; padding: 28px 30px 24px; position: relative; border: 0; border-left: 4px solid var(--rift-a); border-right: 4px solid var(--rift-b); background: rgba(13, 13, 17, .95); color: var(--fg); }
 .main-menu .menu-sheet > .screen-footer { margin-bottom: 0; font-size: 12px; }
-.main-menu .menu-sheet { container-type: inline-size; }
 /* A narrow sheet stacks Settings' two columns and puts each slider under its label. */
 @container (max-width: 680px) {
   .menu-sheet .settings { grid-template-columns: minmax(0, 1fr); }
@@ -592,6 +674,49 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
   .menu-sheet .sensitivity-settings input { grid-row: 2; width: 100%; }
 }
 
+/* The other menus: the same ink, with the rift down its two sides. */
+.screen-panel:not([data-screen-kind="main"]) { border: 0; border-left: 5px solid var(--rift-a); border-right: 5px solid var(--rift-b); background: rgba(13, 13, 17, .95); box-shadow: none; }
+.screen-panel:not([data-screen-kind="main"])::before { display: none; }
+.pause-layout { display: grid; grid-template-columns: minmax(230px, 3fr) minmax(0, 8fr); gap: clamp(22px, 3vw, 44px); text-align: left; }
+.pause-side { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.pause-side .screen-title { font-size: 68px; }
+.pause-side .screen-subtitle { margin-bottom: 8px; }
+.pause-place { margin: 0 0 6px; color: #fff; font: 400 24px/1.1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; }
+.pause-place small { display: block; margin-bottom: 5px; color: var(--signal); font: 700 11px/1.2 var(--font-display), sans-serif; letter-spacing: .14em; }
+.pause-side .screen-actions { align-items: stretch; }
+.pause-side .screen-button { text-align: left; }
+.pause-side .screen-button.primary { box-shadow: none; font: 400 30px/1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; }
+.pause-side .screen-prompt { margin-top: auto; padding-top: 12px; font-size: 14px; text-align: left; }
+.pause-side .score-rows { margin-inline: 0; }
+.pause-live { margin: 0; color: var(--fg-dim); font: 400 13px/1.45 var(--font-body), sans-serif; }
+.power-note { display: grid; gap: 4px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.power-note small { color: var(--fg-dim); font: 700 11px/1.2 var(--font-display), sans-serif; letter-spacing: .12em; }
+.power-note b { color: var(--signal); font: 400 24px/1.1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; }
+.power-note span { font: 400 14px/1.45 var(--font-body), sans-serif; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen-overlay:not([data-calm]) .backdrop-world { animation: world-in .42s steps(6) both; }
+  .screen-overlay:not([data-calm]) .world-title { animation: world-title .42s steps(5) both; }
+  .screen-overlay:not([data-calm]) .tear { animation: tear-shift 9s steps(1) infinite; }
+  .screen-overlay:not([data-calm]) .tear-2 { animation-duration: 11s; animation-delay: -4s; }
+  .screen-overlay:not([data-calm]) .tear-3 { animation-duration: 13s; animation-delay: -8s; }
+  .screen-overlay:not([data-calm]) .glitch::before { animation: slice-a 6s steps(1) infinite; }
+  .screen-overlay:not([data-calm]) .glitch::after { animation: slice-b 6s steps(1) infinite; }
+}
+/* The new world comes through in strips. */
+@keyframes world-in {
+  from { clip-path: polygon(0 48%, 100% 41%, 100% 55%, 0 58%); }
+  60% { clip-path: polygon(0 18%, 100% 8%, 100% 84%, 0 92%); }
+  to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+@keyframes world-title { from { transform: translateX(26px); opacity: 0; } 50% { transform: translateX(-8px); opacity: 1; } to { transform: none; } }
+@keyframes tear-shift { 0%, 92%, 100% { transform: none; } 93% { transform: translateX(-9px); } 95% { transform: translateX(6px) scaleX(1.004); } 97% { transform: translateX(-3px); } }
+@keyframes slice-a { 0%, 93%, 100% { z-index: -1; clip-path: none; transform: translate(-.045em, .012em); } 94% { z-index: 1; clip-path: inset(12% -10% 70% -10%); transform: translateX(.13em); } 96% { z-index: 1; clip-path: inset(46% -10% 38% -10%); transform: translateX(-.16em); } 98% { z-index: 1; clip-path: inset(74% -10% 12% -10%); transform: translateX(.07em); } }
+@keyframes slice-b { 0%, 93%, 100% { z-index: -1; clip-path: none; transform: translate(.045em, -.012em); } 94% { z-index: 1; clip-path: inset(62% -10% 22% -10%); transform: translateX(-.12em); } 96% { z-index: 1; clip-path: inset(20% -10% 66% -10%); transform: translateX(.1em); } 98% { z-index: 1; clip-path: inset(36% -10% 52% -10%); transform: translateX(-.1em); } }
+
+@media (max-width: 1340px) {
+  .main-menu .menu-nav button { padding: 7px 9px; font-size: 13px; letter-spacing: .06em; }
+}
 @media (max-width: 1100px) {
   .main-menu { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .main-menu .menu-nav button { padding: 6px 9px; font-size: 12.5px; letter-spacing: .06em; }
@@ -601,24 +726,27 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
   .main-menu .main-title { margin-top: 10px; }
   .main-launch { padding-top: 14px; }
   .main-menu .launch-actions .screen-button.primary { padding-block: 8px; font-size: 32px; }
+  .world-title { bottom: 10px; }
+  .world-title .glitch { margin: 6px 0; font-size: 32px; }
+  .world-title p { display: none; }
+  .world-hero span { bottom: 6px; }
+  .world-hero small { display: none; }
 }
-/* Narrow screens: one column, and the maps become a swipe row. */
+/* Narrow screens: one column, the character beside the world's name, and the worlds a swipe row. */
 @media (max-width: 760px) {
   .screen-panel[data-screen-kind="main"] { width: calc(100vw - 24px); }
-  .main-menu { grid-template-columns: minmax(0, 1fr); }
+  .backdrop::after { background: linear-gradient(0deg, rgba(9, 9, 14, .9), rgba(9, 9, 14, .62)); }
+  .main-menu { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .main-menu .main-title { font-size: clamp(56px, 19vw, 120px); }
   .main-launch { width: 100%; margin-top: 0; }
-  .main-launch .best-tag { position: static; width: max-content; margin-top: 20px; transform: rotate(-3deg); }
-  .main-menu { min-height: 0; }
-  .main-menu .map-previews { height: 230px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 20px 14px; }
-  .map-previews .map-choice, .map-previews .map-choice:is(.selected, :hover, :focus-visible) { flex: 0 0 78%; scroll-snap-align: center; }
-  .map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible) { flex-grow: 0; }
-  .map-previews .map-choice .map-name, .map-previews:has(.map-choice:is(:hover, :focus-visible)) .map-choice.selected:not(:hover, :focus-visible) .map-name { left: 22px; bottom: 16px; writing-mode: horizontal-tb; transform: skewX(8deg); padding: 4px 10px 3px; border: 3px solid var(--ink); background: var(--signal); color: var(--ink); font-size: 30px; text-shadow: none; animation: none; }
-  .map-previews .map-choice small, .map-previews .map-choice:is(.selected, :hover, :focus-visible) small { display: none; }
+  .main-menu .menu-worlds { height: auto; }
+  .world-stage { flex: none; height: 250px; }
+  .main-menu .map-previews { display: flex; height: 120px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 8px; }
+  .map-previews .map-choice { flex: 0 0 44%; scroll-snap-align: center; }
+  .pause-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .map-previews .map-choice, .map-previews img, .main-menu .launch-actions .screen-button.primary::after { transition: none; }
-  .map-previews .map-choice .map-name, .map-previews .map-choice small { animation: none !important; }
+  .map-previews img, .main-menu .launch-actions .screen-button.primary::after { transition: none; }
 }
 
 /* Boot failure panel (WebGL off, engine chunk failed to load). */

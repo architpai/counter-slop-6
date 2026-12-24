@@ -21,6 +21,10 @@ export function rainCeiling(world: World, bounds: Level['bounds']) {
 
 const colours = {
   shibuya: [0xb8e8ff, 0xc9ceff, 0xf2dcff],
+  // Loose pixels; blown dust; embers and ash.
+  arcade: [0xff3cc8, 0x2ee6ff, 0xffd21f],
+  outpost: [0xd9b98a, 0xb99b6b, 0xe6d3ac],
+  gravehollow: [0x9fb8a8, 0x86ff4a, 0x6f7f8c],
   downtown: [0xf7ecd7, 0xcdcabe, 0x91aec0],
   mexico: [0xff4576, 0xffbc12, 0x16c6ab],
   house: [0xbd6427, 0xf6af23, 0xa4942e],

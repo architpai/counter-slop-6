@@ -9,6 +9,7 @@ import { validBossPerch } from '../level/boss-perch';
 import { COOP, coopScale } from './coop-rules';
 import { LAST_FEW, showStragglers, stragglerMark, type StragglerMark } from './stragglers';
 import { deal } from './daily';
+import { abilityOf } from '../abilities';
 import { Survival } from './survival';
 import { createExecution } from './execution';
 const MODS: ReadonlyArray<readonly [string, number, number]> = [
@@ -113,6 +114,13 @@ export function createSolo(app: App): SoloApi {
     intro.sub = sub;
     ctx.hud.message(`WAVE ${n}`, sub, bossWave ? 3 : 2.6);
     ctx.audio.wave(); if (bossWave) ctx.audio.bossRoar(player.center);
+    const power = abilityOf(app.settings.hero);
+    const here: Partial<Record<string, string>> = {
+      downtown: 'the rifts lead somewhere · walk into one',
+      arcade: 'step on a glowing pad and it throws you to the roofs',
+      outpost: 'the trenches and the wreck are cover · the catwalk sees everything',
+      gravehollow: 'the galleries, the bridges and the tower all join up',
+    };
     const tips = [
       `hold ${ctx.hud.key('grapple')} to reel in · tap it again to let go mid-swing`,
       `sword: hold ${ctx.hud.key('aim')} to guard and return bullets · slash bullets to cut them`,
@@ -121,8 +129,9 @@ export function createSolo(app: App): SoloApi {
       `${ctx.hud.key('dash')} in the air dashes · ${ctx.hud.key('jump')} on a wall jumps off it`,
     ];
     if (run.site >= 0) ctx.hud.tip(run.tip, 7);
+    else if (n === 1 && power) ctx.hud.tip(`${ctx.input.usingTouch ? 'Power' : ctx.hud.key('ability')} for ${power.name} · it comes back after ${power.cooldown} s`, 7);
     else if (n <= 5) {
-      const tip = tips[n - 1];
+      const tip = n === 2 ? here[ctx.level.key] ?? tips[1] : tips[n - 1];
       if (tip !== undefined) ctx.hud.tip(tip, 7);
     }
     player.grenades = Math.min(player.maxGrenades, player.grenades + 1);

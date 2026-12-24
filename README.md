@@ -4,29 +4,31 @@ A tactical survival shooter, allegedly. Runs in the browser, no install.
 
 **Play:** https://counter-slop-6.vercel.app
 
-![Shibuya crossing on High](docs/screenshots/shibuya.webp)
-
-![Downtown lift tower on High](docs/screenshots/downtown.webp)
-
-![The House on High](docs/screenshots/house.webp)
-
-![Mexico fruit market on High](docs/screenshots/mexico.webp)
-
 ![Main menu](docs/screenshots/menu.png)
+
+![Downtown, where the worlds crashed](docs/screenshots/world-downtown.webp)
+
+![Continue City](docs/screenshots/world-arcade.webp)
+
+![Fort Crossfire](docs/screenshots/world-outpost.webp)
+
+![Grave Hollow](docs/screenshots/world-gravehollow.webp)
 
 ## What it is
 
 - Solo wave survival, online co-op survival for up to 4 players, or online deathmatch and team modes for up to 8 (peer-to-peer, no server).
-- Four maps span the rooftops of **Downtown**, the rooms of **The House**, the plaza in **Mexico** and the crossing and station in **Shibuya**.
-- R4-C, MP5, shotgun, sniper, pistol, LMG, combat knife. Grenades. Grapple, slide, wall jump and air dash.
+- Four worlds. **Continue City** is the gamer world: neon, pixels and pads that throw you to the roofs. **Fort Crossfire** is the war world: a hangar, trenches and a crashed plane. **Grave Hollow** is the horror world: a church, a manor and the dead. All three have crashed into **Downtown**, where rifts now join up places that were never next to each other.
+- Eleven characters, each with a power of their own (B, d-pad up, or the Power button), and the plain Operator with none.
+- R4-C, MP5, shotgun, sniper, pistol, LMG, sword. Grenades. Grapple, slide, wall jump and air dash.
 - Enemies lead their shots, take cover between bursts, fan out and dodge grenades.
 - Play with a mouse and keyboard, a controller or touch controls. Settings → Audio & motion saves your music, effects, ambience, camera motion and flash levels.
 - Graphics presets (Settings → Graphics, auto-picked for your device): Low keeps the flat low-poly look for phones; Medium, High and Ultra go realistic (self-made Blender textures, baked light, haze, light shafts on Ultra), each setting adjustable under Advanced.
 
 ## What to look for
 
-- Run through a window in The House or the Downtown stairwells. Enemies can break the glass too. The opening stays clear for everyone until the next run.
-- On Medium or higher, rain falls around Shibuya’s covered walkways, leaves drift past the porch at The House, paper blows across Downtown and confetti floats through Mexico. Wind picks up on boss waves. Activate the relay in Mexico to see the fountain surge and turn green.
+- Walk into one of Downtown’s rifts. You come out of its other end, facing its way and as fast as you went in.
+- Run through a window in the Downtown stairwells. Enemies can break the glass too. The opening stays clear for everyone until the next run.
+- On Medium or higher, pixels, ash and paper blow about, each world its own. Wind picks up on boss waves.
 - On Medium or higher, look for tinted goggles, patches and knee pads on the [third-person player and enemy models](docs/screenshots/operators.webp). Watch their posture change as they move.
 - Duck around a corner and nearby enemies will briefly search the last place they saw you. A companion who can still see you can pass along a fresh sighting. In co-op, enemies weigh visibility when choosing whom to follow.
 
@@ -42,7 +44,7 @@ A tactical survival shooter, allegedly. Runs in the browser, no install.
 - Choose Daily for a five-wave solo challenge. The map, events, enemy lineup and upgrade offers rotate at midnight UTC. Clear the boss to extract automatically. The top five scores are saved on this device.
 - In Training, turn around at spawn and enter the ring to start a timed movement circuit. Follow the rings back to spawn to save your best time on this device.
 
-Online rooms use protocol v5. Everyone should reload the game after updating.
+Online rooms use protocol v6. Everyone should reload the game after updating.
 
 ## Controls
 
@@ -55,7 +57,8 @@ Online rooms use protocol v5. Everyone should reload the game after updating.
 | Air dash | X, Alt or Shift again in the air | ○ / B in the air |
 | Grapple | Q or E | L1 / LB |
 | Katana slash | F | R1 / RB |
-| Grenade (hold to throw further) | G | R3 or d-pad up |
+| Grenade (hold to throw further) | G | R3 |
+| Your character’s power | B | d-pad up |
 | Reload / weapons | R / 1-6 or wheel | □ / △ |
 | Scoreboard / pause | Tab / Esc | View / Menu |
 

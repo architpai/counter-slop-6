@@ -59,6 +59,18 @@ export function concept(name: string): THREE.Material {
     glow.name = name; made.set(name, glow);
     return glow;
   }
+  if (key === 'teamglow' || key === 'teamhot') {
+    // Light in the team's colour: eyes, visors and flames; `teamhot` is its brightest, nearly white at the core.
+    const glow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xffffff });
+    glow.onBeforeCompile = shader => {
+      shader.uniforms.teamColor = TEAM;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 teamColor;')
+        .replace('#include <emissivemap_fragment>', `diffuseColor.rgb *= 0.08; { float facing = saturate( dot( normal, normalize( vViewPosition ) ) ); totalEmissiveRadiance = ${key === 'teamhot' ? '( pow( teamColor, vec3( 1.1 ) ) * 3.4 + 0.75 * pow( facing, 2.0 ) )' : '( pow( teamColor, vec3( 1.35 ) ) * 1.9 + 0.04 * pow( facing, 6.0 ) )'} * vColor.rgb; }`);
+    };
+    glow.customProgramCacheKey = () => key;
+    glow.name = name; made.set(name, glow);
+    return glow;
+  }
   const f = FINISH[key];
   if (!f) throw new Error(`no finish ${key}`);
   const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: f.rough, metalness: f.metal, clearcoat: f.coat ?? 0, clearcoatRoughness: 0.25 });

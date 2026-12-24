@@ -39,7 +39,7 @@ import { chromium } from 'playwright';
 const url = process.argv[2] ?? 'http://127.0.0.1:3000/';
 const out = process.argv[3] ?? '/tmp/cs6-combat';
 const presets = (process.env.CS6_PRESETS ?? 'low,medium,high,ultra').split(',');
-const maps = (process.env.CS6_MAPS ?? 'downtown,downtown-arena,house,mexico').split(',');
+const maps = (process.env.CS6_MAPS ?? 'downtown,downtown-arena,arcade,outpost,gravehollow').split(',');
 const [width, height] = (process.env.CS6_SIZE ?? '1440x900').split('x').map(Number);
 const dpr = Number(process.env.CS6_DPR ?? 2);
 const strict = process.env.CS6_STRICT === '1';

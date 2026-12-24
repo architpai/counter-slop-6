@@ -30,10 +30,11 @@ server.on('request', (req, res) => {
     return;
   }
   // The viewers come from where they are built: a build of the game empties `out/`.
-  const page = /^\/((?:enemy|player)-concepts)(?:\.html)?$/.exec(path);
+  const page = /^\/((?:enemy|player|ability)-concepts)(?:\.html)?$/.exec(path);
   if (page) {
     try {
-      const file = join(built, `${page[1]}.html`), size = statSync(file).size;
+      // The abilities' page is written by hand, not built.
+      const file = join(page[1] === 'ability-concepts' ? join(root, 'tools/characters/concepts') : built, `${page[1]}.html`), size = statSync(file).size;
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': size, 'cache-control': 'no-store' });
       createReadStream(file).pipe(res);
       return;

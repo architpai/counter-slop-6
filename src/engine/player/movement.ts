@@ -12,6 +12,7 @@ export interface MovementState {
   flatForward: Vector3;
   /** Unit wish direction in world space. A live vector. */
   wish: Vector3;
+  rootT: number;
   /** Normal of the wall last touched in the air. */
   wallNormal: Vector3;
   sprinting: boolean;
@@ -79,7 +80,8 @@ export function updateMovement(p: Player, dt: number): void {
   p.move.y = input.move.y;
   p.flatForward.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
   p.wish.copy(p.flatForward).multiplyScalar(p.move.y).addScaledVector(p.right, p.move.x);
-  const wishLen = Math.min(1, p.wish.length());
+  // Rooted (a snare, a beam charging): the feet do not answer.
+  const wishLen = p.rootT > 0 ? 0 : Math.min(1, p.wish.length());
   if (wishLen > 0.0001) p.wish.normalize();
   if (input.usingGamepad) {
     if (input.pressed('sprint')) p.sprintToggle = !p.sprintToggle;

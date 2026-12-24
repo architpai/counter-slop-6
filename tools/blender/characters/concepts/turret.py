@@ -10,6 +10,8 @@ from kit import B, E, R, Field, L, Model, ball, block, cable, cloth, fbm, hull, 
 from parts import S2, bx, lat, pan, side, spike, tub
 
 RIG = [('hips', None, (0, 0.0, 0)), ('torso', 'hips', (0, 0.86, 0)), ('head', 'torso', (0, 0.30, 0))]
+# The picked one stands on the game's own pivots; its gun turns where it is mounted (render/figure.ts `RIGS`).
+PLAYED = [('hips', None, (0, 0.86, 0)), ('torso', 'hips', (0, 0.04, 0)), ('head', 'torso', (0, 0.26, 0))]
 GIRTH = {'*': 0.1}
 
 
@@ -26,7 +28,7 @@ def _tripod(m, top, spread, colour, foot, r=0.022, turn=0.0, finish='steel', kne
 # ------------------------------------------------------------------ A: going live
 
 def a():
-    m = Model('turret-a', RIG, girth=GIRTH)
+    m = Model('turret-a', PLAYED, girth=GIRTH)
     black, grey, white, red, pink, cyan = 0x30343c, 0x5c636c, 0xf0f2f4, 0xff2a30, 0xff4fa8, 0x43d8ff
     for i, a_, b_, d in _tripod(m, 0.84, 0.52, black, red, 0.022): m.put(lat([(-0.02, 0.04), (0.01, 0.036), (0.02, 0.02), (0.02, 0)], tuple(b_), 'y', 14), 0x2a2c31, 'rubber', 'hips'); m.put(tub((0, 0.42, 0), tuple(a_ * 0.5 + b_ * 0.5), 0.0075, 8), grey, 'metal', 'hips')
     m.put(tub((0, 0.36, 0), (0, 0.88, 0), 0.02, 14), grey, 'metal', 'hips'); m.put(lat([(-0.05, 0.075), (0.03, 0.09), (0.045, 0.08), (0.045, 0)], (0, 0.84, 0), 'y', 24), black, 'polymer', 'hips')

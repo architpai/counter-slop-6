@@ -4,7 +4,7 @@ import type { Intersection, Object3D, Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
-  BOUNDS_MARGIN, FIST, GIB_BONES, HIT_LAYER, OPERATOR_GLB, OPERATOR_PROP_SCALE, PROP_HOLDS, OPERATOR_MANIFEST, OPERATOR_SETS, OperatorAssets, SHADOW_ATTRIBUTES, operatorDownloadBytes, operatorMapUrl, operatorWant,
+  BOUNDS_MARGIN, FIST, GIB_BONES, HIT_LAYER, OPERATOR_GLB, OPERATOR_PROP_SCALE, PROP_HOLDS, OPERATOR_MANIFEST, OPERATOR_SETS, OperatorAssets, SHADOW_ATTRIBUTES, shadowGeometry, operatorDownloadBytes, operatorMapUrl, operatorWant,
 } from '@/engine/render/operators';
 import { LOOPS, OperatorMotion, RUN_FULL, loopWeights } from '@/engine/render/operator-motion';
 import type { MotionInput } from '@/engine/render/operator-motion';
@@ -89,7 +89,7 @@ test('tier selection, URLs and the download budget', () => {
   expect(operatorWant(PRESET_VALUES.medium)).toEqual({ lod: 1, size: 512 });
   expect(operatorWant(PRESET_VALUES.high)).toEqual({ lod: 0, size: 1024 });
   expect(operatorWant(PRESET_VALUES.ultra)).toEqual({ lod: 0, size: 2048 });
-  expect(operatorMapUrl('kit', 1024, 'orm')).toBe('/characters/1024/kit-orm.ktx2');
+  expect(operatorMapUrl('finish', 1024, 'orm')).toBe('/characters/1024/finish-orm.ktx2');
   // Every character at Ultra: 15 MB at most (docs/VISUALS.md, R7).
   expect(operatorDownloadBytes(0, 2048)).toBeLessThan(15 * MB);
   expect(operatorDownloadBytes(1, 512)).toBeLessThan(operatorDownloadBytes(0, 1024));
@@ -136,8 +136,9 @@ test('every bone sits on its pivot, and every pivot the game moves has a bone', 
         const names = new Set(bones.map(b => b.name.replace(`${kind}__`, '')));
         // The pivots the flat model hangs its parts on, and the nodes the game moves by name.
         for (const part of TACTICAL_MODELS[kind]) expect(names.has(part), `${kind}: ${part}`).toBe(true);
-        for (const node of TACTICAL_NODES) if (figure.root.getObjectByName(node)) expect(names.has(node), `${kind}: ${node}`).toBe(true);
-        if (figure.parts.shoulderL && figure.parts.shoulderL !== figure.parts.upperL) expect(names.has('shoulderL'), kind).toBe(true);
+        // (`struck-` ones only say what a hit counts as.)
+        for (const node of TACTICAL_NODES) if (!node.startsWith('struck-') && figure.root.getObjectByName(node)) expect(names.has(node), `${kind}: ${node}`).toBe(true);
+        if ((TACTICAL_MODELS[kind] as readonly string[]).includes('upperL') && figure.parts.shoulderL !== figure.parts.upperL) expect(names.has('shoulderL'), kind).toBe(true);
         for (const bone of bones) {
           const name = bone.name.replace(`${kind}__`, '');
           const pivot = figure.parts[name as keyof Figure['parts']] ?? figure.root.getObjectByName(name);
@@ -375,12 +376,12 @@ test('an untinted enemy wears the shared twins, a flash its own copies and back;
     assets.frame(camera);
     const [one, two, medic, turret, flyer, player] = figures as [Figure, Figure, Figure, Figure, Figure, Figure];
     expect(materials(one, true)).toEqual(materials(two, true));
-    // A kind's twins rise in its meshes' order, as a figure's copies did: the turret has `kit` first, the medic last.
+    // A kind's twins rise in its meshes' order, as a figure's copies did.
     for (const figure of [medic, turret, flyer]) {
       const ids = materials(figure, true).map(material => material.id);
       expect(ids, figure.rig!.kind).toEqual([...ids].sort((x, y) => x - y));
     }
-    expect(meshes(turret, true).map(mesh => mesh.name)).toEqual(['operator kit', 'operator operator']);
+    expect(meshes(turret, true).map(mesh => mesh.name)).toEqual(['operator finish']);
     // The AO setting reaches the twins and the copies.
     assets.occlusion(0.25);
     one.setTint(HIT_TINT, 0xff4757);
@@ -511,91 +512,34 @@ test('worn operators cull by their kind\'s bounds, cast through a map-free depth
   }
 });
 
-test('a worn operator casts one draw per shadow cascade: its meshes merged as stored, in order, swapped in for the pass', async () => {
+test('every kind is one mesh, so one draw per shadow cascade; meshes of a kind with more would merge as stored', async () => {
   const assets = new OperatorAssets(loaders);
   useOperatorSource(assets);
-  const camera = new PerspectiveCamera();
   const stored = (attribute: BufferAttribute | InterleavedBufferAttribute) => (attribute instanceof InterleavedBufferAttribute ? attribute.data.array : attribute.array);
-  const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-    return true;
-  };
   try {
-    let shadows = 0, freed = 0;
     for (const lod of [0, 1] as const) {
       assets.want({ lod, size: lod === 1 ? 512 : 1024 });
       await stream(assets);
       for (const kind of KINDS) {
-        const template = assets.kind(kind)!, parts = template.meshes.map(({ geometry }) => geometry), shadow = template.shadow;
-        if (parts.length === 1) {
-          expect(shadow, kind).toBeNull();
-          continue;
-        }
-        expect(shadow, kind).not.toBeNull();
-        shadows++;
-        shadow!.addEventListener('dispose', () => { freed++; });
-        expect(Object.keys(shadow!.attributes).sort(), kind).toEqual([...SHADOW_ATTRIBUTES].sort());
-        for (const name of SHADOW_ATTRIBUTES) {
-          // Element for element as the glb stores them (quantised, the positions interleaved), one mesh after another.
-          const merged = shadow!.getAttribute(name), first = parts[0]!.getAttribute(name);
-          const expected = new (stored(first).constructor as new (n: number) => Int16Array)(stored(merged).length);
-          let at = 0;
-          for (const part of parts) {
-            expected.set(stored(part.getAttribute(name)), at);
-            at += stored(part.getAttribute(name)).length;
-          }
-          expect(at, `${kind} ${name}`).toBe(stored(merged).length);
-          expect(stored(merged).constructor, `${kind} ${name}`).toBe(stored(first).constructor);
-          expect(same(stored(merged), expected), `${kind} ${name}`).toBe(true);
-          expect([merged.itemSize, merged.normalized, merged instanceof InterleavedBufferAttribute], `${kind} ${name}`)
-            .toEqual([first.itemSize, first.normalized, first instanceof InterleavedBufferAttribute]);
-          if (merged instanceof InterleavedBufferAttribute && first instanceof InterleavedBufferAttribute) {
-            expect([merged.data.stride, merged.offset], `${kind} ${name}`).toEqual([first.data.stride, first.offset]);
-          }
-        }
-        // The triangles in mesh order, each mesh's corners past the vertices before it.
-        const corners: number[] = [];
-        let start = 0;
-        for (const part of parts) {
-          for (const corner of part.index!.array) corners.push(corner + start);
-          start += part.getAttribute('position').count;
-        }
-        expect(same(shadow!.index!.array, corners), kind).toBe(true);
+        expect(assets.kind(kind)!.meshes.length, kind).toBe(1);
+        expect(assets.kind(kind)!.shadow, kind).toBeNull();
       }
-      // A worn figure of two meshes draws its first on the merged geometry for the pass, the other not, then as before;
-      // one of one mesh, and one taken off, are left alone.
-      const heavy = figureOf('heavy'), grunt = figureOf('grunt'), gone = figureOf('medic');
-      try {
-        assets.frame(camera);
-        const skinned = (figure: Figure) => {
-          const meshes: SkinnedMesh[] = [];
-          figure.root.traverse(node => { if (node instanceof SkinnedMesh) meshes.push(node); });
-          return meshes;
-        };
-        const [body, kit] = skinned(heavy), [solo] = skinned(grunt), left = skinned(gone);
-        gone.dispose();
-        const holder: SkinnedMesh[] = [];
-        assets.template!.getObjectByName('heavy__body')!.traverse(node => { if (node instanceof SkinnedMesh) holder.push(node); });
-        const template = assets.kind('heavy')!;
-        expect(kit, 'two meshes').toBeDefined();
-        assets.shadowSwap(true);
-        expect([body!.geometry, kit!.castShadow, body!.castShadow]).toEqual([template.shadow, false, true]);
-        expect([holder[0]!.geometry, holder[1]!.castShadow], 'the warm-up draws it too').toEqual([template.shadow, false]);
-        expect([solo!.geometry, solo!.castShadow]).toEqual([assets.kind('grunt')!.meshes[0]!.geometry, true]);
-        expect([left[0]!.geometry, left[1]!.castShadow]).toEqual([assets.kind('medic')!.meshes[0]!.geometry, true]);
-        assets.shadowSwap(false);
-        expect([body!.geometry, kit!.castShadow]).toEqual([template.meshes[0]!.geometry, true]);
-        expect([holder[0]!.geometry, holder[1]!.castShadow]).toEqual([template.meshes[0]!.geometry, true]);
-      } finally {
-        heavy.dispose();
-        grunt.dispose();
+      // Two kinds' meshes stand in for one kind of two: they share the glb's quantised layout.
+      const pair = [assets.kind('grunt')!.meshes[0]!, assets.kind('medic')!.meshes[0]!], parts = pair.map(({ geometry }) => geometry);
+      const shadow = shadowGeometry({ ...assets.kind('grunt')!, meshes: pair })!;
+      expect(shadow).not.toBeNull();
+      expect(Object.keys(shadow.attributes).sort()).toEqual([...SHADOW_ATTRIBUTES].sort());
+      for (const name of SHADOW_ATTRIBUTES) {
+        const merged = shadow.getAttribute(name), first = parts[0]!.getAttribute(name);
+        const expected = parts.flatMap(part => Array.from(stored(part.getAttribute(name))));
+        expect(stored(merged).constructor, name).toBe(stored(first).constructor);
+        expect(Array.from(stored(merged)).every((value, k) => value === expected[k]) && stored(merged).length === expected.length, name).toBe(true);
+        expect([merged.itemSize, merged.normalized, merged instanceof InterleavedBufferAttribute], name).toEqual([first.itemSize, first.normalized, first instanceof InterleavedBufferAttribute]);
       }
+      const corners = [...parts[0]!.index!.array, ...Array.from(parts[1]!.index!.array, corner => corner + parts[0]!.getAttribute('position').count)];
+      expect(Array.from(shadow.index!.array).every((value, k) => value === corners[k]) && shadow.index!.count === corners.length).toBe(true);
+      shadow.dispose();
     }
-    // The LOD change and Low free them.
-    assets.want(null);
-    expect(freed).toBe(shadows);
-    expect(shadows).toBeGreaterThan(0);
   } finally {
     assets.clear();
     useOperatorSource(null, assets);
@@ -912,45 +856,32 @@ test('the clips follow what an enemy does: its shots, a reload after the burst, 
   } finally { enemies.clear(); }
 });
 
-test('every mask shows its paint from the front: eyes, cheeks and grin above the shell, facing out', async () => {
-  // Points of the flat look's mask design (tools/blender/characters/masks.py, its outlines in the flat mask's
-  // space): the eyes, the cheek marks, the grin's red corners and its dark cut. Seen straight on, each must show
-  // paint (or a kind's extra over it), never the bare shell: a decal sunk under the shell, or facing inwards
-  // (which the game culls), leaves the shell's white.
-  const EYES = [[-0.04, 1.705], [0.04, 1.705]] as const, Y0 = 1.535, HEIGHT = 0.275;
-  const low = [[-0.083, 0.152], [0.083, 0.152], [-0.09, 0.074], [0.09, 0.074], [0, 0.03], [-0.05, 0.045], [0.05, 0.045]] as const;
-  const ray = new Raycaster();
-  for (const lod of [0, 1] as const) {
-    const gltf = await loaders.model(OPERATOR_GLB[lod]);
-    gltf.scene.updateMatrixWorld(true);
+test('every enemy keeps its lit parts (eyes, lamps, painted faces) in both LODs, facing out', async () => {
+  // What reads at night: the surfaces with a glow (`fx`). Trimming must not lose them, nor turn them inwards (the game culls those).
+  const lit = async (lod: 0 | 1) => {
+    const gltf = await loaders.model(OPERATOR_GLB[lod]), out = new Map<string, number>();
     for (const kind of KINDS) {
       if (kind === 'player') continue;
-      const meshes: SkinnedMesh[] = [];
-      gltf.scene.getObjectByName(`${kind}__body`)!.traverse(node => { if (node instanceof SkinnedMesh) meshes.push(node); });
-      // The shell (its faint glow, masks.py MASK_GLOW) where it rests: its size gives the design's.
-      const shell = (mesh: SkinnedMesh, i: number) => Math.abs(mesh.geometry.getAttribute('_fx').getX(i) - 0.13) < 0.02;
-      const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity), v = new Vector3();
-      for (const mesh of meshes) {
-        for (let i = 0; i < mesh.geometry.getAttribute('position').count; i++) {
-          if (shell(mesh, i)) { mesh.getVertexPosition(i, v); min.min(v); max.max(v); }
+      let area = 0;
+      gltf.scene.getObjectByName(`${kind}__body`)!.traverse(node => {
+        if (!(node instanceof SkinnedMesh)) return;
+        const { index, attributes } = node.geometry, fx = attributes._fx!, [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+        for (let i = 0; i < index!.count; i += 3) {
+          if (fx.getX(index!.getX(i)) < 0.05) continue;
+          [a, b, c].forEach((v, k) => v.fromBufferAttribute(attributes.position!, index!.getX(i + k)));
+          n.fromBufferAttribute(attributes.normal!, index!.getX(i));
+          const cross = b.clone().sub(a).cross(c.clone().sub(a));
+          // Counted against it where the face looks away from its own shading.
+          area += cross.length() / 2 * (cross.dot(n) > 0 ? 1 : -1);
         }
-      }
-      const scale = (max.y - min.y) / HEIGHT, cx = (min.x + max.x) / 2, frozen = meshes.map(posed);
-      const points = [...EYES.map(([x, y]) => [x, y] as const), ...low.map(([x, y]) => [x * 0.7 * 1.08, Y0 + (y + 0.042) / 0.365 * HEIGHT] as const)];
-      for (const [x, y] of points) {
-        ray.set(new Vector3(cx + x * scale, min.y + (y - Y0) * scale, max.z + 1), new Vector3(0, 0, -1));
-        const hits: (Intersection & { mesh: SkinnedMesh })[] = [];
-        meshes.forEach((mesh, m) => {
-          const found: Intersection[] = [];
-          frozen[m]!.raycast(ray, found);
-          hits.push(...found.map(hit => ({ ...hit, mesh })));
-        });
-        hits.sort((a, b) => a.distance - b.distance);
-        const first = hits[0];
-        expect(first, `${kind} LOD${lod} (${x.toFixed(3)}, ${y.toFixed(3)})`).toBeDefined();
-        expect(shell(first!.mesh, first!.face!.a), `LOD${lod} ${kind}: bare shell at (${x.toFixed(3)}, ${y.toFixed(3)})`).toBe(false);
-      }
-      for (const still of frozen) still.geometry.dispose();
+      });
+      out.set(kind, area);
     }
+    return out;
+  };
+  const [full, light] = [await lit(0), await lit(1)];
+  for (const [kind, area] of full) {
+    expect(area, kind).toBeGreaterThan(0);
+    expect(light.get(kind)! / area, `${kind} LOD1`).toBeGreaterThan(0.6);
   }
 });

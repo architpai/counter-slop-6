@@ -1,6 +1,6 @@
 // A match's first seconds while the realistic look streams in (docs/VISUALS.md, R4 hitches).
 //   node tests/match-start.check.mjs URL
-// Environment: CS6_PRESET=ultra  CS6_MAP=house  CS6_START_MS=1000  CS6_RUNS=1  CS6_GL=metal|swiftshader
+// Environment: CS6_PRESET=ultra  CS6_MAP=gravehollow  CS6_START_MS=1000  CS6_RUNS=1  CS6_GL=metal|swiftshader
 //
 // A fresh page on the preset, Start clicked CS6_START_MS into the menu on a map other than the
 // menu's backdrop, so the level's sky, texture sets and bake, the first-person weapons and the
@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:3000/';
 const preset = process.env.CS6_PRESET ?? 'ultra';
-const map = process.env.CS6_MAP ?? 'house';
+const map = process.env.CS6_MAP ?? 'gravehollow';
 const startMs = Number(process.env.CS6_START_MS ?? 1000);
 const runs = Number(process.env.CS6_RUNS ?? 1);
 const gl = process.env.CS6_GL ?? (process.platform === 'darwin' ? 'metal' : 'swiftshader');
@@ -37,7 +37,7 @@ try {
     await page.waitForFunction(() => window.__game?.live === 1);
     const backdrop = await page.evaluate(({ preset, map }) => {
       const g = window.__game, renderer = g.ctx.renderer, render = renderer.render;
-      renderer.render = function (...args) { window.__renders?.push(performance.now()); return render.apply(this, args); };
+      renderer.render = function (...args) { if (window.__renders) { if (g.gs.state === 'play') window.__live ??= window.__renders.length; window.__renders.push(performance.now()); } return render.apply(this, args); };
       g.hud.onUiAction('gfxPreset', preset, new Event('click'));
       g.hud.onUiAction('pickMap', map, new Event('click'));
       return g.level.key;
@@ -45,7 +45,7 @@ try {
     assert.notEqual(backdrop, map, `the menu's backdrop is already ${map}: pick another CS6_MAP`);
     await page.waitForTimeout(startMs);
     await page.keyboard.down('KeyW');
-    const clickAt = await page.evaluate(() => { window.__renders = []; return performance.now(); });
+    const clickAt = await page.evaluate(() => { window.__renders = []; window.__live = undefined; return performance.now(); });
     await page.click('.screen-button[data-act="start"]');
     const result = await page.evaluate(({ clickAt, windowMs }) => new Promise(resolve => {
       const g = window.__game, r = g.ctx.renderer, landed = {};
@@ -59,12 +59,13 @@ try {
         if (now - clickAt < windowMs) { requestAnimationFrame(tick); return; }
         const renders = window.__renders;
         window.__renders = null;
-        // The Start click's own frame is the first gap; from the next one on, the match is running.
-        const gaps = renders.slice(1).map((at, i) => [renders[i] - clickAt, at - renders[i]]).slice(1);
+        // The Start click builds the map, so the gap up to the first frame of play is its own; from there on the match is
+        // running. A frame or two of the menu can be drawn between the click and its handler.
+        const from = window.__live ?? 1, gaps = renders.slice(1).map((at, i) => [renders[i] - clickAt, at - renders[i]]).slice(from);
         const worst = gaps.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]);
         const sorted = gaps.map(([, ms]) => ms).sort((a, b) => a - b);
         resolve({ level: g.level.key, state: g.gs.state, frames: renders.length, atStart, landed,
-          startFrameMs: Math.round(renders[1] - renders[0]), worstMs: Math.round(worst[1]), worstAtMs: Math.round(worst[0]),
+          startFrameMs: Math.round(renders[from] - (renders[from - 1] ?? clickAt)), worstMs: Math.round(worst[1]), worstAtMs: Math.round(worst[0]),
           p95Ms: +sorted[Math.floor((sorted.length - 1) * 0.95)].toFixed(1), over: gaps.filter(([, ms]) => ms > 50).map(([at, ms]) => [Math.round(at), Math.round(ms)]) });
       };
       requestAnimationFrame(tick);

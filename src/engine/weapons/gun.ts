@@ -644,9 +644,11 @@ export class Gun extends ViewModel<GunModel> implements Weapon {
     const { world, game, effects, audio } = this._ctx, s = this._stats;
     const enemies = this._ctx.enemies;
     const eye = this._ctx.camera.position;
-    const enemy = enemies?.raycast(eye, dir, 300) ?? null;
-    const wall = world.raycast(eye, dir, 300, seeThrough);
-    const remote = game.raycastPlayers(eye, dir, 300);
+    // A dome or a guard stops the shot before anything behind it.
+    const stop = game.barrier?.(eye, dir, 300, true) ?? null, reach = stop ?? 300;
+    const enemy = enemies?.raycast(eye, dir, reach) ?? null;
+    const wall = world.raycast(eye, dir, reach, seeThrough);
+    const remote = game.raycastPlayers(eye, dir, reach);
     const enemyDist = enemy ? enemy.dist : Infinity, wallDist = wall ? wall.dist : Infinity;
     let point: Vector3, hit = true;
     if (remote && remote.dist < enemyDist && remote.dist < wallDist) {
@@ -668,7 +670,8 @@ export class Gun extends ViewModel<GunModel> implements Weapon {
       if (rand() < 0.25) audio.ricochet(point);
       hit = false;
     } else {
-      point = eye.clone().addScaledVector(dir, 300);
+      point = eye.clone().addScaledVector(dir, reach);
+      if (stop !== null) effects.sparks(point, this._dir ? dir.clone().negate() : dir, TONE.ACCENT, 8, 6);
       hit = false;
     }
     effects.bulletTracer(this._muzzle, point, s.tracerThickness, 0.05);

@@ -332,7 +332,8 @@ function tintShader(shader: THREE.WebGLProgramParametersWithUniforms, own: Owned
  * The characters' material (V12): every part of `tactical.glb` wears flat
  * PBR factors (colour, roughness, metalness, a glow), so tactical.ts moves
  * them into vertex attributes (`color`, and `pbr`: roughness, metalness,
- * glow over `CHARACTER_GLOW`, and 1 on the player's mark) and a pivot's
+ * glow over `CHARACTER_GLOW`, and 1 on the player's mark, or a half where
+ * the mark only colours what is there: the playable characters') and a pivot's
  * parts draw as one mesh with this one program. Lit by the probe grid like
  * any moving thing, and tinted by its figure's hit (`ownMaterial`).
  */
@@ -365,7 +366,7 @@ function characterShader(this: THREE.Material, shader: THREE.WebGLProgramParamet
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPbr = pbr;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform vec3 markColor, nightRim;\nvarying vec4 vPbr;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, markColor, vPbr.w );')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vPbr.w > 0.75 ? markColor : vPbr.w > 0.25 ? diffuseColor.rgb * markColor : diffuseColor.rgb;')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vPbr.x;')
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vPbr.y;')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vPbr.z * ${CHARACTER_GLOW.toFixed(1)};\n${RIM_EMIT}`);
@@ -508,12 +509,17 @@ function operatorShader(this: THREE.Material, shader: THREE.WebGLProgramParamete
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform vec3 markColor, nightRim;\nvarying float vFx;')
     .replace('#include <color_fragment>', `#include <color_fragment>
-if ( vFx < -0.5 ) diffuseColor.rgb *= ( markColor + ( 1.0 - markColor ) * ( vFx > -0.8 ? ${TEAM_TINT.toFixed(2)} : 0.0 ) * vec3( 0.3, 1.0, 0.3 ) ) / max( vColor.rgb, vec3( 1e-3 ) );`)
+if ( vFx < -0.5 ) diffuseColor.rgb *= ( markColor + ( 1.0 - markColor ) * ( vFx > -0.8 ? ${TEAM_TINT.toFixed(2)} : 0.0 ) * vec3( 0.3, 1.0, 0.3 ) ) / max( vColor.rgb, vec3( 1e-3 ) );
+else if ( vFx < -0.05 ) diffuseColor.rgb *= vFx < -0.25 ? vec3( 0.08 ) : markColor + ( 1.0 - markColor ) * ( vFx < -0.15 ? 0.2 : 0.0 ) * vec3( 0.3, 1.0, 0.3 );`)
     // A faint glow (the mask's glaze, under half strength) is strongest where the surface faces the viewer and fades
     // towards its outline, so the moulded brow, nose and cheeks keep their form under it; a lamp glows evenly.
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float glaze = vFx < 0.5 ? mix( ${GLAZE_RIM.toFixed(2)}, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 2.0 ) ) : 1.0;
 totalEmissiveRadiance += diffuseColor.rgb * max( vFx, 0.0 ) * glaze * ${CHARACTER_GLOW.toFixed(1)};
+if ( vFx < -0.25 && vFx > -0.5 ) {
+  float facing = saturate( dot( normal, normalize( vViewPosition ) ) );
+  totalEmissiveRadiance += vColor.rgb * ${TEAM_LIGHT.toFixed(2)} * ( vFx < -0.35 ? pow( markColor, vec3( 1.1 ) ) * 3.4 + 0.75 * facing * facing : pow( markColor, vec3( 1.35 ) ) * 1.9 );
+}
 ${RIM_EMIT}`)
     // The readability fill: more of the ambient light, most in a room (where the probe grid's light, before its
     // floor, is a small share of the open sky's, and ambient is all a figure gets), least in the open, so the kit
@@ -539,6 +545,8 @@ function operatorKey(this: THREE.Material): string {
  * evenly towards white, red went to a grey pink.
  */
 const TEAM_TINT = 0.5;
+/** The team-coloured light on the playable characters (`operatorShader`: fx -0.3, and -0.4 at its hottest), over the viewer's they were picked in. */
+const TEAM_LIGHT = 1;
 /** The mask glaze's share at the mask's outline (`operatorShader`), 1 where it faces the viewer. */
 const GLAZE_RIM = 0.3;
 /**
@@ -1062,7 +1070,31 @@ export function weaponMaterial(name: string): { material: THREE.Material; set: s
   // The sword's blade, guard and grip draw its blood in this material (weapons/models.ts `makeRealSwordModel`):
   // patched from the start, so the template's compile links that program, not the sword's first draw in a match.
   if (name === 'sword') patchBladeBlood(material, true);
+  if (name === 'hands') {
+    material.onBeforeCompile = handsShader;
+    material.customProgramCacheKey = handsKey;
+  }
   return { material, set: tint !== undefined ? 'optics' : name };
+}
+
+/** The first-person hands' colours on the realistic tiers (render/hands.ts): `handPaint` 0 leaves the maps as they are. */
+export const HAND_PAINT = { handPaint: { value: 0 }, handGlove: { value: new THREE.Color() }, handSleeve: { value: new THREE.Color() } };
+/** A sleeve is the bluer cloth, a glove the grey: the share of blue over red that tells them apart, and each one's mean light (linear luma). */
+export const HAND_SPLIT = { from: 0.35, to: 0.5, glove: 0.034, sleeve: 0.052, most: 1.7 } as const;
+function handsShader(this: THREE.Material, shader: THREE.WebGLProgramParametersWithUniforms): void {
+  gridShader.call(this, shader);
+  Object.assign(shader.uniforms, HAND_PAINT);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float handPaint;\nuniform vec3 handGlove, handSleeve;')
+    // The map's own folds and wear stay, as shades of the character's colour.
+    .replace('#include <map_fragment>', `#include <map_fragment>
+if ( handPaint > 0.0 ) {
+  float sleeve = smoothstep( ${HAND_SPLIT.from.toFixed(2)}, ${HAND_SPLIT.to.toFixed(2)}, ( diffuseColor.b - diffuseColor.r ) / max( diffuseColor.b, 1e-3 ) );
+  diffuseColor.rgb = mix( handGlove, handSleeve, sleeve ) * min( dot( diffuseColor.rgb, ${LUMA_GLSL} ) / mix( ${HAND_SPLIT.glove.toFixed(3)}, ${HAND_SPLIT.sleeve.toFixed(3)}, sleeve ), ${HAND_SPLIT.most.toFixed(1)} );
+}`);
+}
+function handsKey(this: THREE.Material): string {
+  return `hands|${gridKey.call(this)}`;
 }
 
 /** The share of a weapon set's metalness an enemy's prop keeps (`weaponPropMaterial`). */

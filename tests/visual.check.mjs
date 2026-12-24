@@ -35,7 +35,7 @@ try {
     await page.getByRole('button', { name: 'play', exact: true }).click();
     await page.waitForFunction(() => {
       const images = [...document.querySelectorAll('.map-previews img')];
-      return images.length === 3 && images.every(img => img.complete && img.naturalWidth > 0);
+      return images.length === 4 && images.every(img => img.complete && img.naturalWidth > 0);
     });
     await fits();
     await shot(`menu-${width}`);
@@ -71,9 +71,16 @@ try {
     await shot('weapons-mobile');
     await page.setViewportSize({ width, height });
 
+    await page.getByRole('button', { name: 'character', exact: true }).click();
+    await page.locator('.character-card[data-value="paladin"]').click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('cs6_hero')), 'paladin');
+    assert.equal(await page.locator('.character-stage b').textContent(), 'The Paladin');
+    await fits();
+    await shot(`character-${width}`);
+
     await page.getByRole('button', { name: 'play', exact: true }).click();
-    await page.getByRole('button', { name: /THE HOUSE/ }).click();
-    assert.equal(await page.getByRole('button', { name: /THE HOUSE/ }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: /GRAVE HOLLOW/ }).click();
+    assert.equal(await page.getByRole('button', { name: /GRAVE HOLLOW/ }).getAttribute('aria-pressed'), 'true');
     // Freeze the scene through the existing debug surface for repeatable HUD bounds.
     await page.evaluate(() => {
       const g = window.__game;
@@ -82,7 +89,7 @@ try {
       g.hud.update(10); g.ctx.audio.music(false);
       g.hud.tip('hold <b>Q</b> to reel in · tap it again to let go mid-swing', 10);
     });
-    assert.equal(await page.evaluate(() => window.__game.level.key), 'house');
+    assert.equal(await page.evaluate(() => window.__game.level.key), 'gravehollow');
     await settle();
     const tip = await page.locator('.tip-line').boundingBox();
     // The tip sits low and centred now, between the corner clusters: what matters is that it
@@ -107,6 +114,11 @@ try {
     assert.equal(await page.evaluate(() => window.__game.player.weapons[0].scopeKind), 'holo');
     await fits();
     await shot(`pause-weapons-${width}`);
+    await page.getByRole('button', { name: 'character', exact: true }).click();
+    await page.locator('.character-card[data-value="eclipse"]').click();
+    assert.equal(await page.evaluate(() => window.__game.gs.state), 'pause');
+    await fits();
+    await shot(`pause-character-${width}`);
     await page.getByRole('button', { name: 'MAIN MENU', exact: true }).click();
     await page.getByRole('button', { name: /PLAY ONLINE/ }).click();
     await fits();

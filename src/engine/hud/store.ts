@@ -40,7 +40,7 @@ const count = (value: unknown): number => Math.max(0, Math.floor(number(value)))
 /** Every independently subscribable slice. One listener set per key. */
 export type HudKey =
   | 'upgrades' | 'evac' | 'relay' | 'ammo' | 'slots' | 'grenades' | 'health' | 'score' | 'wave' | 'modifier'
-  | 'timer' | 'weapon' | 'boss' | 'focus' | 'crosshair' | 'scope' | 'grapple'
+  | 'timer' | 'ability' | 'weapon' | 'boss' | 'focus' | 'crosshair' | 'scope' | 'grapple'
   | 'message' | 'tip' | 'killFeed' | 'damage' | 'hitmarker' | 'pvp' | 'board'
   | 'screen' | 'device' | 'mobile' | 'gameplay' | 'breath' | 'execMarks' | 'stragglers' | 'marks' | 'spectate' | 'fps' | 'qualityPrompt';
 
@@ -59,6 +59,8 @@ export interface ScoreState { score: number; combo: number }
 export interface WaveState { wave: number; left: number }
 export interface WeaponState { name: string; hint: string }
 export interface BossState { name: string | null }
+/** The character's ability; how full its ring is goes to CSS (`--ability`). */
+export interface AbilityState { name: string | null; ready: boolean; active: boolean; hint: string }
 export interface FocusState { show: boolean; ready: boolean; label: string }
 export interface CrosshairState { melee: boolean; ads: boolean }
 export interface ScopeState { shown: boolean; kind: ScopeKind }
@@ -86,6 +88,7 @@ export interface HudState {
   weapon: WeaponState;
   boss: BossState;
   focus: FocusState;
+  ability: AbilityState;
   crosshair: CrosshairState;
   scope: ScopeState;
   grapple: 0 | 1 | 2;
@@ -162,6 +165,7 @@ export class HudStore implements HudView {
   timer = '';
   weapon: WeaponState = { name: 'R4-C', hint: '' };
   boss: BossState = { name: null };
+  ability: AbilityState = { name: null, ready: false, active: false, hint: '' };
   focus: FocusState = { show: false, ready: false, label: 'MELEE' };
   crosshair: CrosshairState = { melee: false, ads: false };
   scope: ScopeState = { shown: false, kind: 'sniper' };
@@ -351,6 +355,14 @@ export class HudStore implements HudView {
     if (next === this.grenades) return;
     this.grenades = next;
     this.#emit('grenades');
+  }
+
+  setAbility(name: string | null, frac: number, active: boolean, hint: string): void {
+    this.#setVar('--ability', fraction(frac).toFixed(3));
+    const next: AbilityState = { name, ready: !active && frac >= 1, active: !!active, hint };
+    if (next.name === this.ability.name && next.ready === this.ability.ready && next.active === this.ability.active && next.hint === this.ability.hint) return;
+    this.ability = next;
+    this.#emit('ability');
   }
 
   /**

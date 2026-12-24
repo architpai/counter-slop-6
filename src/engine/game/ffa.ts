@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { angleLerp, choose, shuffle, round1, round2, clamp, lerp } from '../util';
 import { RemotePlayer, encodeState } from '../players';
+import { heroOf } from '../heroes';
+import { ABILITIES } from '../abilities';
+import { ABILITY_PVP, type AbilityEvent } from './abilities';
 import { validKey } from '../level/index';
 import { TONE, VIEW_MODEL_FOV } from '../render/index';
 import { GUN_STATS } from '../weapons/stats';
@@ -27,10 +30,12 @@ const PS_INTERVAL = 0.05;
 // Host trusts a `take` only within this radius of the sender's avatar. Generous
 // vs the 1.5 m local collect: remotes render ~80 ms behind. ponytail: shrink if stealable.
 const TAKE_RANGE = 4;
-const HOW: Record<string, string> = { r4c: 'R4-C', rifle: 'MP5', pistol: '.50 pistol', shotgun: 'shotgun', sniper: 'sniper', lmg: 'LMG', melee: 'sword', wave: 'air slash', grenade: 'grenade', deflect: 'their own bullet' };
+const HOW: Record<string, string> = { r4c: 'R4-C', rifle: 'MP5', pistol: '.50 pistol', shotgun: 'shotgun', sniper: 'sniper', lmg: 'LMG', melee: 'sword', wave: 'air slash', grenade: 'grenade', deflect: 'their own bullet',
+  ...Object.fromEntries(Object.entries(ABILITIES).map(([hero, { name }]) => [`ability:${hero}`, name])) };
 
 /** Most one `pdmg` packet may claim per source: a point-blank headshot with every pellet, and the gun's best bonus. */
 const PVP_CAP: Record<string, number> = { melee: SWORD_PVP_DAMAGE, wave: WAVE_PVP_DAMAGE, grenade: GRENADE_PVP_MAX };
+for (const [kind, most] of Object.entries(ABILITY_PVP)) PVP_CAP[kind] = most;
 for (const [kind, g] of Object.entries(GUN_STATS)) PVP_CAP[kind] = g.pvp[0] * g.pvp[1] * g.pellets * Math.max(g.airBonus, g.quickdraw?.[1] ?? 1);
 /** When each peer last reported its own death, so one body cannot be counted every frame. */
 const lastDeath = new Map<string, number>();
@@ -48,6 +53,8 @@ const cleanName = (v: unknown): string => (typeof v === 'string' ? v.trim().slic
 export interface FfaApi {
   selectMode(mode: OnlineMode): void;
   requestTeam(team: Team): void;
+  /** Tell the others who the player looks like now (`settings.hero`). */
+  sendLook(): void;
   onlineInfo(): OnlineInfo;
   dispose(): void;
   create(isPublic: boolean): Promise<void>;
@@ -172,6 +179,20 @@ export function createFFA(app: App): FfaApi {
     if (!net.isHost) net.send('teamreq', { team });
     else if (net.id) setTeam(net.id, team);
   }
+  /** Who a player looks like, as the host heard it: anything not on the list is the plain operator. */
+  function setLook(rid: string, hero: unknown): void {
+    const known = heroOf(hero);
+    if (known) lobby.heroes[rid] = known.id;
+    else delete lobby.heroes[rid];
+    ctx.remotes.get(rid)?.setHero(known?.id ?? null);
+  }
+  function sendLook(): void {
+    if (!net.active || !net.id) return;
+    setLook(net.id, app.settings.hero);
+    if (net.isHost) net.send('looks', lobby.heroes);
+    else net.send('look', { hero: app.settings.hero ?? '' });
+    if (gs.state === 'lobby') app.showScreen('lobby');
+  }
   const nameOf = (rid: string): string | undefined => scores.get(rid)?.name ?? lobby.players.get(rid) ?? ctx.remotes.get(rid)?.name;
 
   // ---- remotes
@@ -181,6 +202,7 @@ export function createFFA(app: App): FfaApi {
     else {
       const team = teamOf(rid);
       r.setTeam(isTeam(team) && teamMode() ? team + 1 : 0);
+      r.setHero(lobby.heroes[rid] ?? null);
     }
     // Co-op: an enemy on the host hurt or pushed this player; the host tells its owner.
     r.onKnock = (dir, amount) => { if (coop()) app.coop.push(rid, dir, amount); };
@@ -197,6 +219,7 @@ export function createFFA(app: App): FfaApi {
     if (net.isHost) releaseFlag(rid);
     if (gs.teamMatch) delete gs.teamMatch.dead[rid];
     if (lobby.teams) delete lobby.teams[rid];
+    delete lobby.heroes[rid];
     ready.delete(rid);
     ctx.remotes.get(rid)?.dispose();
     ctx.remotes.delete(rid); lobby.players.delete(rid); scores.delete(rid);
@@ -275,6 +298,7 @@ export function createFFA(app: App): FfaApi {
   const online = (status: string): void => { lobby.status = status; if (gs.state === 'start') app.showScreen('online'); };
   function enterLobby(isPublic: boolean): void {
     lobby.isPublic = isPublic; lobby.code = net.code; lobby.status = '';
+    sendLook();
     if (inMatch()) return;
     gs.state = 'lobby'; app.showScreen('lobby');
   }
@@ -324,7 +348,7 @@ export function createFFA(app: App): FfaApi {
     const name = cleanName(meta?.name);
     lobby.players.set(pid, name);
     if (teamMode()) lobby.teams = assignTeams([...lobby.players.keys()], lobby.teams);
-    addRemote(pid, name); applyTeams(); broadcastLobby();
+    addRemote(pid, name); applyTeams(); broadcastLobby(); net.send('looks', lobby.heroes);
     if (!inMatch()) return;
     if (!scores.has(pid)) scores.set(pid, { id: pid, name, kills: 0, deaths: 0 });
     const run = coop() ? app.coop.state : null;
@@ -356,7 +380,7 @@ export function createFFA(app: App): FfaApi {
     dispose();
     net.leave();
     for (const rid of [...ctx.remotes.keys()]) removeRemote(rid);
-    lobby.players.clear(); lobby.teams = {}; scores.clear(); showBoard(false);
+    lobby.players.clear(); lobby.teams = {}; lobby.heroes = {}; scores.clear(); showBoard(false);
     gs.teamMatch = null; app.coop.reset();
     if (gs.state !== 'start') {
       gs.state = 'start'; gs.mode = 'solo'; app.loadLevel(false); app.resetRun(); hud.setGameplayVisible(false);
@@ -577,7 +601,7 @@ export function createFFA(app: App): FfaApi {
     const cam = ctx.camera, p = ctx.player;
     // Through their eyes, this player's own gun stands in for theirs: the slot they hold, and their aim.
     const eyes = !!mate && firstPerson;
-    if (p) p.watched = eyes && mate?.kind ? { kind: mate.kind, aim: mate.aiming } : null;
+    if (p) p.watched = eyes && mate?.kind ? { kind: mate.kind, aim: mate.aiming, hero: mate.hero } : null;
     if (mate && eyes) {
       cam.position.copy(mate.eye);
       cam.lookAt(d1.copy(mate.eye).add(mate.forward));
@@ -861,6 +885,19 @@ export function createFFA(app: App): FfaApi {
     if (gs.state === 'lobby') app.showScreen('lobby');
   });
   net.on('teamreq', (d, from) => { if (obj(d)) setTeam(from, d.team); });
+  net.on('look', (d, from) => {
+    if (!net.isHost || !roster(from) || !obj(d)) return;
+    setLook(from, d.hero);
+    net.send('looks', lobby.heroes);
+    if (gs.state === 'lobby') app.showScreen('lobby');
+  });
+  net.on('looks', (d, from) => {
+    if (!fromHost(from) || !obj(d)) return;
+    lobby.heroes = {};
+    // The player's own pick is what they last chose, whatever the host has heard so far.
+    for (const rid of lobby.players.keys()) setLook(rid, rid === net.id ? app.settings.hero : d[rid]);
+    if (gs.state === 'lobby') app.showScreen('lobby');
+  });
   net.on('start', (d, from) => {
     if (!fromHost(from) || !obj(d) || (gs.state !== 'lobby' && gs.state !== 'start' && !d.late)) return;
     const selected = d.mode ?? 'ffa';
@@ -995,6 +1032,10 @@ export function createFFA(app: App): FfaApi {
     if (p === null) return;
     p.throwGrenade({ pos, vel });
   });
+  net.on('abil', (d, from) => {
+    if (!roster(from) || !activeCombat() || !obj(d) || !str(d.a, 24) || !int(d.s) || !triple(d.p) || !triple(d.d, 1.01)) return;
+    app.abilities.receive(from, d as unknown as AbilityEvent);
+  });
   net.on('mark', (d, from) => {
     if (!roster(from) || !squadmate(from) || !activeCombat() || !obj(d) || !triple(d.pos)) return;
     placeMark(marks, from, nameOf(from) ?? 'player', vec(d.pos), now());
@@ -1034,7 +1075,7 @@ export function createFFA(app: App): FfaApi {
 
   return {
     selectMode, requestTeam, onlineInfo, dispose,
-    create, join, quickPlay, hostStart, leave, lobbyScreen, broadcastLobby,
+    create, join, quickPlay, hostStart, leave, lobbyScreen, broadcastLobby, sendLook,
     localDeath, updateDying, updateOver, watchedFigure, update, refreshScoreHud, sendScores, endMatch, respawn, showBoard, boardRows,
     targets, canHurt, raycastPlayers, playersInArc, hitPlayer, cutRopes, onShot,
   };

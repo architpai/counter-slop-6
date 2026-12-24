@@ -25,7 +25,7 @@ const players = args.includes('--players'), page = players ? 'player' : 'enemy';
 mkdirSync(out, { recursive: true });
 
 if (!args.includes('--pack')) {
-  const only = args.includes('--only') ? ['--only', args[args.indexOf('--only') + 1]] : ['--only', players ? 'player' : 'enemies'];
+  const only = args.includes('--only') ? ['--only', args[args.indexOf('--only') + 1]] : ['--only', players ? 'player,hero' : 'enemies'];
   const run = spawnSync(process.env.BLENDER ?? 'blender', ['--background', '--factory-startup', '--python', join(root, 'tools/blender/characters/concepts/build.py'), '--', '--out', out, ...only],
     { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   const lines = `${run.stdout}${run.stderr}`.split('\n').filter(l => l && !l.startsWith('tar:') && !l.startsWith('Blender'));
@@ -58,7 +58,7 @@ for (const [set, tool, size] of maps) for (const map of ['albedo', 'normal', 'or
 }
 
 const meta = {};
-for (const id of players ? kinds.map(k => `player-${k}`) : kinds.flatMap(k => ['a', 'b', 'c'].map(v => `${k}-${v}`))) {
+for (const id of players ? kinds.flatMap(k => [`player-${k}`, ...Object.keys(concepts[k].versions).map(v => `hero-${k}${v}`)]) : kinds.flatMap(k => ['a', 'b', 'c'].map(v => `${k}-${v}`))) {
   const path = join(out, `${id}.glb`);
   if (!existsSync(path)) { console.log(`no ${id} yet`); continue; }
   const doc = await io.read(path);

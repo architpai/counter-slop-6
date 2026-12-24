@@ -12,9 +12,9 @@ import './mobile-controls.css';
 const labels: Record<TouchControl, string> = {
   look: 'Drag to look', move: 'Move. Push fully forward to sprint', fire: 'Fire. Hold and drag to aim',
   'fire-left': 'Left fire. Hold to fire', aim: 'Toggle scope', grapple: 'Grapple. Tap to hook or detach, hold to reel, drag to aim',
-  jump: 'Jump or launch from rope', slide: 'Hold to crouch or slide. Press in air to dash', reload: 'Reload', weapon: 'Switch to next weapon',
+  jump: 'Jump or launch from rope', slide: 'Hold to crouch or slide. Press in air to dash', reload: 'Reload', weapon: 'Switch to next weapon', ability: 'Your character’s ability',
 };
-const names: Record<string, string> = { fire: 'FIRE', 'fire-left': 'FIRE', aim: 'SCOPE', grapple: 'GRAPPLE', jump: 'JUMP', slide: 'SLIDE', reload: 'RELOAD' };
+const names: Record<string, string> = { fire: 'FIRE', 'fire-left': 'FIRE', aim: 'SCOPE', grapple: 'GRAPPLE', jump: 'JUMP', slide: 'SLIDE', reload: 'RELOAD', ability: 'POWER' };
 
 function Icon({ control }: { control: string }) {
   return <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -23,13 +23,14 @@ function Icon({ control }: { control: string }) {
       : control === 'grapple' ? <><path d="M16 3v17a7 7 0 0 0 14 0v-6l-5 5M16 7 8 15l-5-5 8-8M8 15 2 25" /></>
       : control === 'jump' ? <path d="m8 15 8-9 8 9M16 7v20M7 28h18" />
       : control === 'slide' ? <><circle cx="19" cy="6" r="3" /><path d="m16 12-7 4 9 3-5 8m3-15 5 6h7M4 28h24M2 22h6" /></>
+      : control === 'ability' ? <path d="M18 2 6 18h9l-2 12 13-17h-9z" />
       : <path d="M25 12a10 10 0 1 0 0 10M25 4v8h-8" />}
   </svg>;
 }
 
 export function MobileControls({ store, game }: { store: HudStore; game: GameHandle }) {
   const mobile = useHud(store, 'mobile'), screen = useHud(store, 'screen'), gameplay = useHud(store, 'gameplay');
-  const ammo = useHud(store, 'ammo'), weapon = useHud(store, 'weapon');
+  const ammo = useHud(store, 'ammo'), weapon = useHud(store, 'weapon'), ability = useHud(store, 'ability');
   const root = useRef<HTMLDivElement>(null), safe = useRef<HTMLDivElement>(null);
   const interruption = useRef<HTMLDialogElement>(null);
   const [layout, setLayout] = useState(loadTouchLayout);
@@ -96,7 +97,8 @@ export function MobileControls({ store, game }: { store: HudStore; game: GameHan
         const fit = fitControl(control, placement, bounds.width, bounds.height);
         const style: CSSProperties = { left: fit.x, top: fit.y, width: fit.width, height: fit.height, opacity: placement.opacity };
         return <button type="button" key={control} className={`touch-control touch-${control}`} style={style}
-          data-touch={control} hidden={!mobile.enabled || (control === 'fire-left' && !layout.secondFire)}
+          data-touch={control} hidden={!mobile.enabled || (control === 'fire-left' && !layout.secondFire) || (control === 'ability' && !ability.name)}
+          data-ready={control === 'ability' && ability.ready ? '' : undefined}
           aria-label={labels[control]} aria-pressed={control === 'aim' ? mobile.aiming : control === 'grapple' ? mobile.attached : undefined}
           {...handlers(control)} onClick={event => {
             if (event.detail !== 0 || !mobile.enabled) return;

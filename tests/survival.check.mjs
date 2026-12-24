@@ -12,7 +12,7 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(() => {
     localStorage.setItem('cs6_gfx', JSON.stringify({ v: 1, preset: 'low', custom: null, fpsCounter: false, auto: null }));
-    localStorage.setItem('cs6_map', 'shibuya');
+    localStorage.setItem('cs6_map', 'outpost');
     localStorage.setItem('cs6_music', '0');
   });
   await page.goto('http://127.0.0.1:' + server.address().port);
@@ -20,7 +20,7 @@ try {
   await page.locator('[data-act="start"]').click();
   await page.evaluate(() => {
     const g = window.__game;
-    // First eligible site is outside in the crossing, with room for a full jump.
+    // First eligible site is outside, with room for a full jump.
     const random = Math.random;
     try { Math.random = () => 0; g.jumpToWave(2); }
     finally { Math.random = random; }

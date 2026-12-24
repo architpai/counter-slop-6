@@ -14,7 +14,7 @@ export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const OUT = resolve(ROOT, 'out');
 export const PORT = Number(process.env.PERF_PORT ?? 4173);
 export const URL_BASE = `http://127.0.0.1:${PORT}/`;
-export const MAPS = ['downtown', 'house', 'mexico', 'shibuya', 'training'];
+export const MAPS = ['downtown', 'arcade', 'outpost', 'gravehollow', 'training'];
 export const PRESETS = ['low', 'medium', 'high', 'ultra'];
 export const VIEWPORT = { width: 1920, height: 1080 };
 /**
@@ -43,6 +43,9 @@ export const LOADOUT = 'r4c,pistol,sword';
  */
 export const WAYPOINTS = {
   downtown: [[0, 0, 42], [6, 0, 36], [50.8, 0, 0], [0, 0, -50.8], [-50.8, 0, 0], [0, 0, 10], [-6, 0, 36]],
+  arcade: [[0, 0, 41], [-14, 0, 20], [-46, 0, 24], [-16, 0, -22], [0, 0, -24], [16, 0, -22], [14, 0, 24]],
+  outpost: [[0, 0, 41], [-10, 0, 20], [-46, 0, 0], [-10, 0, -24], [12, 0, -22], [46, 0, 0], [12, 0, 24]],
+  gravehollow: [[0, 0, 41], [-14, 0, 24], [-46, 0, 20], [-14, 0, -22], [12, 0, -26], [14, 0, 0], [14, 0, 26]],
   house: [[0, 0, 21], [0, 0, 33.8], [18.2, 0, 26], [24.7, 0, -5.2], [0, 0, -35.1], [-18.2, 0, 18.2], [-2.6, 0, 5.85]],
   mexico: [[0, 0, 16], [23, 0.15, 23], [22, 0.15, 6.5], [20, 0.15, -14], [0, 0, -36], [-20, 0.15, 0], [-23, 0.15, 23]],
   shibuya: [[-4, 0.15, 19], [-12, 0, 10], [-29, 0, -32], [-10, 0, -38], [14, 0, -4], [16, 0.15, 36]],

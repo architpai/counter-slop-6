@@ -6,7 +6,7 @@ import type { OnlineMode } from './game/team-rules';
 import { COOP, playerCap, validCoopState } from './game/coop-rules';
 
 export const NET = Object.freeze({
-  PREFIX_LIVE: 'shooter-rebuild-v5-', PREFIX_DEV: 'shooter-rebuild-dev-v5-',
+  PREFIX_LIVE: 'shooter-rebuild-v6-', PREFIX_DEV: 'shooter-rebuild-dev-v6-',
   PUBLIC_SLOTS: 8, CODE_LEN: 5, CODE_ALPHABET: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
   CODE_RETRIES: 3, MAX_PLAYERS: 8, SIGNAL_TIMEOUT: 12000, JOIN_TIMEOUT: 14000,
   QUICK_TIMEOUT: 11000, REFUSE_CLOSE_DELAY: 400, SILENT_TIMEOUT: 9000,
@@ -23,11 +23,11 @@ interface Welcome { hostId: string; code: string; isPublic: boolean }
 /** One lobby a knock is racing. */
 interface Attempt { conn: DataConnection; id: string; code: string; failed: boolean; welcome: Welcome | null }
 
-const HOST = new Set(['lobby', 'leave', 'start', 'end', 'backtolobby', 'score', 'pickup', 'taken', 'refused', 'teamstate', 'coop',
+const HOST = new Set(['lobby', 'leave', 'start', 'end', 'backtolobby', 'score', 'pickup', 'taken', 'refused', 'teamstate', 'coop', 'looks',
   'espawn', 'esnap', 'ekill', 'eproj', 'edmg', 'eaim', 'ehaz']);
-const REQUEST = new Set(['take', 'teamreq', 'cpts', 'ehit', 'eyank']);
+const REQUEST = new Set(['take', 'teamreq', 'look', 'cpts', 'ehit', 'eyank']);
 const ADDRESSED = new Set(['pdmg', 'headshot', 'parry', 'cut']);
-const BROADCAST = new Set(['ps', 'shots', 'pdead', 'nade', 'brk', 'mark']);
+const BROADCAST = new Set(['ps', 'shots', 'abil', 'pdead', 'nade', 'brk', 'mark']);
 const TYPES = new Set(['welcome', ...HOST, ...REQUEST, ...ADDRESSED, ...BROADCAST]);
 /** Who may send what, for checks that route messages without a peer connection. */
 export const ROUTES = { HOST, REQUEST, ADDRESSED, BROADCAST } as const;
@@ -73,6 +73,11 @@ function validPayload(type: string, d: unknown): boolean {
     case 'leave': return fields(d, ['id']) && peerId(d.id);
     case 'backtolobby': return empty(d);
     case 'teamreq': return fields(d, ['team']) && isTeam(d.team);
+    // Who each player looks like, by character id ('' for the plain operator); an unknown one is worn as the plain operator.
+    case 'look': return fields(d, ['hero']) && text(d.hero, 24);
+    case 'looks': return object(d) && Object.keys(d).length <= NET.MAX_PLAYERS && Object.entries(d).every(([id, hero]) => peerId(id) && text(hero, 24));
+    // A character's ability (game/abilities.ts): whose, its first press or a later one, where and which way.
+    case 'abil': return fields(d, ['a', 's', 'p', 'd']) && text(d.a, 24, 1) && integer(d.s) && d.s <= 9 && vector(d.p) && vector(d.d, 1.01);
     case 'cut': return fields(d, [], ['round']) && optional(d, 'round', integer);
     case 'start': return fields(d, [], ['spawns', 'spawn', 'map', 'late', 'broken', 'mode', 'teams', 'teamState', 'coop']) &&
       optional(d, 'coop', validCoopState) && optional(d, 'mode', isOnlineMode) && optional(d, 'teams', validTeams) && optional(d, 'teamState', validTeamMatch) &&
@@ -104,7 +109,7 @@ function validPayload(type: string, d: unknown): boolean {
     case 'score': return rows(d, true);
     case 'ps': return fields(d, ['round', 'state']) ? integer(d.round) && array(d.state) && validPayload('ps', d.state) : array(d) && [8, 11, 14].includes(d.length) &&
       d.slice(0, 3).every(n => bounded(n)) && finite(d[3]) && bounded(d[4], 1.6) &&
-      Number.isSafeInteger(d[5]) && integer(d[6]) && d[6] <= 1023 && integer(d[7]) && d[7] <= 120 &&
+      Number.isSafeInteger(d[5]) && integer(d[6]) && d[6] <= 2047 && integer(d[7]) && d[7] <= 120 &&
       d.slice(8).every(n => bounded(n));
     case 'shots': return fields(d, ['k', 'e']) && text(d.k, 32) && array(d.e) &&
       d.e.length > 0 && d.e.length <= 90 && d.e.length % 3 === 0 && d.e.every(n => bounded(n));

@@ -140,7 +140,7 @@ test('the shadow pass skips what a worn operator cannot cast, and draws the same
   for (const lod of [0, 1] as const) {
     await wear(assets, lod);
     // Each kind alone: its pivots and its bones hidden, and the visits that saves per cascade (at 7c00ea2, both LODs:
-    // 67 on most humanoids, 70-72 on the shield carriers and two bosses, 53-61 on the blobs, 22-30 on the flyers).
+    // 67 on most humanoids, 70-72 on the shield carriers and two bosses, 53-61 on the blobs, 22-30 on the flyers; the redesigned flyers have a bone or two less: 19 and up).
     for (const kind of KINDS) {
       const scene = new THREE.Scene(), figure = figureOf(kind);
       scene.add(figure.root);
@@ -151,7 +151,7 @@ test('the shadow pass skips what a worn operator cannot cast, and draws the same
         expect(hidden[0], kind).toBe(figure.parts.hips ?? figure.parts.torso);
         expect(hidden.slice(1).every(node => (node as THREE.Bone).isBone && node.parent === figure.rig!.armature), kind).toBe(true);
         expect(hidden.length, kind).toBeGreaterThan(1);
-        expect(visits, kind).toBeGreaterThan(20);
+        expect(visits, kind).toBeGreaterThan(18);
       } finally { figure.dispose(); }
     }
   }

@@ -20,10 +20,11 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 KINDS = ('grunt', 'rusher', 'heavy', 'sniper', 'bomber', 'shield', 'flyer', 'medic', 'breacher', 'carrier', 'turret', 'packleader', 'smoker',
-         'rubberbander', 'sapper', 'parry', 'boss', 'hitbox', 'lagspike', 'aimbot', 'ragequit', 'moderator', 'player')
+         'rubberbander', 'sapper', 'parry', 'boss', 'hitbox', 'lagspike', 'aimbot', 'ragequit', 'moderator', 'player', 'hero')
 JOBS = 8
 # The playable characters (player.py); every other kind has versions a, b and c.
-PLAYERS = ('operator', 'streamer', 'nan', 'office', 'runner', 'punk', 'cowboy', 'engineer', 'chef', 'bot')
+HEROES = tuple(f'{h}{v}' for h in ('respawned', 'protagonist', 'vanguard', 'finalboss', 'playerone') for v in 'ABCD')
+PLAYERS = ('protagonist', 'playerone', 'speedrunner', 'vanguard', 'ronin', 'lastrecruit', 'ace', 'hunter', 'respawned', 'finalboss')
 
 
 def main():
@@ -39,8 +40,8 @@ def main():
             json.dump(meta, f)
         return
     only = argv[argv.index('--only') + 1].split(',') if '--only' in argv else list(KINDS)
-    idents = [f'{k}-{v}' for k in KINDS for v in (PLAYERS if k == 'player' else 'abc')
-              if (k in only or 'enemies' in only and k != 'player' or f'{k}-{v}' in only) and os.path.exists(os.path.join(HERE, f'{k}.py'))]
+    idents = [f'{k}-{v}' for k in KINDS for v in ({'player': PLAYERS, 'hero': HEROES}.get(k, 'abc'))
+              if (k in only or 'enemies' in only and k not in ('player', 'hero') or f'{k}-{v}' in only) and os.path.exists(os.path.join(HERE, f'{k}.py'))]
 
     def run(ident):
         t = time.time()

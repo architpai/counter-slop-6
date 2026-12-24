@@ -10,7 +10,7 @@ export type Action =
   | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'crouch' | 'reload'
   | 'grapple' | 'melee' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'slot5' | 'slot6' | 'pause'
   | 'confirm' | 'grenade' | 'dash' | 'music' | 'talk' | 'score' | 'fire' | 'aim'
-  | 'nextWeapon' | 'prevWeapon' | 'mark';
+  | 'nextWeapon' | 'prevWeapon' | 'mark' | 'ability';
 
 const KEYS: Record<string, Action> = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
@@ -20,12 +20,12 @@ const KEYS: Record<string, Action> = {
   KeyQ: 'grapple', KeyE: 'grapple', KeyF: 'melee', KeyV: 'melee',
   Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5', Digit6: 'slot6',
   Escape: 'pause', KeyP: 'pause', Enter: 'confirm', KeyG: 'grenade',
-  KeyX: 'dash', AltLeft: 'dash', KeyM: 'music', KeyT: 'talk', Tab: 'score', KeyZ: 'mark',
+  KeyX: 'dash', AltLeft: 'dash', KeyM: 'music', KeyT: 'talk', Tab: 'score', KeyZ: 'mark', KeyB: 'ability',
 };
 const MOUSE: readonly Action[] = ['fire', 'grapple', 'aim', 'grapple', 'melee'];
 const PAD: readonly (Action | null)[] = [
   'jump', 'crouch', 'reload', 'nextWeapon', 'grapple', 'melee', 'aim', 'fire',
-  'score', 'pause', 'sprint', 'grenade', 'grenade', 'mark', 'prevWeapon',
+  'score', 'pause', 'sprint', 'grenade', 'ability', 'mark', 'prevWeapon',
   'nextWeapon', null, 'confirm',
 ];
 const PREVENT: ReadonlySet<string> = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'AltLeft']);
@@ -356,7 +356,8 @@ export class Input {
 
   extractPressed(): boolean {
     if (this.usingGamepad && !this.#pad?.buttons[12]?.pressed) return false;
-    const key = this.usingGamepad ? 'grenade' : 'slot4';
+    // D-pad up is also the ability's: while there is a run to leave, it leaves it.
+    const key = this.usingGamepad ? 'ability' : 'slot4';
     if (!this.pressed(key)) return false;
     this.#reserved.add(key);
     this.consume(key);

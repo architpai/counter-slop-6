@@ -34,15 +34,21 @@ needs the maps of the last `npm run operators` and `npm run weapons` in their `.
 
 ## The playable characters
 
-`player.py` has the ten, `people.py` their faces, hair and clothes, `players.json` the words, `player-viewer.ts` the page
-(`player-concepts.html`), `player-shots.mjs` pictures for checking them.
+`player.py` has the ten, `people.py` their clothes and bands, `players.json` the words, `player-viewer.ts` the page
+(`player-concepts.html`), `player-shots.mjs` pictures for checking them. They are main characters from the enemies' three
+worlds (gamer, military, horror), each a rival to a picked enemy, and none shows a face. (A first ten, everyday people with
+faces, was turned down: git history, commit b74d123.)
 
-- One skeleton (`humanoid_bones(1.0)`), one height and one hit area for all: a body stays within about 5 cm of today's player,
-  up to 10 cm where the Nan's skirt and the Chef's apron hang. Hats and hair go further and must not count as a hit.
-- `TEAM` pieces (finishes `team`, `teamlight`) are painted white and take the team's tone, as `player-mark` does in the game.
-  Each character has them on both arms, front and back.
-- Nothing needs animation of its own. The page poses them with the numbers of `players.ts` `_pose`.
-- Still to do for a chosen one: trimming (31,000 to 62,000 triangles; today's is 23,000), a baked texture set, a Low model,
-  its own first-person hands and legs, a place to pick it, and the choice sent to the other players.
+- Second round: the five the user picked (Respawned, Protagonist, Vanguard, Final Boss, Player One), each refined (`A`) and in
+  three variations (`B`, `C`, `D`): `hero.py`, built with `forge.py` (clean two-sided cloth and plates, layered flames, `teamhot`
+  for the brightest light), files `hero-<name><letter>.glb`. The page now shows these five beside their first versions.
+- One skeleton (`humanoid_bones(1.0)`), one height and one hit area for all: today's flat player model. Armour, coat skirts,
+  capes, horns and hats go past it (up to 14 cm at a coat's hem, 13 cm at the Final Boss's shoulder spikes) and are only drawn.
+- `TEAM` pieces (finishes `team`, `teamlight`) are painted white and take the team's tone, as `player-mark` does in the game;
+  `teamglow` is light in it (eyes, visors, flames, cracks). Each character has them on both arms, front and back.
+- Capes, scarves, flames, fans and the skull's jaw ride extra bones (`sway*`, `spin*`, `jaw`), moved by name in the page.
+- The user's eleven picks (`players.json` `picked`) are in the game: `npm run heroes` (../README.md) trims them, and
+  `player-portraits.mjs` makes the menu's pictures of them from this page. Hands of their own are still to do: in first person
+  they wear the player's glove and sleeve in their colours.
 
 `serve.mjs` writes what gets picked on either page to `tools/characters/.build/concepts/picks.jsonl`.

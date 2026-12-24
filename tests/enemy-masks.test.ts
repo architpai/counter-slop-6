@@ -5,14 +5,13 @@ import { TYPES } from '@/engine/enemies/types';
 import { makeFigure, makeWeaponProp } from '@/engine/render/figure';
 import { WEAPON_KINDS } from '@/engine/weapons/stats';
 
-test('every enemy has a distinct clown mask without changing its hit anchors', () => {
+test('every enemy has a face of its own without changing its hit anchors', () => {
   const signatures = new Set<string>();
   for (const stats of Object.values(TYPES)) {
     const { figure, hits } = makeModel(stats);
     try {
-      // The mask is merged into the part it rides (V12: the head, or a machine's body); the asset
-      // loader has checked every kind's `clown-mask-<kind>` is in the file. Compare the baked
-      // vertices and their colours, which hold each mask's shape and paint.
+      // The face is merged into the part it rides (the head, or a machine's body). Compare the baked
+      // vertices and their colours, which hold each design's shape and paint.
       const face = figure.parts.head?.getObjectByName(figure.parts.head === figure.parts.torso ? 'torso-surface' : 'head-surface');
       expect(face, stats.key).toBeDefined();
       const meshes: unknown[] = [];

@@ -1,15 +1,15 @@
 // Role readability at range (docs/VISUALS.md, V3 and R7): every humanoid role in a row at 30 m, and the
-// masks at 60 m, on Training's open floor in full sun, per preset.
+// faces at 60 m, on Training's open floor in full sun, per preset.
 //   node tests/roles.shots.mjs URL OUTDIR
 // Environment: CS6_PRESETS=medium,high,ultra  CS6_GL=metal|swiftshader
 //
 // For each role at 30 m: its colour signature, the mean sRGB colour of a 2 x 3 grid over its figure
 // (head and shoulders, chest, legs), from a synchronous render; the summary gives each role's nearest
-// other role and their distance (sRGB, 0-441), so two roles that read alike show. For the masks at 60 m:
-// the mask's luma against the helmet or hood and the floor round it. Screenshots of both rows.
+// other role and their distance (sRGB, 0-441), so two roles that read alike show. At 60 m: how far
+// the part of a figure that shows most (its face, or a cell of the same grid) is from what is behind it, by colour. Screenshots of both rows.
 // The figures stand still and face the camera (spawned once the operators (R7) are in, so they wear them).
-// The run fails if two roles read alike (`READABLE.role`) or a mask does not stand out from the floor
-// (`READABLE.mask`); the flat look (fe14d35) had its nearest pairs 3-22 apart.
+// The run fails if two roles read alike (`READABLE.role`) or a figure does not stand out from what is behind it
+// (`READABLE.figure`; it was the white masks' luma until the redesign, whose faces are not all white); the flat look (fe14d35) had its nearest pairs 3-22 apart.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -18,8 +18,8 @@ const url = process.argv[2] ?? 'http://127.0.0.1:3000/';
 const out = process.argv[3] ?? '/tmp/cs6-roles';
 const presets = (process.env.CS6_PRESETS ?? 'medium,high,ultra').split(',');
 const gl = process.env.CS6_GL ?? (process.platform === 'darwin' ? 'metal' : 'swiftshader');
-/** The nearest two roles' signatures at least this far apart at 30 m, and each mask this much over the floor at 60 m (sRGB). */
-const READABLE = { role: 22, mask: 90 };
+/** The nearest two roles' signatures at least this far apart at 30 m, and each figure's plainest part this far from its background at 60 m (sRGB). */
+const READABLE = { role: 22, figure: 45 };
 const ROLES = ['grunt', 'rusher', 'heavy', 'sniper', 'shield', 'medic', 'breacher', 'packleader', 'smoker', 'rubberbander', 'sapper', 'parry'];
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ args: gl === 'metal' ? ['--use-gl=angle', '--use-angle=metal', '--ignore-gpu-blocklist'] : ['--use-gl=angle', `--use-angle=${gl}`] });
@@ -50,7 +50,7 @@ try {
       return !r.skyPending && !r.texturesPending && !r.bakePending && !r.bakeFading && !r.weaponsPending && !(r.operatorsPending ?? false) && !(r.propsPending ?? false);
     }, null, { timeout: 60_000 });
     const row = {};
-    for (const [name, kinds, range] of [['roles', ROLES, 30], ['masks', ['grunt', 'medic', 'sniper', 'heavy', 'smoker', 'parry'], 60]]) {
+    for (const [name, kinds, range] of [['roles', ROLES, 30], ['masks', ROLES, 60]]) {
       // Stand them in a row facing the camera, far from the dummies' lanes (the camera looks back at the spawn).
       await page.evaluate(({ kinds, range }) => {
         const g = window.__game, V = g.player.body.pos.constructor;
@@ -98,8 +98,9 @@ try {
           const face = g.enemies.eye(e).add(new V(0, 0, 0.12)).project(camera);
           const mask = luma(read(face, Math.max(0, Math.round(tall / 30))));
           const hood = luma(read(g.enemies.eye(e).add(new V(0, 0.14 * s, 0)).project(camera), Math.max(0, Math.round(tall / 40))));
-          const floor = luma(read(base.clone().add(new V(0.7 * s, 1.5 * s, 0)).project(camera), Math.max(1, Math.round(tall / 10))));
-          return { kind: e.type, grid: grid.map(c => c.map(v => Math.round(v))), mask: +mask.toFixed(1), hood: +hood.toFixed(1), background: +floor.toFixed(1),
+          const behind = read(base.clone().add(new V(1.3 * s, 1.2 * s, 0)).project(camera), Math.max(1, Math.round(tall / 10))), floor = luma(behind);
+          const seen = [...grid, read(face, Math.max(0, Math.round(tall / 30)))].reduce((best, c) => Math.max(best, Math.hypot(c[0] - behind[0], c[1] - behind[1], c[2] - behind[2])), 0);
+          return { kind: e.type, grid: grid.map(c => c.map(v => Math.round(v))), seen: +seen.toFixed(1), mask: +mask.toFixed(1), hood: +hood.toFixed(1), background: +floor.toFixed(1),
             maskVsBackground: +Math.abs(mask - floor).toFixed(1), maskVsHeadgear: +Math.abs(mask - hood).toFixed(1) };
         });
       });
@@ -117,7 +118,7 @@ try {
     }
     summary.presets[preset] = row;
     console.log(preset, 'roles at 30 m, nearest:', roles.map(r => `${r.kind}~${r.nearest.kind} ${r.nearest.distance}`).join(', '));
-    console.log(preset, 'masks at 60 m:', row.masks.map(m => `${m.kind} mask ${m.mask} vs bg ${m.background} / headgear ${m.hood}`).join(', '));
+    console.log(preset, 'figures at 60 m:', row.masks.map(m => `${m.kind} ${m.seen}`).join(', '));
   }
   summary.errors = errors;
   await writeFile(`${out}/summary.json`, JSON.stringify(summary, null, 1));
@@ -125,9 +126,9 @@ try {
   const unreadable = [];
   for (const [preset, row] of Object.entries(summary.presets)) {
     for (const r of row.roles) if (r.nearest.distance < READABLE.role) unreadable.push(`${preset}: ${r.kind} ~ ${r.nearest.kind} ${r.nearest.distance}`);
-    for (const m of row.masks) if (m.maskVsBackground < READABLE.mask) unreadable.push(`${preset}: ${m.kind}'s mask ${m.maskVsBackground} over the floor`);
+    for (const m of row.masks) if (m.seen < READABLE.figure) unreadable.push(`${preset}: ${m.kind} ${m.seen} from its background`);
   }
-  assert.deepEqual(unreadable, [], 'roles tell apart at 30 m and masks read at 60 m');
+  assert.deepEqual(unreadable, [], 'roles tell apart at 30 m and figures read at 60 m');
 } finally {
   await browser.close();
 }

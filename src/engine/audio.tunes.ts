@@ -10,6 +10,9 @@ export const TUNES = {
   downtown: { bpm: 156, stepsPerBar: 16, bars: 56, steps: 896 },
   mexico: { bpm: 150, stepsPerBar: 12, bars: 16, steps: 192 },
   shibuya: { bpm: 144, stepsPerBar: 16, bars: 40, steps: 640 },
+  arcade: { bpm: 168, stepsPerBar: 16, bars: 16, steps: 256 },
+  outpost: { bpm: 126, stepsPerBar: 16, bars: 16, steps: 256 },
+  gravehollow: { bpm: 138, stepsPerBar: 12, bars: 16, steps: 192 },
 } satisfies Record<string, Tune>;
 
 export type TuneKey = keyof typeof TUNES;
@@ -240,6 +243,37 @@ function thirdBelow(note: number): number {
   return harmony;
 }
 
+/** The three worlds: a chip tune in A minor, a march in D minor and a graveyard waltz in A harmonic minor. */
+const worldChords: Record<string, Chord> = { Am: [69, 3], F: [65, 4], C: [60, 4], G: [67, 4], Em: [64, 3], Dm: [62, 3], Bb: [70, 4], Gm: [67, 3], A: [69, 4], E: [64, 4] };
+const worldProgression = (names: string): Chord[] => names.split(' ').map((name) => chordOf(worldChords, name));
+const WORLD_TUNES = {
+  arcade: {
+    chords: worldProgression('Am F C G Am F G C F G Em Am F G Am Am'),
+    melody: bars([
+      '69:2 72:2 76:2 81:4 79:2 76:4', '77:2 76:2 72:4 69:2 72:2 77:4', '79:3 76:3 72:2 67:2 72:2 76:4', '74:3 71:3 67:2 71:2 74:2 79:4',
+      '81:4 84:2 81:2 79:2 76:2 72:4', '77:2 81:2 84:4 81:2 77:2 72:4', '83:3 79:3 74:2 71:2 74:2 79:4', '84:6 -:2 76:2 79:2 84:4',
+      '81:1 -:1 81:1 -:1 77:2 72:2 77:4 81:4', '83:1 -:1 83:1 -:1 79:2 74:2 79:4 83:4', '79:2 83:2 88:4 83:2 79:2 76:4', '81:2 84:2 88:4 84:4 81:4',
+      '77:2 81:2 84:2 89:2 88:2 84:2 81:4', '79:2 83:2 86:2 91:2 89:2 86:2 83:4', '88:6 84:2 81:4 76:4', '81:8 -:4 76:2 74:2',
+    ]),
+  },
+  outpost: {
+    chords: worldProgression('Dm Bb F C Dm Gm A Dm F C Gm A Dm Bb A Dm'),
+    melody: bars([
+      '62:3 62:1 65:4 69:4 74:4', '74:3 72:1 70:4 65:4 70:4', '69:3 70:1 72:4 69:4 65:4', '67:6 64:2 60:4 64:4',
+      '62:3 62:1 65:4 69:4 77:4', '74:3 72:1 70:4 67:4 70:4', '69:3 70:1 69:4 73:4 76:4', '74:12 -:4',
+      '77:4 76:2 74:2 72:8', '76:4 74:2 72:2 67:8', '74:4 72:2 70:2 67:4 70:4', '69:4 73:4 76:4 79:4',
+      '81:6 79:2 77:4 74:4', '77:6 74:2 70:4 74:4', '76:3 74:1 73:4 69:4 73:4', '74:12 -:4',
+    ]),
+  },
+  gravehollow: {
+    chords: worldProgression('Am E Am Dm F Dm E Am C G F E Dm Am E Am'),
+    melody: bars([
+      '76:4 72:4 69:4', '71:4 68:4 64:4', '69:2 71:2 72:4 76:4', '77:8 74:4', '81:4 77:4 72:4', '77:4 74:4 69:4', '76:2 74:2 72:2 71:2 68:4', '69:8 -:4',
+      '79:6 76:2 72:4', '74:6 71:2 67:4', '77:6 72:2 69:4', '76:6 71:2 68:4', '77:4 81:4 86:4', '84:4 81:4 76:4', '80:2 83:2 88:4 83:4', '81:8 -:4',
+    ]),
+  },
+} as const;
+
 export function scheduleStep(
   key: TuneKey,
   index: number,
@@ -275,6 +309,38 @@ export function scheduleStep(
     if (s % 2 === 0) percussion('highpass', 6500, s === 0 ? 0.05 : 0.03, s === 0 ? 0.13 : 0.07);
     if (intensity > 0.45 && (s === 6 || s === 10)) percussion('bandpass', 1900, 0.07, 0.16);
     if (bar === 15 && s >= 8) percussion('bandpass', 1600 + (s - 8) * 300, 0.06, 0.1 + (s - 8) * 0.04);
+    return;
+  }
+
+  if (key === 'arcade' || key === 'outpost' || key === 'gravehollow') {
+    const world = WORLD_TUNES[key], [root, third] = pick(world.chords, bar), lead = pick(world.melody, bar)[s] ?? null, triad = [root, root + third, root + 7] as const;
+    const freq = lead ? midi(lead.note) : 0, duration = lead ? lead.length * step * 0.9 : 0;
+    if (key === 'arcade') {
+      if (lead) { play('square', freq, duration, 0.09); play('square', freq * 1.005, duration, 0.03, step * 2); if (bar >= 8) play('square', freq * 2, duration * 0.5, 0.02); }
+      // One voice running through the chord, as a sound chip with none to spare plays it.
+      play('square', midi(pick(triad, s % 3) + (s % 6 < 3 ? 12 : 24)), step * 0.7, 0.022);
+      if (s % 2 === 0) play('triangle', midi(root - 24 + (s % 4 === 2 ? 12 : 0)), step * 1.5, 0.17);
+      if (s % 8 === 0 || (s === 14 && intensity > 0.5)) play('sine', 170, 0.1, 0.4, 0, 45);
+      if (s % 8 === 4) percussion('bandpass', 2600, 0.09, 0.18);
+      if (s % 2 === 0 || intensity > 0.6) percussion('highpass', 8500, 0.025, 0.05);
+      if (bar % 8 === 7 && s >= 12) play('square', midi(root + 12 + (s - 12) * 5), step, 0.05);
+    } else if (key === 'outpost') {
+      if (lead) { play('sawtooth', freq, duration, 0.07); play('sawtooth', freq / 2, duration, 0.05); play('square', freq * 1.003, duration * 0.8, 0.03); }
+      if (s % 8 === 0) play('triangle', midi(root - 24), step * 3, 0.22);
+      if (s % 8 === 4) { play('triangle', midi(root - 17), step * 2.4, 0.16); for (const note of triad) play('sawtooth', midi(note - 12), step * 1.4, 0.02); }
+      // The snare: a march's rudiment, with a roll into every fourth bar.
+      if (s % 4 === 0 || s === 6 || s === 7 || s === 14 || (bar % 4 === 3 && s >= 8)) percussion('bandpass', 1900, 0.06, s % 4 === 0 ? 0.17 : 0.09);
+      if (s === 0 || s === 8 || (s === 10 && intensity > 0.5)) play('sine', 110, 0.2, 0.42, 0, 42);
+      if (bar % 8 === 0 && s === 0) percussion('highpass', 4200, 0.7, 0.13);
+    } else {
+      if (lead) { play('triangle', freq, duration, 0.12); play('sine', freq * 2, duration * 0.8, 0.045); play('triangle', freq * 1.007, duration, 0.05, step); }
+      if (s === 0) play('triangle', midi(root - 24), step * 5, 0.2);
+      if (s === 4 || s === 8) for (const note of triad) play('sine', midi(note), step * 2.2, 0.045);
+      // A bell on the first beat of every fourth bar, and dry bones for a drum.
+      if (s === 0 && bar % 4 === 0) { play('sine', midi(root + 24), step * 14, 0.05); play('sine', midi(root + 24) * 2.76, step * 9, 0.02); }
+      if (intensity > 0.3 ? s % 4 === 0 || s === 6 : s % 4 === 0) percussion('bandpass', s === 0 ? 900 : 1500, 0.04, 0.1);
+      if (intensity > 0.55 && s === 0) play('sine', 90, 0.2, 0.36, 0, 40);
+    }
     return;
   }
 

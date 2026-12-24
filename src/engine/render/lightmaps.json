@@ -2,17 +2,60 @@
  "version": 1,
  "size": 2048,
  "bakes": {
+  "arcade": {
+   "map": "arcade",
+   "arena": false,
+   "hash": "2dbb08f3a016b97b",
+   "density": 6.114,
+   "triangles": 15796,
+   "charts": 6312,
+   "rows": 2040,
+   "scale": 150,
+   "aoScale": 4,
+   "probeScale": 45,
+   "grid": {
+    "min": [
+     -56,
+     -1,
+     -56
+    ],
+    "cells": [
+     45,
+     9,
+     45
+    ],
+    "cell": 2.5
+   },
+   "bytes": {
+    "light-2048": 1940862,
+    "light-1024": 553970,
+    "ao-512": 78345,
+    "probes": 291790
+   },
+   "sky": "arcade",
+   "sun": [
+    2.55098,
+    2.02771,
+    3.27049
+   ],
+   "seconds": 161,
+   "samples": {
+    "indirect": 4096,
+    "direct": 1024
+   },
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
+  },
   "downtown": {
    "map": "downtown",
    "arena": false,
-   "hash": "f416e7acee4e0935",
-   "density": 4.986,
-   "triangles": 16320,
-   "charts": 6571,
-   "rows": 1988,
-   "scale": 0.49,
+   "hash": "12b5159033b568c4",
+   "density": 4.982,
+   "triangles": 16884,
+   "charts": 6724,
+   "rows": 2004,
+   "scale": 4.3,
    "aoScale": 4,
-   "probeScale": 0.58,
+   "probeScale": 2.3,
    "grid": {
     "min": [
      -57,
@@ -27,35 +70,35 @@
     "cell": 2.5
    },
    "bytes": {
-    "light-2048": 1939479,
-    "light-1024": 573801,
-    "ao-512": 132481,
-    "probes": 353353
+    "light-2048": 1941289,
+    "light-1024": 577682,
+    "ao-512": 143519,
+    "probes": 424164
    },
    "sky": "downtown",
    "sun": [
-    6.02212,
-    4.98051,
-    3.60704
+    5.98849,
+    4.94773,
+    3.57713
    ],
-   "seconds": 43.5,
+   "seconds": 88.9,
    "samples": {
     "indirect": 4096,
     "direct": 1024
    },
-   "device": "GPU (METAL: Apple M4 Pro (GPU - 20 cores))"
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
   },
   "downtown-arena": {
    "map": "downtown",
    "arena": true,
-   "hash": "39c1357785a8b33a",
-   "density": 4.117,
-   "triangles": 28412,
-   "charts": 7544,
-   "rows": 2040,
-   "scale": 0.48,
+   "hash": "a975e907588a4419",
+   "density": 4.073,
+   "triangles": 28612,
+   "charts": 7596,
+   "rows": 2044,
+   "scale": 1.7,
    "aoScale": 4,
-   "probeScale": 0.52,
+   "probeScale": 1.2,
    "grid": {
     "min": [
      -70,
@@ -70,23 +113,66 @@
     "cell": 4
    },
    "bytes": {
-    "light-2048": 2076032,
-    "light-1024": 640968,
-    "ao-512": 146207,
-    "probes": 245794
+    "light-2048": 2081467,
+    "light-1024": 647214,
+    "ao-512": 153645,
+    "probes": 265095
    },
    "sky": "downtown",
    "sun": [
-    6.02212,
-    4.98051,
-    3.60704
+    5.98849,
+    4.94773,
+    3.57713
    ],
-   "seconds": 43.6,
+   "seconds": 70.9,
    "samples": {
     "indirect": 4096,
     "direct": 1024
    },
-   "device": "GPU (METAL: Apple M4 Pro (GPU - 20 cores))"
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
+  },
+  "gravehollow": {
+   "map": "gravehollow",
+   "arena": false,
+   "hash": "442cbc4a03cecb12",
+   "density": 6.663,
+   "triangles": 12888,
+   "charts": 5096,
+   "rows": 2008,
+   "scale": 3.8,
+   "aoScale": 4,
+   "probeScale": 2.4,
+   "grid": {
+    "min": [
+     -56,
+     -1,
+     -56
+    ],
+    "cells": [
+     45,
+     12,
+     45
+    ],
+    "cell": 2.5
+   },
+   "bytes": {
+    "light-2048": 2436578,
+    "light-1024": 704599,
+    "ao-512": 172105,
+    "probes": 350054
+   },
+   "sky": "gravehollow",
+   "sun": [
+    2.91304,
+    3.93654,
+    3.38543
+   ],
+   "seconds": 122.2,
+   "samples": {
+    "indirect": 4096,
+    "direct": 1024
+   },
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
   },
   "house": {
    "map": "house",
@@ -173,6 +259,49 @@
     "direct": 1024
    },
    "device": "GPU (METAL: Apple M4 Pro (GPU - 20 cores))"
+  },
+  "outpost": {
+   "map": "outpost",
+   "arena": false,
+   "hash": "4ace17d4df3962bc",
+   "density": 7.081,
+   "triangles": 11652,
+   "charts": 4768,
+   "rows": 2044,
+   "scale": 0.55,
+   "aoScale": 4,
+   "probeScale": 0.64,
+   "grid": {
+    "min": [
+     -56,
+     -1,
+     -56
+    ],
+    "cells": [
+     56,
+     10,
+     56
+    ],
+    "cell": 2
+   },
+   "bytes": {
+    "light-2048": 2008554,
+    "light-1024": 572318,
+    "ao-512": 129384,
+    "probes": 374469
+   },
+   "sky": "outpost",
+   "sun": [
+    6.2157,
+    5.01686,
+    3.4666
+   ],
+   "seconds": 61.8,
+   "samples": {
+    "indirect": 4096,
+    "direct": 1024
+   },
+   "device": "GPU (CUDA: NVIDIA GeForce RTX 4090 Laptop GPU)"
   },
   "shibuya": {
    "map": "shibuya",

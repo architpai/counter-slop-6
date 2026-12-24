@@ -52,9 +52,10 @@ export const dressDowntown: DressMap = (b, pass, world) => {
   const arena = b.level.arena, p = arena ? 68 : 55, ph = arena ? 30 : 18, inner = p - 3;
 
   // ---- the two blocks: A in white render, B in brick
+  // Their shop signs went when the other worlds moved in (level/downtown-glitch.ts).
   const blocks: [Face[], BuildOpts, readonly string[]][] = [
-    [block(-43, 4, -25, 20, 12), STUCCO_TRIM, ['slop-mart', 'laundromat', 'staff-only', 'respawn']],
-    [block(24, 4, 44, 20, 12), LIGHT_CONCRETE, ['gg-burgers', 'clown-college', 'exit', 'exit']],
+    [block(-43, 4, -25, 20, 12), STUCCO_TRIM, ['exit']],
+    [block(24, 4, 44, 20, 12), LIGHT_CONCRETE, ['exit']],
   ];
   const awnings = [0xb8382f, 0x2c8f95, 0xe0762a, 0x5b3a8a, 0x3f6a45];
   for (const [faces, trim, signs] of blocks) {

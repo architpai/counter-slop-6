@@ -27,6 +27,11 @@ import { createSolo } from './game/solo';
 import { CHARGE_FULL, EXEC_SLOW } from './game/execution';
 import { createTraining } from './game/training';
 import { Gun } from './weapons/gun';
+import { heroOf, type HeroId } from './heroes';
+import { paintHands } from './render/hands';
+import { createAbilities, type AbilitiesApi } from './game/abilities';
+import { createRifts } from './game/rifts';
+import { abilityOf } from './abilities';
 import { DEFAULT_LOADOUT, validLoadout } from './weapons/stats';
 import type { RifleOptic, WeaponKind } from './weapons/stats';
 import { createFFA } from './game/ffa';
@@ -34,7 +39,8 @@ import { createCoop } from './game/coop';
 import { createUI } from './game/ui';
 import { createPickups } from './game/pickups';
 import { createBreakables, placeWindows, restoreWindows } from './game/breakables';
-import type { Ctx, GameHooks, GameState, Level, LevelKey, Lobby, Pickup, RemotePlayer, ScoreRow } from './types';
+import type { Ctx, GameHooks, GameState, Level, LevelKey, Lobby, Pickup, ScoreRow } from './types';
+import { RemotePlayer } from './players';
 import type { SoloApi } from './game/solo';
 import type { TrainingApi } from './game/training';
 import type { FfaApi } from './game/ffa';
@@ -66,6 +72,8 @@ export interface Settings {
   gore: Gore;
   /** The picked loadout. The player carries it from the next point `loadoutOpen` allows (`applyLoadout`). */
   loadout: WeaponKind[];
+  /** Who the player looks like (heroes.ts); null for the plain operator. */
+  hero: HeroId | null;
   invert: boolean;
   /** Hip-fire vertical field of view, degrees. */
   fov: number;
@@ -104,12 +112,15 @@ export interface App {
   pickLoadout(kinds: readonly WeaponKind[]): boolean;
   /** The player may change weapons now: in training, between co-op or solo waves, or before a run or match. */
   loadoutOpen(): boolean;
+  /** Look like `hero` (null: the plain operator): saved, worn in first person at once and told to the lobby. */
+  setHero(hero: HeroId | null): void;
   pickups: PickupsApi;
   breakables: BreakablesApi;
   addScore(points: number, label?: string | null): void;
   saveCheckpoint(n: number): void;
   solo: SoloApi;
   training: TrainingApi;
+  abilities: AbilitiesApi;
   endFocus(): void;
   ffa: FfaApi;
   coop: CoopApi;
@@ -153,8 +164,12 @@ export interface GameHandle {
   jumpToWave(n: number): void;
   /** Debug only: load a map's arena variant (the online match's geometry) into a paused solo run, for tests that measure it. No UI reaches this. */
   loadArena(key: string): void;
+  /** Debug only: another player's figure without a match, for pictures and measures of it (tests/heroes.shots.mjs). No UI reaches this. */
+  addPeer(id: string, hero: HeroId | null, team?: number): RemotePlayer;
   step(nowMs: number): void;
   dispose(): void;
+  /** The character's ability, for checks: ready 0 to 1, or what is left of it while it runs. */
+  readonly ability: { hero: HeroId | null; ready: number; active: boolean };
   /** Live engine instances. Must be 1; higher means a leaked mount. */
   readonly live: number;
 }
@@ -206,6 +221,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     optic: store.getStr(SKEY.OPTIC, 'acog') === 'holo' ? 'holo' : 'acog',
     r4cOptic: store.getStr(SKEY.R4C_OPTIC, 'acog') === 'holo' ? 'holo' : 'acog',
     loadout: validLoadout(store.getStr(SKEY.LOADOUT, '').split(',')) ?? [...DEFAULT_LOADOUT],
+    hero: heroOf(store.getStr(SKEY.HERO, ''))?.id ?? null,
     gore: (['off', 'reduced', 'full'] as const).find(level => level === store.getStr(SKEY.GORE, 'full')) ?? 'full',
     invert: store.getBool(SKEY.INVERT, false),
     fov: clamp(Math.round(store.getNum(SKEY.FOV, HIP_FOV)), ...FOV_RANGE),
@@ -301,7 +317,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   applyLook();
 
   const gs = makeGameState();
-  const lobby: Lobby = { mode: 'ffa', teams: {}, players: new Map(), hostId: null, isPublic: true, status: '', code: null, map: null };
+  const lobby: Lobby = { mode: 'ffa', teams: {}, heroes: {}, players: new Map(), hostId: null, isPublic: true, status: '', code: null, map: null };
   const scores = new Map<string, ScoreRow>();
 
   // ---- hooks 9
@@ -323,6 +339,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     targets: () => app.ffa.targets(),
     canHurt: t => app.ffa.canHurt(t),
     raycastPlayers: (o, d, max) => app.ffa.raycastPlayers(o, d, max),
+    barrier: (from, dir, max, own) => app.abilities.barrier(from, dir, max, own),
     playersInArc: (p, d, r, c) => app.ffa.playersInArc(p, d, r, c),
     hitPlayer: (t, dmg, info) => app.ffa.hitPlayer(t, dmg, info),
     cutRopes: (e, d, r) => app.ffa.cutRopes(e, d, r),
@@ -392,12 +409,33 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   }
   applyLoadout();
   applyOptic();
+  let handsOf: HeroId | null = null;
+  /** The hands in view: the player's own, or while spectating those of whoever is watched. */
+  function showHands(hero: HeroId | null): void {
+    if (hero === handsOf) return;
+    handsOf = hero;
+    paintHands(heroOf(hero));
+  }
+  /** The legs and hands the player sees of who they are. */
+  function applyHero(): void {
+    legs.wear(settings.hero);
+    showHands(settings.hero);
+  }
+  applyHero();
 
   // ---- run control
   const app = { ctx, gs, lobby, scores, settings, quality, busy: false, screen: null, loadLevel, applyLook, applyOptic } as unknown as App;
   // Solo and co-op change weapons between waves; online PvP only when a match starts (`resetRun`); training any time.
   app.loadoutOpen = () => gs.mode === 'training' || !['play', 'dying', 'pause'].includes(gs.state)
     || ((gs.mode === 'solo' || app.coop.active()) && gs.intermission > 0);
+  app.setHero = hero => {
+    if (hero === settings.hero) return;
+    settings.hero = hero;
+    store.set(SKEY.HERO, hero ?? '');
+    applyHero();
+    app.abilities.changed();
+    app.ffa.sendLook();
+  };
   app.pickLoadout = kinds => {
     const valid = validLoadout(kinds);
     if (!valid) return false;
@@ -413,6 +451,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   app.saveCheckpoint = n => { settings.checkpoint = n; store.set(SKEY.CHECKPOINT, n); };
   app.solo = createSolo(app);
   app.training = createTraining(app);
+  app.abilities = createAbilities(app);
+  const rifts = createRifts(app);
   app.endFocus = app.solo.endFocus;
   app.ffa = createFFA(app);
   app.coop = createCoop(app);
@@ -451,6 +491,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     else restoreWindows(panes, world);
     district?.reset();
     legs.reset();
+    app.abilities.reset(); rifts.reset();
     app.solo.run.reset();
     enemies.clear(); enemies.mirror = false; effects.clear(); app.pickups.clear();
     // Co-op is PvE: it keeps the solo health values.
@@ -528,8 +569,16 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     loadArena: key => {
       gs.mode = 'solo'; loadLevel(true, key, true); app.resetRun(); gs.state = 'pause';
     },
+    addPeer: (id, hero, team = 0) => {
+      ctx.remotes.get(id)?.dispose();
+      const peer = new RemotePlayer(ctx, id, id);
+      peer.setTeam(team); peer.setHero(hero);
+      ctx.remotes.set(id, peer);
+      return peer;
+    },
     dispose,
     get live() { return live; },
+    get ability() { return app.abilities.state; },
   };
 
   // ---- listeners 12-13
@@ -663,6 +712,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
       }
       player.launchReady = run.progress === 1 && run.inRange(player);
       player.update(sdt);
+      rifts.update(sdt);
+      app.abilities.update(app.coop.active() || gs.mode === 'ffa' ? dt : sdt);
       // Co-op enemies run on real time on every peer: hit-stop is one player's, not the party's.
       enemies.update(app.coop.active() ? dt : sdt);
       effects.update(sdt);
@@ -701,6 +752,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     hud.setAmmo(w.mag, w.reserve, w.magSize, w.reloading);
     hud.setSlots(player.weapons.map((s, i) => ({ name: s.name, active: i === player.wi, ammo: s.isGun ? `${s.mag}/${s.reserve}` : '∞', empty: s.isGun && s.mag === 0 && s.reserve === 0 })));
     hud.setGrenades(player.grenades);
+    const able = app.abilities.state, info = abilityOf(able.hero);
+    hud.setAbility(info && game.playing() ? info.name : null, able.ready, able.active, able.active && info && 'hint' in info ? info.hint ?? '' : '');
     hud.setBreath(player.breath);
     hud.setHealth(player.hp, player.maxHp);
     hud.setSpread(w.spreadPx);
@@ -731,6 +784,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     // An online match plays on under its menu (`app.pause`): still live for the renderer.
     renderer.setLive(game.playing() && (!gs.menu || gs.mode === 'ffa'));
     // Hidden for this render only: hit tests skip a hidden figure.
+    showHands(player.watched ? player.watched.hero ?? null : settings.hero);
     const watched = app.ffa.watchedFigure();
     if (watched) watched.visible = false;
     const inRun = (gs.mode === 'solo' || app.coop.active()) && (game.playing() || gs.state === 'pause');
@@ -740,6 +794,10 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     fx.storm += ((inRun && run.event === 'storm' ? 1 : 0) - fx.storm) * blend;
     // A blackout eases the night a little, so at midnight it stays as readable as the night itself.
     fx.dusk = inRun ? (1 - Math.cos(run.clock * 2 * Math.PI / DAY_SECONDS)) / 2 * (1 - 0.15 * fx.outage) : 0;
+    // A run's night is an evening, never a dark one: enemies must stand out at any hour (tests/worlds.readability.mjs). A
+    // world that is dark by itself takes a fifth of it all.
+    const { night } = ctx.level.mood ?? {}, dark = night ? 0.2 : 0.6;
+    const shown = { ...fx, dusk: fx.dusk * (night ? 0.2 : 0.35), outage: fx.outage * dark, storm: fx.storm * dark };
     if (inRun) {
       const label = app.coop.active() && !net.isHost ? app.coop.state?.label : app.solo.intro.label;
       const event = run.event === 'clear' ? '' : run.event.toUpperCase();
@@ -747,7 +805,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     }
     district?.light(renderer.exposure, alarm, run.clock);
     const clouds = weather?.update(gs.time, renderer.exposure, quality.values.look === 'realistic', gs.wave, run.progress, fx.storm) ?? 0;
-    renderer.cloudCover = Math.max(clouds, fx.dusk * 2.7, fx.storm * 2.1, fx.outage * 1.5);
+    renderer.cloudCover = Math.max(clouds, shown.dusk * 2.7, shown.storm * 2.1, shown.outage * 1.5);
     renderer.outage = fx.outage;
     windows?.update(gs.time, renderer.exposure, game.playing());
     renderer.relaySignal = run.progress;
@@ -755,7 +813,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (gs.state === 'play' && player.alive) {
       legs.update(player.body, player.yaw, player.stridePhase - Math.PI / 2, sdt, world, player.crouching, player.sliding);
     }
-    renderer.render(gs.time, fx);
+    renderer.render(gs.time, shown);
     if (watched) watched.visible = true;
   }
 

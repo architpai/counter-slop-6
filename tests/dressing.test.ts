@@ -64,10 +64,14 @@ async function gameplayHashes(level: Level, world: World): Promise<Record<string
   };
 }
 
-/** Taken at c2c96cf, before the dressing: every piece of it is visual, so none of these may move. */
+/**
+ * Taken at c2c96cf, before the dressing: every piece of it is visual, so none of these may move. Downtown's two `colliders`
+ * were taken again when the glitch gave its buildings new materials (an impact tag each); level-visuals.test.ts holds that
+ * not one of its boxes moved, and its nav, markers and drones here are the first ones still.
+ */
 const BEFORE_DRESSING: Record<string, Record<string, string>> = {
-  downtown: { colliders: '631f37787eaa9a787ace850495c3c1ca', markers: '8993b91d4b9b0b55d0aee23575210aab', nav: '9be998584f347736a276668d2c8262db', movers: '7af08e2f1e7bc2d001e15f1f955be8e8' },
-  'downtown-arena': { colliders: '2882865e90f66fd660f94c900e2fa94d', markers: '313eecf33b84e106812d65d335a2bfc9', nav: 'bf5d4a2462187644cf1d07e12d46de38', movers: 'a530c1aa59268731b3d0e02f62db3a47' },
+  downtown: { colliders: '4303fe303e89e0d21cc27114e1e1cb59', markers: '8993b91d4b9b0b55d0aee23575210aab', nav: '9be998584f347736a276668d2c8262db', movers: '7af08e2f1e7bc2d001e15f1f955be8e8' },
+  'downtown-arena': { colliders: '4a7927c517124a75624adedce759f5ec', markers: '313eecf33b84e106812d65d335a2bfc9', nav: 'bf5d4a2462187644cf1d07e12d46de38', movers: 'a530c1aa59268731b3d0e02f62db3a47' },
   house: { colliders: '474723e9ea8d7fec3730b72c32f0fcab', markers: '43e45feb5c36d1a528d353ccf1a79f33', nav: '37da430e570d7e5bc9817c615c753ec4', movers: 'b4008202b79d82752e92aab65b40b6d0' },
   'house-arena': { colliders: '474723e9ea8d7fec3730b72c32f0fcab', markers: '43e45feb5c36d1a528d353ccf1a79f33', nav: '37da430e570d7e5bc9817c615c753ec4', movers: 'b4008202b79d82752e92aab65b40b6d0' },
   mexico: { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
@@ -354,10 +358,8 @@ test('Low uploads no vertex colours; a realistic look puts the tints on, one sha
   // The untinted meshes share one white buffer.
   const white = level.surfaces.filter(s => !s.colours).map(s => s.mesh.geometry.getAttribute('color'));
   expect(new Set(white).size).toBe(1);
-  // Building A's render is a shade off white; its merged mesh carries it on some vertices and white on others.
-  const block = tinted.find(s => s.surf === 'block')!;
-  expect(Array.from(block.colours!).some(v => v < 1)).toBe(true);
-  expect(Array.from(block.colours!).some(v => v === 1)).toBe(true);
+  // One merged mesh carries a tint on some vertices and white on others.
+  expect(tinted.some(s => s.colours!.some(v => v < 1) && s.colours!.some(v => v === 1))).toBe(true);
   // A few seconds alone (a renderer and two looks); beside the other GPU test files it waits its turn: 20 s at R8.
 }, 60_000);
 

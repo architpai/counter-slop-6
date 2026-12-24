@@ -5,6 +5,7 @@ import { alignSegment, clamp, damp, rand, round1, round2, wrapAngle } from './ut
 import { makeFigure, makeNameTag, cylGeo, sphereGeo, surfMat, TONE, TONE_HEX } from './render/index';
 import type { Figure, FigureAnchorName, FigureAnchors, FigureParts } from './render/figure';
 import { flashAmount, raycastFigure } from './render/figure';
+import type { HeroId } from './heroes';
 import { STILL, type MotionInput } from './render/operator-motion';
 import { PS_FLAG } from './types';
 import type { Ctx, Enemy, Snap, StatePacket, Target } from './types';
@@ -104,6 +105,8 @@ export class RemotePlayer implements Target {
   /** Set through the `name` setter, which cleans it. */
   _name = '';
   team: number;
+  /** The character it looks like (heroes.ts), null for the plain operator. */
+  hero: HeroId | null = null;
   _tone: number;
   alive: boolean;
   hp: number;
@@ -212,15 +215,26 @@ export class RemotePlayer implements Target {
     const label = team === 1 ? 'RED' : team === 2 ? 'BLUE' : '';
     const tone = team === 2 ? TONE.PRIMARY : TONE.HOSTILE;
     if (this.team === team && this._teamLabel === label && this._tone === tone) return;
-    const visible = this.visible;
     this.team = team; this._teamLabel = label; this._tone = tone;
+    this._rebuild();
+  }
+
+  /** Look like another character. */
+  setHero(hero: HeroId | null): void {
+    if (this.hero === hero) return;
+    this.hero = hero;
+    this._rebuild();
+  }
+
+  _rebuild(): void {
+    const visible = this.visible;
     this._removeTag(); this._figure?.dispose(); this._figure = null;
     if (this.alive) { const figure = this._buildFigure(); figure.root.visible = visible; }
     this._placeHits();
   }
 
   _buildFigure(): Figure {
-    const figure = makeFigure({ kind: 'humanoid', tactical: 'player', color: TONE_HEX[this._tone], scale: 1,
+    const figure = makeFigure({ kind: 'humanoid', tactical: 'player', hero: this.hero, color: TONE_HEX[this._tone], scale: 1,
       bodyWidth: 1, headSize: 1, limbR: 0.033, hat: 'cap', smile: false, shield: false, weapon: 'r4c' });
     this._figure = figure;
     const { root } = figure;
@@ -250,7 +264,8 @@ export class RemotePlayer implements Target {
     const tag = makeNameTag(this._teamLabel ? `${this._teamLabel} ${this.name}` : this.name);
     this._tag = tag;
     this._tagName = this.name;
-    tag.position.y = 2.25;
+    // Clear of crowns, halos and antlers.
+    tag.position.y = this.hero ? 2.4 : 2.25;
     this._figure?.root.add(tag);
   }
 

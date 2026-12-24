@@ -1,10 +1,10 @@
 import type { Action } from './input';
 
-export type TouchControl = 'look' | 'move' | 'fire' | 'fire-left' | 'aim' | 'grapple' | 'jump' | 'slide' | 'reload' | 'weapon';
+export type TouchControl = 'look' | 'move' | 'fire' | 'fire-left' | 'aim' | 'grapple' | 'jump' | 'slide' | 'reload' | 'weapon' | 'ability';
 type Contact = { control: TouchControl; x: number; y: number; cx: number; cy: number; radius: number; since: number; attached: boolean; grappleValid: boolean };
 const actionFor = (control: TouchControl): Action | null => control === 'fire-left' ? 'fire'
   : control === 'slide' ? 'crouch' : control === 'weapon' ? 'nextWeapon'
-  : ['fire', 'jump', 'reload'].includes(control) ? control as Action : null;
+  : ['fire', 'jump', 'reload', 'ability'].includes(control) ? control as Action : null;
 
 /** Pointer ownership and gesture timing. Sampled by Input, never a second game loop. */
 export class TouchInput {

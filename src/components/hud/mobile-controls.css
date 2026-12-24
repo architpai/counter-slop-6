@@ -27,6 +27,8 @@
 .touch-fire svg { width: 32px; height: 32px; }
 .touch-fire span { font-size: 10px; }
 .touch-grapple { color: #c7e0ff; border-color: #89b8ff; background: #284e71ba; }
+.touch-ability { opacity: .55; }
+.touch-ability[data-ready] { color: var(--signal); border: 2px solid var(--signal); }
 .touch-weapon { border-radius: 4px; padding: 3px 8px; align-items: stretch; text-align: left; }
 .touch-weapon > span { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .touch-weapon strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

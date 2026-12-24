@@ -68,7 +68,7 @@ test('the button table maps every face and shoulder input', () => {
   const expected: [number, Action][] = [
     [0, 'jump'], [1, 'crouch'], [2, 'reload'], [3, 'nextWeapon'], [4, 'grapple'],
     [5, 'melee'], [6, 'aim'], [7, 'fire'], [8, 'score'], [9, 'pause'],
-    [10, 'sprint'], [11, 'grenade'], [12, 'grenade'], [13, 'mark'], [14, 'prevWeapon'], [17, 'confirm'],
+    [10, 'sprint'], [11, 'grenade'], [12, 'ability'], [13, 'mark'], [14, 'prevWeapon'], [17, 'confirm'],
   ];
   for (const [index, action] of expected) {
     for (const button of pad.buttons) { button.pressed = false; button.value = 0; }
@@ -76,6 +76,17 @@ test('the button table maps every face and shoulder input', () => {
     input.update(0.016);
     assert(input.down(action), `pad button ${index} drives '${action}'`);
   }
+});
+
+test('d-pad up leaves the run while it can be left, and is not the power as well', () => {
+  const pad = makePad();
+  pads = [pad];
+  input.update(0.016);
+  press(pad, 12);
+  input.update(0.016);
+  assert(input.pressed('ability'), 'd-pad up is the power');
+  assert(input.extractPressed(), 'and leaves the run when asked');
+  assert(!input.pressed('ability'), 'which uses the press up');
 });
 
 test('analog triggers pull past the threshold, not before', () => {
