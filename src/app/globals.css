@@ -215,6 +215,11 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .screen-button[data-act="online"] { font-size: 20px; }
 .screen-button:is([data-act="startMatch"], [data-act="quickPlay"]), .screen-panel[data-screen-kind="dead"] .screen-button[data-act="start"] { font: 400 32px/1.05 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; }
 .screen-panel :is(button,input,select,textarea,summary):focus-visible { outline: 2px solid var(--warn); outline-offset: 3px; }
+/* A pad moves focus by script, which :focus-visible does not always count, and it is read from a sofa. */
+.gamepad .screen-overlay :is(button,input,select,summary):focus { outline: 4px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 9px #0B0B10; }
+.gamepad .screen-overlay { padding-bottom: 36px; }
+.pad-hints { position: absolute; z-index: 60; left: 50%; bottom: 6px; transform: translateX(-50%); margin: 0; padding: 5px 14px; display: flex; gap: 20px; white-space: nowrap; background: #0B0B10E6; color: var(--fg); font: 500 14px/1.3 var(--font-body), system-ui, sans-serif; pointer-events: none; }
+.pad-hints b { color: var(--signal); }
 .screen-button:active, .menu-nav button:active, .control-switch button:active { transform: translateY(1px); }
 .screen-controls { margin: 16px 0; text-align: left; font: 400 16px/1.45 var(--font-body), system-ui, sans-serif; }
 .control-column { min-width: 0; max-width: 800px; }
@@ -242,7 +247,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .weapon-customization-note { margin: 8px 0 18px; color: var(--fg-dim); font: 400 13px/1.5 var(--font-body), sans-serif; }
 .weapon-customization-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid var(--line); }
 .weapon-identity { display: flex; align-items: center; gap: 16px; }
-.weapon-identity .slot-badge { padding: 8px; color: var(--signal); border-color: var(--signal); border-radius: 0; }
+.weapon-identity .slot-badge { flex: none; padding: 8px; color: var(--signal); border-color: var(--signal); border-radius: 0; }
 .weapon-identity h4 { margin: 0; font: 400 30px/1 var(--font-poster), var(--font-display), sans-serif; letter-spacing: .03em; }
 .weapon-identity p { margin: 5px 0 0; color: var(--fg-dim); font: 400 13px/1.4 var(--font-body), sans-serif; }
 .optic-picker { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -311,11 +316,13 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .loadout-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 30px; margin-bottom: 10px; }
 @container weapons (min-width: 720px) {
   .loadout-picker { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); }
-  .scope-rows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+  /* Beside each other only where a whole row fits: name, both scopes. */
+  .scope-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr)); column-gap: 24px; }
   .scope-rows .weapon-customization-row { gap: 10px; padding: 12px 0 0; }
   /* Side by side, a scope row is one line: the arsenal above already says what each rifle is. */
   .scope-rows :is(.weapon-identity p, .optic-picker legend) { display: none; }
 }
+@container weapons (max-width: 480px) { .weapon-customization-row { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; } }
 .loadout-picker .weapon-customization-note { margin: 8px 0 12px; }
 .loadout-arsenal > .loadout-title ~ .loadout-title { margin-top: 20px; }
 .slot-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -619,6 +626,8 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 .main-menu .launch-actions .screen-button.primary { position: relative; grid-column: 1 / -1; padding: 16px 84px 16px 22px; border: 0; background: var(--signal); color: var(--ink); font-size: clamp(36px, 5.4vh, 52px);
   clip-path: polygon(0 0, 97% 0, 98.6% 16%, 96.6% 30%, 100% 47%, 97.4% 62%, 99.2% 78%, 97% 100%, 0 100%); }
 .main-menu .launch-actions .screen-button.primary:hover { background: #fff; }
+/* Its torn edge would cut the pad's outline off: marked inside instead. */
+.gamepad .main-menu .launch-actions .screen-button.primary:focus { background: #fff; outline: 4px solid var(--ink); outline-offset: -10px; box-shadow: none; }
 .main-menu .launch-actions .screen-button.primary small { font-size: 13px; }
 .main-menu .launch-actions .screen-button.primary::after { content: '→' / ''; position: absolute; right: 34px; top: 50%; transform: translateY(-50%); font-size: 1.15em; transition: transform .15s; }
 .main-menu .launch-actions .screen-button.primary:hover::after { transform: translate(6px, -50%); }
@@ -667,11 +676,14 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 /* Daily, Character, Weapons, Controls and Settings: an ink sheet. */
 .main-menu .menu-sheet { align-self: start; container-type: inline-size; padding: 28px 30px 24px; position: relative; border: 0; border-left: 4px solid var(--rift-a); border-right: 4px solid var(--rift-b); background: rgba(13, 13, 17, .95); color: var(--fg); }
 .main-menu .menu-sheet > .screen-footer { margin-bottom: 0; font-size: 12px; }
-/* A narrow sheet stacks Settings' two columns and puts each slider under its label. */
+/* A narrow page puts each slider under its label, then stacks Settings' two columns. */
+.pause-layout .menu-page { container-type: inline-size; min-width: 0; }
+@container (max-width: 790px) {
+  .menu-page .sensitivity-settings .settings-row { grid-template-columns: minmax(0, 1fr) 55px; }
+  .menu-page .sensitivity-settings input { grid-row: 2; width: 100%; }
+}
 @container (max-width: 680px) {
-  .menu-sheet .settings { grid-template-columns: minmax(0, 1fr); }
-  .menu-sheet .sensitivity-settings .settings-row { grid-template-columns: minmax(0, 1fr) 55px; }
-  .menu-sheet .sensitivity-settings input { grid-row: 2; width: 100%; }
+  .menu-page .settings { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* The other menus: the same ink, with the rift down its two sides. */

@@ -1,10 +1,13 @@
 import type { Action } from './input';
 
-export type TouchControl = 'look' | 'move' | 'fire' | 'fire-left' | 'aim' | 'grapple' | 'jump' | 'slide' | 'reload' | 'weapon' | 'ability';
-type Contact = { control: TouchControl; x: number; y: number; cx: number; cy: number; radius: number; since: number; attached: boolean; grappleValid: boolean };
+export type TouchControl = 'look' | 'move' | 'fire' | 'fire-left' | 'aim' | 'grapple' | 'jump' | 'slide' | 'reload' | 'weapon' | 'ability' | 'grenade' | 'melee';
+type Contact = { control: TouchControl; action: Action | null; x: number; y: number; cx: number; cy: number; radius: number; since: number; attached: boolean; grappleValid: boolean };
 const actionFor = (control: TouchControl): Action | null => control === 'fire-left' ? 'fire'
   : control === 'slide' ? 'crouch' : control === 'weapon' ? 'nextWeapon'
-  : ['fire', 'jump', 'reload', 'ability'].includes(control) ? control as Action : null;
+  : ['fire', 'jump', 'reload', 'ability', 'grenade', 'melee'].includes(control) ? control as Action : null;
+
+/** Dragging off these turns the view: the thumb that holds one is the thumb that aims it. */
+const DRAGS: ReadonlySet<TouchControl> = new Set(['look', 'fire', 'grapple', 'grenade', 'melee']);
 
 /** Pointer ownership and gesture timing. Sampled by Input, never a second game loop. */
 export class TouchInput {
@@ -19,6 +22,8 @@ export class TouchInput {
   detachPressed = false;
   reeling = false;
   getGrappleMode: () => 'idle' | 'fly' | 'on' = () => 'idle';
+  /** The sword's gauge is full: the melee button strikes with it, held to mark and let go to cut. */
+  getExecuteReady: () => boolean = () => false;
   onChange: (() => void) | null = null;
   #pending = new Set<Action>();
   #hook = false;
@@ -28,10 +33,10 @@ export class TouchInput {
     if (![x, y, rect.left, rect.top, rect.width, rect.height, now].every(Number.isFinite) || rect.width <= 0 || rect.height <= 0) return false;
     if (!this.enabled || this.contacts.has(id) || [...this.contacts.values()].some(c => c.control === control)) return false;
     const mode = this.getGrappleMode();
-    const action = actionFor(control);
+    const action = control === 'melee' && this.getExecuteReady() ? 'dash' : actionFor(control);
     // Both fire targets are one held action, independent of finger order.
-    if (action && ![...this.contacts.values()].some(c => actionFor(c.control) === action)) this.#pending.add(action);
-    this.contacts.set(id, { control, x, y, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2,
+    if (action && ![...this.contacts.values()].some(c => c.action === action)) this.#pending.add(action);
+    this.contacts.set(id, { control, action, x, y, cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2,
       radius: rect.width * .32, since: now, attached: mode === 'on', grappleValid: true });
     if (control === 'grapple' && mode === 'idle') this.#hook = true;
     this.drag(id, x, y);
@@ -46,7 +51,7 @@ export class TouchInput {
       const dx = (x - c.cx) / c.radius, dy = (c.cy - y) / c.radius;
       const length = Math.max(1, Math.hypot(dx, dy));
       this.move.x = dx / length; this.move.y = dy / length;
-    } else if (c.control === 'look' || c.control === 'fire' || c.control === 'grapple') {
+    } else if (DRAGS.has(c.control)) {
       this.look.x += x - c.x; this.look.y += y - c.y;
     }
     c.x = x; c.y = y;
@@ -68,8 +73,7 @@ export class TouchInput {
     for (const action of this.#pending) { this.frame.add(action); this.edges.add(action); }
     this.#pending.clear();
     for (const c of this.contacts.values()) {
-      const action = actionFor(c.control);
-      if (action) this.frame.add(action);
+      if (c.action) this.frame.add(c.action);
     }
     if (this.aiming) this.frame.add('aim');
     if (this.move.y > .85) this.frame.add('sprint');

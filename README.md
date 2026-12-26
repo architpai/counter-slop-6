@@ -62,6 +62,9 @@ Online rooms use protocol v6. Everyone should reload the game after updating.
 | Reload / weapons | R / 1-6 or wheel | □ / △ |
 | Scoreboard / pause | Tab / Esc | View / Menu |
 
+The table uses PlayStation / Xbox names. With a Nintendo controller connected, the game shows Nintendo's own: the buttons
+stay in the same places, so jump is B and slide is A. Every menu works by controller too.
+
 ## Run it locally
 
 ```sh

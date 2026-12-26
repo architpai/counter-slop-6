@@ -30,6 +30,9 @@ export interface MobileState {
   attached: boolean;
   aiming: boolean;
   airborne: boolean;
+  /** A sword is in the loadout, and its gauge is full. */
+  sword: boolean;
+  execute: boolean;
 }
 
 export interface HudView {
@@ -39,7 +42,8 @@ export interface HudView {
   /** Real dt. Ages the message, tip, kill feed and damage indicators. */
   update(dt: number): void;
   setGameplayVisible(on: boolean): void;
-  setDevice(pad: boolean): void;
+  /** `nintendo` picks the pad's button names; left out, they stay as they were. */
+  setDevice(pad: boolean, nintendo?: boolean): void;
   setMobile(state: MobileState): void;
   key(action: string): string;
 

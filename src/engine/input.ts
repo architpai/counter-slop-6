@@ -43,6 +43,15 @@ const radial = (x: number, y: number) => {
 };
 const curve = (v: number) => Math.sign(v) * Math.abs(v) ** 1.8;
 
+/** What a pad says to an open menu this frame: presses are edges, directions repeat while held. */
+export interface MenuPad {
+  x: number; y: number; page: number;
+  select: boolean; back: boolean; start: boolean;
+  lookX: number; lookY: number; zoom: number;
+}
+/** Seconds a held direction waits before it repeats, and between repeats after that. */
+const REPEAT_FIRST = 0.38, REPEAT_NEXT = 0.095;
+
 /** The parts of a focused node `editing` duck-types. Both may be absent. */
 interface MaybeEditable {
   isContentEditable?: boolean;
@@ -77,6 +86,15 @@ export class Input {
   #padIndex: number | null = null;
   #pad: Gamepad | null = null;
   #padHold = 0;
+  #padId = '';
+  /** Pad buttons a menu took: the game does not see them until they are let go. */
+  #padMuted = new Set<number>();
+  #menuHeld = new Set<number>();
+  #menuPad: MenuPad = { x: 0, y: 0, page: 0, select: false, back: false, start: false, lookX: 0, lookY: 0, zoom: 0 };
+  #menuDir = 0;
+  #menuRepeat = 0;
+  #frame = 0;
+  #menuFrame = -2;
   #device: InputDevice = 'keyboard';
   #lastTouch = -Infinity;
   readonly touch = new TouchInput();
@@ -210,6 +228,8 @@ export class Input {
   }
 
   get usingGamepad(): boolean { return this.#device === 'gamepad'; }
+  /** The `Gamepad.id` of the pad last used, for its button names. */
+  get padId(): string { return this.#padId; }
   get usingTouch(): boolean { return this.#device === 'touch'; }
   get device(): InputDevice { return this.#device; }
   get locked(): boolean { return this.#doc.pointerLockElement === this.#canvas; }
@@ -232,6 +252,13 @@ export class Input {
   #compatibilityMouse(event: MouseEvent): boolean {
     return !!(event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }).sourceCapabilities?.firesTouchEvents
       || performance.now() - this.#lastTouch < 800;
+  }
+
+  #claimPad(pad: Gamepad) {
+    const id = pad.id ?? '', swapped = id !== this.#padId && this.usingGamepad;
+    this.#padId = id;
+    if (swapped) this.onDeviceChange?.('gamepad'); // Another pad took over: its buttons may have other names.
+    else this.#setDevice('gamepad');
   }
 
   #setDevice(device: InputDevice) {
@@ -260,6 +287,7 @@ export class Input {
 
   update(dt: number) {
     if (this.#disposed) return;
+    this.#frame++;
     [this.#previous, this.#current] = [this.#current, this.#previous];
     [this.#padPrevious, this.#padCurrent] = [this.#padCurrent, this.#padPrevious];
     this.#current.clear();
@@ -316,11 +344,12 @@ export class Input {
     const active = !!(lx || ly || rx || ry || this.#pad.buttons.some(b => b && (b.pressed || b.value > .35)));
     if (active) {
       this.anyInput = true;
-      this.#setDevice('gamepad');
+      this.#claimPad(this.#pad);
     }
     for (let i = 0; i < this.#pad.buttons.length; i++) {
       const b = this.#pad.buttons[i];
-      if (!b || (!b.pressed && !(b.value > 0.35))) continue;
+      if (!b || (!b.pressed && !(b.value > 0.35))) { this.#padMuted.delete(i); continue; }
+      if (this.#padMuted.has(i)) continue;
       const action = PAD[i];
       if (action) {
         this.#padCurrent.add(action);
@@ -337,6 +366,50 @@ export class Input {
       this.look.x -= curve(rx) * this.padSensX * acceleration * dt;
       this.look.y -= curve(ry) * this.padSensY * acceleration * dt;
     }
+  }
+
+  /**
+   * The pad as a menu reads it. Call once a frame while a menu is up, after `update`: it takes every pressed button
+   * from the game until it is let go, and works with a slider or a list focused, where the game's own input stops.
+   * Null when no pad is in use.
+   */
+  menuPad(dt: number): MenuPad | null {
+    // What was already held when the menu opened is not a press on it.
+    const fresh = this.#frame - this.#menuFrame > 1;
+    this.#menuFrame = this.#frame;
+    const pad = this.#pad, out = this.#menuPad;
+    if (!pad || this.#doc.hidden) { this.#menuHeld.clear(); return null; }
+    const down = (i: number): boolean => { const b = pad.buttons[i]; return !!b && (b.pressed || b.value > 0.35); };
+    const edge = (i: number): boolean => !fresh && down(i) && !this.#menuHeld.has(i);
+    out.select = edge(0) || edge(17);
+    out.back = edge(1);
+    out.start = edge(9);
+    out.page = Number(edge(5)) - Number(edge(4));
+    out.zoom = Number(down(7)) - Number(down(6));
+    radial(pad.axes[2] || 0, pad.axes[3] || 0);
+    out.lookX = curve(radialX); out.lookY = curve(radialY);
+    radial(pad.axes[0] || 0, pad.axes[1] || 0);
+    const lx = radialX, ly = radialY, flat = Math.abs(lx) > Math.abs(ly);
+    const x = Number(down(15)) - Number(down(14)) || (flat && Math.abs(lx) > 0.5 ? Math.sign(lx) : 0);
+    const y = x ? 0 : Number(down(13)) - Number(down(12)) || (!flat && Math.abs(ly) > 0.5 ? Math.sign(ly) : 0);
+    const dir = x * 3 + y;
+    out.x = out.y = 0;
+    if (dir !== this.#menuDir) { this.#menuRepeat = REPEAT_FIRST; if (!fresh) { out.x = x; out.y = y; } }
+    else if (dir && (this.#menuRepeat -= dt) <= 0) { this.#menuRepeat = REPEAT_NEXT; out.x = x; out.y = y; }
+    this.#menuDir = dir;
+
+    let any = !!(dir || out.lookX || out.lookY);
+    this.#menuHeld.clear();
+    for (let i = 0; i < pad.buttons.length; i++) {
+      if (!down(i)) continue;
+      any = true;
+      this.#menuHeld.add(i); this.#padMuted.add(i);
+    }
+    for (const action of this.#padCurrent) this.#current.delete(action);
+    if (any) { this.anyInput = true; this.#claimPad(pad); }
+    // An online match runs on behind its menu: the sticks are the menu's too.
+    if (this.usingGamepad) this.move.x = this.move.y = this.look.x = this.look.y = 0;
+    return this.usingGamepad ? out : null;
   }
 
   #reserved = new Set<Action>();

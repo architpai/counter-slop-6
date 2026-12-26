@@ -1,16 +1,31 @@
-// Pad labels name both common layouts (PlayStation / Xbox); any standard-mapping controller works.
-const LABELS: Record<string, readonly [string, string]> = {
-  fire: ['LMB', 'R2 / RT'], aim: ['RMB', 'L2 / LT'], block: ['RMB', 'L2 / LT'],
-  jump: ['Space', '✕ / A'], sprint: ['Shift', 'L3 / LS'], slide: ['C', '○ / B'], dash: ['X', '○ / B'],
-  grapple: ['Q', 'L1 / LB'], melee: ['F', 'R1 / RB'], reload: ['R', '□ / X'], grenade: ['G', 'R3 / RS'], ability: ['B', 'd-pad up'],
-  focus: ['both mouse buttons (or X)', 'L2 + R2 / LT + RT'], next: ['wheel', '△ / Y'],
-  pause: ['Esc', 'Options / Menu'], confirm: ['Space', '✕ / A'], score: ['Tab', 'Create / View'],
+// Pad labels name both common layouts (PlayStation / Xbox); any standard-mapping controller works. A Nintendo pad gets
+// its own: the same buttons by position, but its A/B and X/Y are printed the other way round.
+const LABELS: Record<string, readonly [keyboard: string, pad: string, nintendo: string]> = {
+  fire: ['LMB', 'R2 / RT', 'ZR'], aim: ['RMB', 'L2 / LT', 'ZL'], block: ['RMB', 'L2 / LT', 'ZL'],
+  jump: ['Space', '✕ / A', 'B'], sprint: ['Shift', 'L3 / LS', 'L stick click'], slide: ['C', '○ / B', 'A'], dash: ['X', '○ / B', 'A'],
+  grapple: ['Q', 'L1 / LB', 'L'], melee: ['F', 'R1 / RB', 'R'], reload: ['R', '□ / X', 'Y'], grenade: ['G', 'R3 / RS', 'R stick click'],
+  ability: ['B', 'd-pad up', 'd-pad up'], focus: ['both mouse buttons (or X)', 'L2 + R2 / LT + RT', 'ZL + ZR'], next: ['wheel', '△ / Y', 'X'],
+  pause: ['Esc', 'Options / Menu', '+'], confirm: ['Space', '✕ / A', 'B'], score: ['Tab', 'Create / View', '−'],
+  back: ['Esc', '○ / B', 'A'], page: ['Tab', 'L1 R1 / LB RB', 'L R'],
 };
 
-export function key(action: string, pad = false): string {
+export function key(action: string, pad = false, nintendo = false): string {
   const labels = Object.hasOwn(LABELS, action) ? LABELS[action] : undefined;
-  return labels ? labels[pad ? 1 : 0] : String(action);
+  return labels ? labels[!pad ? 0 : nintendo ? 2 : 1] : String(action);
 }
+
+/**
+ * Whether a `Gamepad.id` is a Nintendo controller's. Chrome and Firefox put the maker's number (057e) in it; Safari
+ * gives only the name.
+ */
+export const isNintendo = (id: string): boolean => /\b0?57e\b|nintendo|joy-?con|^pro controller/i.test(id);
+
+/** The touch buttons by the word on them; anything else is a tap. */
+const TOUCH: Record<string, string> = {
+  fire: 'Fire', aim: 'Scope', block: 'Scope', jump: 'Jump', slide: 'Slide', dash: 'Dash', grapple: 'Grapple',
+  melee: 'Slash', focus: 'Execute', reload: 'Reload', grenade: 'Grenade', ability: 'Power',
+};
+export const touchKey = (action: string): string => Object.hasOwn(TOUCH, action) ? TOUCH[action]! : 'Tap';
 
 /** Row text for the control columns. `<b>` is the only markup React renders. */
 export const KEYBOARD_ROWS: readonly string[] = [
@@ -38,5 +53,19 @@ export const PAD_ROWS: readonly string[] = [
   '<b>R1 / RB</b> quick slash with the sword · slash in the air for a wave',
   '<b>□ / X</b> reload   <b>△ / Y</b> next weapon',
   '<b>R3 / RS click</b> grenade · hold to throw further   <b>d-pad up</b> your character’s ability',
+  '<b>In menus</b> d-pad or L stick to move, ✕ / A to choose, ○ / B back, L1 / R1 to turn the page',
   '<b>Create / View</b> scoreboard (online)   <b>Options / Menu</b> pause',
+];
+
+export const NINTENDO_ROWS: readonly string[] = [
+  '<b>L stick</b> move   <b>R stick</b> look   <b>L stick click</b> sprint',
+  '<b>ZR</b> fire · slash   <b>ZL</b> aim · sword guard',
+  '<b>B</b> jump   <b>A</b> slide · dash in the air, hold to slide as you land',
+  '<b>L</b> grapple (hold to reel, jump to launch)',
+  '<b>ZL + ZR</b> dash-slash once the sword gauge is lit',
+  '<b>R</b> quick slash with the sword · slash in the air for a wave',
+  '<b>Y</b> reload   <b>X</b> next weapon',
+  '<b>R stick click</b> grenade · hold to throw further   <b>d-pad up</b> your character’s ability',
+  '<b>In menus</b> d-pad or L stick to move, B to choose, A back, L / R to turn the page',
+  '<b>−</b> scoreboard (online)   <b>+</b> pause',
 ];

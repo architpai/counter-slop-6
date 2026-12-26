@@ -26,8 +26,11 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => window.__game !== undefined);
   await page.evaluate(() => window.__game.hud.setDevice(true));
+  // The pad works the menu itself (tests/pad-menu.check.mjs), so it opens on the same page as the mouse does.
+  assert(await page.locator('.pad-hints').getByText('start solo').isVisible(), 'controller players see what the buttons do');
+  await page.getByRole('button', { name: 'controls', exact: true }).click();
+  await page.evaluate(() => window.__game.hud.setDevice(true));
   await page.locator('.control-column[data-device="gamepad"]').waitFor();
-  assert(await page.getByText(/to start solo/).isVisible(), 'controller-only players see controls and a start prompt');
   await page.evaluate(() => window.__game.hud.setDevice(false));
   for (const [width, height] of [[1440, 900], [900, 600]]) {
     await page.setViewportSize({ width, height });

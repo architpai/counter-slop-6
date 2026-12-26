@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import { CharacterStage } from './CharacterStage';
 import { ControlEditor } from './ControlEditor';
 import { Glitch, worldNumber } from './Backdrop';
-import { KEYBOARD_ROWS, PAD_ROWS } from '@/engine/hud/labels';
+import { KEYBOARD_ROWS, NINTENDO_ROWS, PAD_ROWS } from '@/engine/hud/labels';
 import { HEROES, heroOf } from '@/engine/heroes';
 import { abilityOf } from '@/engine/abilities';
 import type { AbilityInfo } from '@/engine/abilities';
@@ -29,6 +29,8 @@ export type Act = (act: UiAction, value: string | null, ev: Event) => void;
 
 /** The id every screen's `<h1>` carries, so the panel can label itself. */
 export const SCREEN_TITLE_ID = 'hud-screen-title';
+/** The pad in use has Nintendo's button names. */
+export const NintendoPad = createContext(false);
 
 // ------------------------------------------------------------------- helpers
 
@@ -102,6 +104,7 @@ function Prompt({ confirmKey, end, start = 'CLICK ANYWHERE' }: { confirmKey: str
 export function Controls({ pad, touch = false }: { pad: boolean; touch?: boolean }) {
   const [selected, setSelected] = useState<'keyboard' | 'gamepad' | 'touch' | null>(null);
   const [editing, setEditing] = useState(false);
+  const nintendo = useContext(NintendoPad);
   const active = selected ?? (touch ? 'touch' : pad ? 'gamepad' : 'keyboard');
   const rows = active === 'touch' ? [
     '<b>Move</b> drag the left stick. Push fully forward to sprint.',
@@ -110,9 +113,12 @@ export function Controls({ pad, touch = false }: { pad: boolean; touch?: boolean
     '<b>Grapple</b> tap to hook or detach. Hold to reel, release to swing. Drag to aim.',
     '<b>Jump / Launch</b> jump, wall jump, or launch from the attached rope.',
     '<b>Slide / Dash</b> hold to crouch or slide. Press in the air to dash.',
+    '<b>Grenade</b> hold to throw further, drag to aim, let go to throw.',
+    '<b>Slash</b> cuts with the sword. When it says Execute, hold it, drag over enemies to mark them, let go to strike.',
+    '<b>Power</b> your character’s ability, once it lights up.',
     '<b>Reload / Weapon</b> tap Reload; tap the ammo display to change gun.',
     '<b>Menu</b> pauses solo and training. Online matches keep running.',
-  ] : active === 'gamepad' ? PAD_ROWS : KEYBOARD_ROWS;
+  ] : active === 'gamepad' ? nintendo ? NINTENDO_ROWS : PAD_ROWS : KEYBOARD_ROWS;
   return (
     <div className="controls-panel" data-ui-block="">
       <div className="control-switch" role="group" aria-label="Control device">
@@ -128,7 +134,7 @@ export function Controls({ pad, touch = false }: { pad: boolean; touch?: boolean
       </div>
       {active === 'touch' && <>
         <button type="button" className="screen-button" onClick={() => setEditing(true)}>Edit controls</button>
-        <p className="screen-footer">Landscape play. Two-thumb and claw layouts. Grenades, melee, focus attacks and gyro are not touch controls in this pass.</p>
+        <p className="screen-footer">Landscape play. Two-thumb and claw layouts. Every button can be moved, resized and faded.</p>
       </>}
       {editing && <ControlEditor onClose={() => setEditing(false)} onSave={() => window.dispatchEvent(new Event('touchlayoutchange'))} />}
     </div>
@@ -655,9 +661,7 @@ function DailyPanel({ model, onAction }: { model: MainModel; onAction: Act }) {
 
 function MainScreen({ model, pad, onAction }: { model: MainModel; pad: boolean; onAction: Act }) {
   const [page, setPage] = useState<'play' | 'daily' | 'character' | 'weapons' | 'controls' | 'settings' | null>(null);
-  // Controller-only players can read their controls before the confirm button
-  // starts play; explicit mouse/keyboard navigation keeps the chosen page.
-  const currentPage = page ?? (pad ? 'controls' : 'play');
+  const currentPage = page ?? 'play';
   const best = count(model.best);
   // The brand and launch buttons are on the left on every page; the page itself (the chosen world and who walks into
   // it, or a sheet of controls/settings) on the right. Backdrop.tsx draws the world behind them.

@@ -28,7 +28,11 @@
 .touch-fire span { font-size: 10px; }
 .touch-grapple { color: #c7e0ff; border-color: #89b8ff; background: #284e71ba; }
 .touch-ability { opacity: .55; }
-.touch-ability[data-ready] { color: var(--signal); border: 2px solid var(--signal); }
+/* The smallest buttons with the longest words. */
+.touch-control:is(.touch-grenade, .touch-melee) span { font-size: 8px; letter-spacing: 0; }
+.touch-control:is(.touch-grenade, .touch-melee) svg { width: 22px; height: 22px; }
+.touch-grenade[data-empty] { opacity: .4; }
+:is(.touch-ability, .touch-melee)[data-ready] { color: var(--signal); border: 2px solid var(--signal); }
 .touch-weapon { border-radius: 4px; padding: 3px 8px; align-items: stretch; text-align: left; }
 .touch-weapon > span { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
 .touch-weapon strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -71,9 +75,9 @@
 .touch-mode .boss-bar { top: max(12px, env(safe-area-inset-top)); width: 26%; }
 .touch-mode .boss-name { font-size: 12px; margin-bottom: 3px; }
 .touch-mode .boss-track { height: 6px; border-width: 1px; }
-.touch-mode .tip-line { bottom: 22%; max-width: 42%; padding: 4px 8px; font-size: 11px; }
-.touch-mode .kill-feed, .touch-mode:has(.team-hud) .kill-feed { top: 29%; right: 32%; max-width: 30%; font-size: 11px; }
-.touch-mode .center-message { top: 25%; max-width: 48%; }
+.touch-mode .tip-line { left: 40%; bottom: 22%; max-width: 36%; padding: 4px 8px; font-size: 11px; }
+.touch-mode .kill-feed, .touch-mode:has(.team-hud) .kill-feed { top: 29%; right: 43%; max-width: 28%; font-size: 11px; }
+.touch-mode .center-message { left: 42%; top: 25%; max-width: 48%; }
 .touch-mode .message-main { font-size: 28px; }
 .touch-mode .message-sub { font-size: 12px; }
 

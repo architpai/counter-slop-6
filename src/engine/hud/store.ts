@@ -27,7 +27,7 @@
  * `style.setProperty` calls and no React work at all.
  */
 import type { Card } from '../game/survival';
-import { key as keyLabel } from './labels';
+import { key as keyLabel, touchKey } from './labels';
 import type { HudView, SlotView, MobileState } from './view';
 import type { BoardModel, PvpModel, ScreenView, UiAction } from './screens';
 import type { ScopeKind } from '../weapons/stats';
@@ -42,7 +42,7 @@ export type HudKey =
   | 'upgrades' | 'evac' | 'relay' | 'ammo' | 'slots' | 'grenades' | 'health' | 'score' | 'wave' | 'modifier'
   | 'timer' | 'ability' | 'weapon' | 'boss' | 'focus' | 'crosshair' | 'scope' | 'grapple'
   | 'message' | 'tip' | 'killFeed' | 'damage' | 'hitmarker' | 'pvp' | 'board'
-  | 'screen' | 'device' | 'mobile' | 'gameplay' | 'breath' | 'execMarks' | 'stragglers' | 'marks' | 'spectate' | 'fps' | 'qualityPrompt';
+  | 'screen' | 'device' | 'nintendo' | 'mobile' | 'gameplay' | 'breath' | 'execMarks' | 'stragglers' | 'marks' | 'spectate' | 'fps' | 'qualityPrompt';
 
 export interface AmmoState {
   magazine: string;
@@ -101,6 +101,8 @@ export interface HudState {
   board: BoardModel | null;
   screen: ScreenView | null;
   device: boolean;
+  /** The pad in use has Nintendo's button names. */
+  nintendo: boolean;
   mobile: MobileState;
   gameplay: boolean;
   breath: BreathState;
@@ -179,7 +181,8 @@ export class HudStore implements HudView {
   board: BoardModel | null = null;
   screen: ScreenView | null = null;
   device = false;
-  mobile: MobileState = { active: false, enabled: false, portrait: false, interrupted: false, online: false, attached: false, aiming: false, airborne: false };
+  nintendo = false;
+  mobile: MobileState = { active: false, enabled: false, portrait: false, interrupted: false, online: false, attached: false, aiming: false, airborne: false, sword: false, execute: false };
   gameplay = false;
   fps: number | null = null;
   qualityPrompt: string | null = null;
@@ -306,7 +309,8 @@ export class HudStore implements HudView {
     this.#emit('gameplay');
   }
 
-  setDevice(pad: boolean): void {
+  setDevice(pad: boolean, nintendo = this.nintendo): void {
+    if (this.nintendo !== nintendo) { this.nintendo = nintendo; this.#emit('nintendo'); }
     if (this.device === !!pad) return;
     this.device = !!pad;
     this.#emit('device');
@@ -318,7 +322,7 @@ export class HudStore implements HudView {
     this.#emit('mobile');
   }
 
-  key(action: string): string { return this.mobile.active ? 'Tap' : keyLabel(action, this.device); }
+  key(action: string): string { return this.mobile.active ? touchKey(action) : keyLabel(action, this.device, this.nintendo); }
 
   setAmmo(mag: number, reserve: number, magSize: number, reloading: boolean): void {
     const rounds = count(mag);

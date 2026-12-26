@@ -8,7 +8,7 @@ const context = await browser.newContext({ viewport: { width: 844, height: 390 }
 const page = await context.newPage(), errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const cdp = await context.newCDPSession(page);
-const read = fn => page.evaluate(fn);
+const read = (fn, arg) => page.evaluate(fn, arg);
 const wait = fn => page.waitForFunction(fn);
 const settle = () => read(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const out = '/tmp/shooter-mobile-check';
@@ -87,7 +87,26 @@ try {
   // Advance the real gun while the same real pointer remains held: no second semi-auto edge.
   await read(() => { const g = window.__game; for (let i = 0; i < 60; i++) { g.input.update(.05); g.player._updateWeapons(.05); } });
   assert.equal(await read(() => window.__game.player.weapon.mag), pistol - 1);
-  await cancel(); await tap('reload'); await wait(() => window.__game.player.weapon.reloading);
+  await cancel();
+  // The grenade: held and aimed with one thumb, thrown on release.
+  const nade = await center('grenade'), held = await read(() => ({ n: window.__game.player.nades.length, yaw: window.__game.player.yaw }));
+  await finger('touchStart', 1, nade.x, nade.y); await finger('touchMove', 1, nade.x + 25, nade.y);
+  await page.waitForFunction(yaw => window.__game.player.grenadeHeld && window.__game.player.yaw !== yaw, held.yaw);
+  assert.equal(await read(() => window.__game.player.nades.length), held.n, 'nothing leaves the hand until it lets go');
+  await finger('touchEnd', 1); await page.waitForFunction(n => window.__game.player.nades.length > n, held.n); // The range refills the pouch at once.
+  assert((await page.locator('[data-touch="grenade"]').textContent()).includes(String(await read(() => window.__game.hud.grenades))), 'the button counts them');
+  // The slash draws the sword; with the gauge full the same button is the execution, held to mark.
+  const hand = await read(() => window.__game.player.wi);
+  await tap('melee'); await wait(() => window.__game.player.holdingSword);
+  await read(() => { window.__game.gs.katanaStreak = 99; }); await wait(() => window.__game.hud.mobile.execute);
+  assert((await page.locator('[data-touch="melee"]').textContent()).includes('EXECUTE'));
+  await page.screenshot({ path: `${out}/execute.png` });
+  const slash = await center('melee'); await finger('touchStart', 1, slash.x, slash.y);
+  await wait(() => window.__game.gs.focus.active);
+  await finger('touchEnd', 1); await wait(() => !window.__game.gs.focus.active);
+  await read(hand => { const g = window.__game; g.gs.katanaStreak = 0; g.player.switchTo(hand); }, hand);
+  await page.waitForFunction(hand => window.__game.player.wi === hand, hand);
+  await tap('reload'); await wait(() => window.__game.player.weapon.reloading);
   await wait(() => !window.__game.player.weapon.reloading);
   assert.equal(await read(() => window.__game.player.weapon.mag), pistol);
 
@@ -171,7 +190,7 @@ try {
   await page.getByRole('button', { name: 'Leave match', exact: true }).tap();
   await wait(() => window.__game.gs.state === 'start');
   assert.deepEqual(errors, []);
-  console.log(`PASS: real touch move/fire/look, semi-auto cadence, scope, reload, real grapple/reel/swing/launch, cancellation, portrait/resume, editor save/reset, 6 layouts, install fallback, and simulated online menu/death policy. Screenshots: ${out}`);
+  console.log(`PASS: real touch move/fire/look, grenade, slash and execution, semi-auto cadence, scope, reload, real grapple/reel/swing/launch, cancellation, portrait/resume, editor save/reset, 6 layouts, install fallback, and simulated online menu/death policy. Screenshots: ${out}`);
 } catch (error) {
   console.error('Browser errors:', errors);
   console.error(await page.locator('body').innerText());

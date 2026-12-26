@@ -12,9 +12,10 @@ import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
 } from 'react';
+import { key as keyLabel } from '@/engine/hud/labels';
 import type { DamageMark, HealthState, HudStore, KillLine as KillLineState } from '@/engine/hud/store';
 import { Backdrop, worldOf } from './Backdrop';
-import { Bold, BoardPanel, PvpPanel, Screen, SCREEN_TITLE_ID } from './Screens';
+import { Bold, BoardPanel, NintendoPad, PvpPanel, Screen, SCREEN_TITLE_ID } from './Screens';
 import { InstallPrompt } from './InstallPrompt';
 import { useHud, useHudSelect } from './useHud';
 import { UPGRADES, scoreMultiplier } from '@/engine/game/survival';
@@ -149,7 +150,7 @@ export const Ammo = memo(function Ammo({ store }: { store: HudStore }) {
 export const Slots = memo(function Slots({ store }: { store: HudStore }) {
   rendered();
   const slots = useHud(store, 'slots');
-  const pad = useHud(store, 'device');
+  const pad = useHud(store, 'device'), nintendo = useHud(store, 'nintendo');
   return (
     <div className="weapon-slots" data-hud="slots">
       {slots.map((slot, index) => (
@@ -158,7 +159,7 @@ export const Slots = memo(function Slots({ store }: { store: HudStore }) {
         </div>
       ))}
       {slots.some(slot => slot.name === 'SWORD')
-        ? <div className="melee-hint"><b>{pad ? 'R1 / RB' : 'F / V'}</b> QUICK SLASH <span>∞</span></div> : null}
+        ? <div className="melee-hint"><b>{pad ? keyLabel('melee', true, nintendo) : 'F / V'}</b> QUICK SLASH <span>∞</span></div> : null}
     </div>
   );
 });
@@ -579,10 +580,27 @@ export const Scoreboard = memo(function Scoreboard({ store }: { store: HudStore 
   return <div className="scoreboard" data-hud="board" hidden={model === null}>{model === null ? null : <BoardPanel model={model} />}</div>;
 });
 
+/** Kept free under the menu for the hints: `.gamepad .screen-overlay` pads by as much. */
+const PAD_HINTS_HEIGHT = 36;
+
+/** What the pad's buttons do on this menu (engine/pad-menu.ts). */
+function PadHints({ kind, nintendo }: { kind: string; nintendo: boolean }) {
+  const name = (action: string): string => keyLabel(action, true, nintendo);
+  const pages = kind === 'main' || kind === 'pause' || kind === 'menu';
+  const start = { main: 'start solo', dead: 'restart', pause: 'resume', menu: 'resume', matchOn: 'play' }[kind];
+  return <p className="pad-hints" aria-hidden="true">
+    <span><b>{name('confirm')}</b> select</span>
+    {kind === 'dead' || kind === 'lobby' || kind === 'matchOn' ? null : <span><b>{name('back')}</b> back</span>}
+    {pages ? <span><b>{name('page')}</b> page</span> : null}
+    {start ? <span><b>{name('pause')}</b> {start}</span> : null}
+  </p>;
+}
+
 export const ScreenOverlay = memo(function ScreenOverlay({ store }: { store: HudStore }) {
   rendered();
   const view = useHud(store, 'screen');
   const device = useHud(store, 'device');
+  const nintendo = useHud(store, 'nintendo');
   const mobile = useHud(store, 'mobile');
   const panelRef = useRef<HTMLElement>(null);
 
@@ -635,7 +653,7 @@ export const ScreenOverlay = memo(function ScreenOverlay({ store }: { store: Hud
     const fit = (): void => {
       panel.style.zoom = '1';
       if (mobile.active) return; // Touch menus scroll; never shrink their targets.
-      const zoom = Math.min(1, (window.innerWidth - 24) / panel.scrollWidth, (window.innerHeight - 24) / panel.scrollHeight);
+      const zoom = Math.min(1, (window.innerWidth - 24) / panel.scrollWidth, (window.innerHeight - 24 - (device ? PAD_HINTS_HEIGHT : 0)) / panel.scrollHeight);
       panel.style.zoom = zoom.toFixed(3);
     };
     const observer = new ResizeObserver(fit);
@@ -650,8 +668,9 @@ export const ScreenOverlay = memo(function ScreenOverlay({ store }: { store: Hud
       hidden={view === null} onClick={click} onKeyDown={key} onKeyUp={key}>
       {view === null || view.world === undefined ? null : <Backdrop world={worldOf(view.world)} open={kind !== 'main' && kind !== 'online' && kind !== 'lobby'} />}
       <section ref={panelRef} className="screen-panel" data-hud="panel" data-screen-kind={kind ?? undefined} role="dialog" aria-modal="true" aria-label="Game menu" aria-labelledby={SCREEN_TITLE_ID} tabIndex={-1}>
-        <div className="screen-content"><QualityPrompt store={store} inPanel={true} />{view === null ? null : <Screen view={view} pad={device} onAction={(act, value, ev) => store.onUiAction?.(act, value, ev)} />}<InstallPrompt visible={view?.kind === 'main' && mobile.active} /></div>
+        <div className="screen-content"><QualityPrompt store={store} inPanel={true} />{view === null ? null : <NintendoPad value={nintendo}><Screen view={view} pad={device} onAction={(act, value, ev) => store.onUiAction?.(act, value, ev)} /></NintendoPad>}<InstallPrompt visible={view?.kind === 'main' && mobile.active} /></div>
       </section>
+      {device && view !== null && view.kind !== 'over' ? <PadHints kind={view.kind} nintendo={nintendo} /> : null}
     </div>
   );
 });

@@ -13,6 +13,7 @@ import { NavGrid, BOSS_CLEARANCE, BOSS_HEADROOM } from './nav';
 import { Audio } from './audio';
 import { Net } from './net';
 import { Input } from './input';
+import { PadMenu } from './pad-menu';
 import { Effects, GORE_SCALE } from './effects';
 import type { Gore } from './effects';
 import { buildLevel, disposeLevel, validKey } from './level/index';
@@ -48,6 +49,7 @@ import type { CoopApi } from './game/coop';
 import type { UiApi, ScreenName } from './game/ui';
 import type { PickupsApi } from './game/pickups';
 import type { BreakablesApi } from './game/breakables';
+import { isNintendo } from './hud/labels';
 import type { HudView } from './hud/view';
 
 export { loadTacticalModels } from './render/tactical';
@@ -601,7 +603,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   };
   input.onDeviceChange = device => {
     applyLook(); syncTouch();
-    hud.setDevice(device === 'gamepad'); hud.setWeapon(player.weapon.name, player.weapon.hint);
+    hud.setDevice(device === 'gamepad', isNintendo(input.padId)); hud.setWeapon(player.weapon.name, player.weapon.hint);
     if (app.screen) app.ui.redraw();
   };
   function interruptTouch(): void {
@@ -609,6 +611,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (!input.usingTouch || !game.playing() || gs.menu) return;
     touchInterrupted = true; app.pause(); syncTouch();
   }
+  const executeReady = (): boolean => !!player.sword && (gs.focus.active || gs.katanaStreak >= CHARGE_FULL) && (gs.mode !== 'ffa' || app.coop.active());
+  input.touch.getExecuteReady = executeReady;
   function syncTouch(): void {
     const active = input.usingTouch;
     if (!active || !['play', 'pause', 'dying'].includes(gs.state)) touchInterrupted = false;
@@ -617,7 +621,8 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (input.touch.enabled && !enabled) input.clearTouch();
     input.touch.enabled = enabled;
     hud.setMobile({ active, enabled, portrait: portrait(), interrupted: touchInterrupted,
-      online: gs.mode === 'ffa', attached: player.grapple.mode === 'on', aiming: input.touch.aiming, airborne: !player.body.onGround });
+      online: gs.mode === 'ffa', attached: player.grapple.mode === 'on', aiming: input.touch.aiming, airborne: !player.body.onGround,
+      sword: !!player.sword, execute: executeReady() });
   }
   listen(window, 'blur', interruptTouch);
   listen(document, 'visibilitychange', () => { if (document.hidden) interruptTouch(); });
@@ -644,6 +649,7 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
   // ---- frame loop
   const ring = beaconRing(scene);
   const up = new Vector3(0, 1, 0);
+  const padMenu = new PadMenu(input, document);
   let roomCheck = 0;
   let lockTipT = 0.5, healT = 2, boardLatch = false;
   const fx = { hurt: 0, flash: 0, slow: 0, lowHp: 0, dusk: 0, outage: 0, storm: 0, gamma: 0 };
@@ -659,8 +665,11 @@ export function boot(canvas: HTMLCanvasElement, hud: HudView): GameHandle {
     if (run.canExtract && input.extractPressed()) run.extract();
 
     const { state } = gs;
+    // With a menu up the pad works its buttons (pad-menu.ts); the keyboard's confirm and pause keys act on the screen as before.
+    const padded = app.screen !== null && padMenu.update(dt, app.ui.screenClick);
     const confirm = input.pressed('jump') || input.pressed('confirm');
-    if (state === 'start' || state === 'pause' || state === 'dead') {
+    if (padded) { /* The menu has it. */ }
+    else if (state === 'start' || state === 'pause' || state === 'dead') {
       if (confirm || (state === 'pause' && input.pressed('pause'))) app.ui.screenClick();
     } else if (state === 'play' || (state === 'dying' && gs.mode === 'ffa')) {
       if (input.pressed('pause')) { if (gs.menu) app.resume(); else { app.pause(); input.exitLock(); } }

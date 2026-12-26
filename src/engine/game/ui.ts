@@ -44,8 +44,10 @@ export function createUI(app: App): UiApi {
   let joinCode = '', newBest = false;
   const gfx = () => ({ choice: quality.choice, auto: quality.autoPreset, values: { ...quality.values }, fpsCounter: quality.fpsCounter,
     msaaSoft: ctx.renderer?.msaaDepthReadable ?? true });
+  /** On a pad A presses the button in focus, so the one key that always plays, resumes or restarts is Start. */
+  const confirmKey = () => hud.key(ctx.input.usingGamepad ? 'pause' : 'confirm');
   const look = () => ({ sens: settings.sens, touchSens: settings.touchSens, touch: ctx.input.usingTouch, acogSens: settings.acogSens, sniperSens: settings.sniperSens,
-    mix: settings.mix, fov: settings.fov, brightness: settings.brightness, invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: hud.key('confirm'), gfx: gfx() });
+    mix: settings.mix, fov: settings.fov, brightness: settings.brightness, invert: settings.invert, music: settings.music, gore: settings.gore, confirmKey: confirmKey(), gfx: gfx() });
   /** A pick under way: `LOADOUT_SIZE` slots, some of them empty. Saved (`pickLoadout`) once full. */
   let draft: (WeaponKind | null)[] | null = null;
   const weapons = () => ({ hero: settings.hero, optic: settings.optic, r4cOptic: settings.r4cOptic, choices: LOADOUT_CHOICES,
@@ -127,7 +129,7 @@ export function createUI(app: App): UiApi {
     }),
     pause: () => ({ wave: gs.wave, score: gs.score, training: gs.mode === 'training', world: ctx.level.key, place: LEVELS.find(level => level.key === ctx.level.key)?.name, ...look(), ...weapons() }),
     menu: () => ({ code: net.code ?? lobby.code ?? '', rows: app.ffa.boardRows(), ...app.ffa.onlineInfo(), ...look(), ...weapons() }),
-    matchOn: () => ({ confirmKey: hud.key('confirm'), ...app.ffa.onlineInfo() }),
+    matchOn: () => ({ confirmKey: confirmKey(), ...app.ffa.onlineInfo() }),
     dead: () => {
       const run = app.solo.run;
       if (run.daily) {
@@ -142,7 +144,7 @@ export function createUI(app: App): UiApi {
         extracted: run.extracted, bonus: run.bonus, daily: !!run.daily, specialties: run.specialties,
         waves: gs.wave, cleared: run.cleared, seconds: Math.floor(run.seconds), streak: run.streak,
         objectives: run.objectives, kills: gs.kills, score: gs.score, best: run.results?.[0]?.score ?? settings.best,
-        newBest, checkpoint: settings.checkpoint, startWave: settings.startWave, confirmKey: hud.key('confirm'),
+        newBest, checkpoint: settings.checkpoint, startWave: settings.startWave, confirmKey: confirmKey(),
       };
     },
     over: () => ({

@@ -380,6 +380,12 @@ export class CharacterStage {
       const lines = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 200 : 1;
       this.zoom(Math.exp(-clamp(event.deltaY * lines, -150, 150) * (event.ctrlKey ? 0.01 : 0.0022)), height(event.clientY));
     }, { signal, passive: false });
+    // A pad's right stick and triggers (engine/pad-menu.ts).
+    host.addEventListener('stagelook', event => {
+      const { yaw, pitch, zoom } = (event as CustomEvent<{ yaw: number; pitch: number; zoom: number }>).detail;
+      if (yaw || pitch) this.turn(yaw, pitch);
+      if (zoom !== 1) this.zoom(zoom);
+    }, { signal });
     host.addEventListener('dblclick', () => this.reset(), { signal });
     host.addEventListener('keydown', event => {
       const keys: Record<string, () => void> = {
