@@ -1,3 +1,4 @@
+import type { HeroId } from '../heroes';
 import { Vector3 } from 'three';
 import { Body } from '../physics';
 import { clamp, damp, rand } from '../util';
@@ -11,7 +12,7 @@ import { PARRY_CHARGE } from '../weapons/sword';
 import type { SlashWave } from '../weapons/wave';
 import { MAX_GRENADES } from '../types';
 import type { Ctx, Enemy, HitInfo, LastHit, Projectile, Target, WeaponState } from '../types';
-import { initCamera, updateBob, updateCamera, idleCamera, HIP_FOV } from './camera';
+import { initCamera, updateBob, updateCamera, idleCamera, aimFov, HIP_FOV } from './camera';
 import type { CameraState } from './camera';
 import { initMovement, updateMovement, integrateMovement, AIR_JUMPS, GRAVITY, STAND_HEIGHT, EYE_HEIGHT } from './movement';
 import type { MovementState } from './movement';
@@ -26,7 +27,7 @@ const isGun = (w: Weapon): w is Gun => w.isGun;
 const STILL_LOOK = Object.freeze({ x: 0, y: 0 });
 
 /** What a first-person spectator copies of the player it watches: the weapon it holds, and whether it aims. */
-export interface WatchedGun { kind: WeaponKind; aim: boolean }
+export interface WatchedGun { /** Who they look like: their hands' colours. */ hero?: HeroId | null; kind: WeaponKind; aim: boolean }
 
 const direction = new Vector3();
 const point = new Vector3();
@@ -50,8 +51,12 @@ export class Player implements Target {
   /** True while the idle camera drives the transform, which freezes the getters. */
   _idle: boolean;
   name: string;
+  /** Who the player looks like, null the plain operator: their grapple's looks and sounds. */
+  hero: HeroId | null = null;
   team: number;
   motion = 1;
+  /** Hip-fire vertical field of view (Settings → View). */
+  fov: number = HIP_FOV;
   launchReady = false;
   maxHp: number;
   hp: number;
@@ -74,6 +79,10 @@ export class Player implements Target {
   grenades: number;
   gravityScale: number;
   dashLock: boolean;
+  /** Seconds left held to the spot (a snare, a charging beam): no steps and no jump. */
+  rootT = 0;
+  /** Seconds left of flying on back rockets (game/abilities.ts). */
+  thrustT = 0;
   firing: boolean;
   /** Set by `main` / PvP, for kill credit. */
   lastHitBy: string | null;
@@ -268,6 +277,7 @@ export class Player implements Target {
     this.ctx.input.clearTouch();
     this._idle = false;
     this.detachGrapple(false);
+    this.grapple.line.hide();
     this.clearNades();
     clearWaves(this);
     this._lend(null);
@@ -286,7 +296,8 @@ export class Player implements Target {
     this.recoilPitch.set(0);
     this.recoilYaw.set(0);
     this.hurtFx = this.flashFx = this.deathTime = 0;
-    this.crouching = this.sliding = this.dashLock = false;
+    this.rootT = this.thrustT = 0;
+    this.crouching = this.sliding = this.dashLock = this.airCrouch = this.jumpRise = false;
     this.sinceDamage = 10;
     this.dashCd = 0;
     this.airJumps = AIR_JUMPS;
@@ -327,7 +338,7 @@ export class Player implements Target {
     const { input } = this.ctx;
     const optic = isGun(this.weapon) && this.weapon.scope ? this.weapon.scopeKind : null;
     // Constant on-screen travel per mouse count: scale by the tangent ratio of the two FOVs.
-    const ratio = Math.tan(this.weapon.adsFov * Math.PI / 360) / Math.tan(HIP_FOV * Math.PI / 360);
+    const ratio = Math.tan(aimFov(this) * Math.PI / 360) / Math.tan(this.fov * Math.PI / 360);
     const sensitivity = !this.aiming ? 1
       : ratio * (optic === 'acog' ? input.acogScale : optic === 'sniper' ? input.sniperScale : 1);
     this.yaw += input.look.x * sensitivity;
@@ -338,9 +349,11 @@ export class Player implements Target {
       this.coyote = 0.13;
       updateCamera(this, dt);
       this.weapon.animate(this.weaponState(), dt);
+      updateGrappleVisual(this, dt);
       return;
     }
     updateMovement(this, dt);
+    this._held(dt);
     updateGrapple(this, dt);
     integrateMovement(this, dt);
     if (this.sinceDamage > this.regenDelay) this.heal(this.regenRate * dt);
@@ -348,10 +361,27 @@ export class Player implements Target {
     updateBreath(this, dt);
     updateBob(this, dt);
     updateCamera(this, dt);
-    updateGrappleVisual(this);
+    updateGrappleVisual(this, dt);
     updateGrenades(this, dt, this.alive);
     updateWaves(this, dt);
     this._updateWeapons(dt);
+  }
+
+  /** What an ability does to how this player moves: roots stop them, rockets carry them. */
+  _held(dt: number): void {
+    const vel = this.body.vel, { input } = this.ctx;
+    if (this.rootT > 0) {
+      this.rootT -= dt;
+      vel.x = damp(vel.x, 0, 18, dt); vel.z = damp(vel.z, 0, 18, dt);
+      if (vel.y > 0) vel.y = 0;
+      this.sliding = false;
+    } else if (this.thrustT > 0) {
+      this.thrustT = Math.max(0, this.thrustT - dt);
+      // Weightless while they burn: up with jump, down with crouch, a slow drift up by themselves.
+      vel.y = damp(vel.y, input.down('jump') ? 8.5 : input.down('crouch') ? -8 : 1.2, 7, dt);
+      vel.x = damp(vel.x, this.wish.x * 11, 4.5, dt); vel.z = damp(vel.z, this.wish.z * 11, 4.5, dt);
+      this.body.onGround = this.sliding = false;
+    }
   }
 
   _updateWeapons(dt: number): void {
@@ -462,7 +492,7 @@ export class Player implements Target {
     if (this.executing || !validVector(dir) || !Number.isFinite(amount)) return;
     this.body.vel.addScaledVector(dir, amount);
     this.body.vel.y += amount * 0.5;
-    this.body.onGround = false;
+    this.body.onGround = this.jumpRise = false;
   }
 
   die(): void {
@@ -479,6 +509,7 @@ export class Player implements Target {
     this.deathTime = 0;
     this.ctx.audio.death();
     this.detachGrapple(false);
+    this.grapple.line.hide();
     this.ctx.game.onPlayerDeath();
   }
 

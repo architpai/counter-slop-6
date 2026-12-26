@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
+import { CharacterStage } from './CharacterStage';
 import { ControlEditor } from './ControlEditor';
-import { KEYBOARD_ROWS, PAD_ROWS } from '@/engine/hud/labels';
+import { Glitch, worldNumber } from './Backdrop';
+import { KEYBOARD_ROWS, NINTENDO_ROWS, PAD_ROWS } from '@/engine/hud/labels';
+import { HEROES, heroOf } from '@/engine/heroes';
+import { abilityOf } from '@/engine/abilities';
+import type { AbilityInfo } from '@/engine/abilities';
 import { ONLINE_MODES, TEAM_NAMES, isTeam, isTeamMode } from '@/engine/game/team-rules';
 import type { OnlineMode } from '@/engine/game/team-rules';
 import { playerCap } from '@/engine/game/coop-rules';
@@ -11,6 +16,7 @@ import type {
   BoardModel, BoardRow, DeadModel, GfxModel, LobbyModel, LobbyPlayer, MainModel, MatchOnModel, MenuModel,
   OnlineInfo, OnlineModel, OverModel, PauseModel, PvpModel, ScreenView, UiAction, LookModel, WeaponSettingsModel,
 } from '@/engine/hud/screens';
+import { BRIGHTNESS_RANGE, FOV_RANGE } from '@/engine/hud/screens';
 import { ANTIALIAS_SPEC } from '@/engine/render/quality';
 import type { GfxValues, PresetChoice } from '@/engine/render/quality';
 
@@ -23,6 +29,8 @@ export type Act = (act: UiAction, value: string | null, ev: Event) => void;
 
 /** The id every screen's `<h1>` carries, so the panel can label itself. */
 export const SCREEN_TITLE_ID = 'hud-screen-title';
+/** The pad in use has Nintendo's button names. */
+export const NintendoPad = createContext(false);
 
 // ------------------------------------------------------------------- helpers
 
@@ -63,7 +71,7 @@ export function Bold({ text }: { text: string }) {
 // ------------------------------------------------------------------- pieces
 
 function Title({ text, sub = '' }: { text: string; sub?: string }) {
-  return <><h1 className="screen-title" id={SCREEN_TITLE_ID}>{text}</h1>{sub ? <h2 className="screen-subtitle">{sub}</h2> : null}</>;
+  return <><h1 className="screen-title" id={SCREEN_TITLE_ID}><Glitch text={text} /></h1>{sub ? <h2 className="screen-subtitle">{sub}</h2> : null}</>;
 }
 
 function Status({ text }: { text: string }) {
@@ -84,10 +92,6 @@ function Button({ act, text, onAction, value = null, primary = false, sub = '', 
   );
 }
 
-function MainMenu({ onAction }: { onAction: Act }) {
-  return <div className="screen-actions" data-ui-block=""><Button act="mainMenu" text="MAIN MENU" onAction={onAction} /></div>;
-}
-
 function Prompt({ confirmKey, end, start = 'CLICK ANYWHERE' }: { confirmKey: string; end: string; start?: string }) {
   if (confirmKey === 'Tap') return <p className="screen-prompt">TAP THE BACKGROUND {end}</p>;
   return <p className="screen-prompt">{start} (or press <span data-control="confirm">{confirmKey}</span>) {end}</p>;
@@ -100,6 +104,7 @@ function Prompt({ confirmKey, end, start = 'CLICK ANYWHERE' }: { confirmKey: str
 export function Controls({ pad, touch = false }: { pad: boolean; touch?: boolean }) {
   const [selected, setSelected] = useState<'keyboard' | 'gamepad' | 'touch' | null>(null);
   const [editing, setEditing] = useState(false);
+  const nintendo = useContext(NintendoPad);
   const active = selected ?? (touch ? 'touch' : pad ? 'gamepad' : 'keyboard');
   const rows = active === 'touch' ? [
     '<b>Move</b> drag the left stick. Push fully forward to sprint.',
@@ -108,9 +113,12 @@ export function Controls({ pad, touch = false }: { pad: boolean; touch?: boolean
     '<b>Grapple</b> tap to hook or detach. Hold to reel, release to swing. Drag to aim.',
     '<b>Jump / Launch</b> jump, wall jump, or launch from the attached rope.',
     '<b>Slide / Dash</b> hold to crouch or slide. Press in the air to dash.',
+    '<b>Grenade</b> hold to throw further, drag to aim, let go to throw.',
+    '<b>Slash</b> cuts with the sword. When it says Execute, hold it, drag over enemies to mark them, let go to strike.',
+    '<b>Power</b> your character’s ability, once it lights up.',
     '<b>Reload / Weapon</b> tap Reload; tap the ammo display to change gun.',
     '<b>Menu</b> pauses solo and training. Online matches keep running.',
-  ] : active === 'gamepad' ? PAD_ROWS : KEYBOARD_ROWS;
+  ] : active === 'gamepad' ? nintendo ? NINTENDO_ROWS : PAD_ROWS : KEYBOARD_ROWS;
   return (
     <div className="controls-panel" data-ui-block="">
       <div className="control-switch" role="group" aria-label="Control device">
@@ -126,7 +134,7 @@ export function Controls({ pad, touch = false }: { pad: boolean; touch?: boolean
       </div>
       {active === 'touch' && <>
         <button type="button" className="screen-button" onClick={() => setEditing(true)}>Edit controls</button>
-        <p className="screen-footer">Landscape play. Two-thumb and claw layouts. Grenades, melee, focus attacks and gyro are not touch controls in this pass.</p>
+        <p className="screen-footer">Landscape play. Two-thumb and claw layouts. Every button can be moved, resized and faded.</p>
       </>}
       {editing && <ControlEditor onClose={() => setEditing(false)} onSave={() => window.dispatchEvent(new Event('touchlayoutchange'))} />}
     </div>
@@ -165,6 +173,35 @@ function Weapons({ model, onAction, collapsible = false }: {
     <summary>Weapons <span>Loadout and scopes</span></summary>
     {content}
   </details> : <section className="weapons-section" aria-label="Weapons">{content}</section>;
+}
+
+const PLAIN = { id: '', name: 'Operator', line: 'Standard issue.' };
+const CHARACTERS = [PLAIN, ...HEROES];
+const powerOf = (id: string): AbilityInfo | null => abilityOf(heroOf(id)?.id ?? null);
+const portrait = (id: string): string => `/characters/portraits/${id || 'operator'}.webp`;
+
+/** Who the player is to everyone else, and what they can do. Every character is hit the same. */
+function Characters({ model, onAction, collapsible = false }: { model: WeaponSettingsModel; onAction: Act; collapsible?: boolean }) {
+  const worn = CHARACTERS.find(character => character.id === model.hero) ?? PLAIN;
+  const content = <div className={`character-picker${collapsible ? ' compact' : ''}`} data-ui-block="" data-ui-input-block="">
+    {/* In the lobby the panel shrinks to fit its page: only the faces there. */}
+    {collapsible ? null : <CharacterStage id={worn.id} name={worn.name} line={worn.line} picture={portrait(worn.id)} ability={powerOf(worn.id)} />}
+    <div className="character-choices">
+      {collapsible ? null : <h4 className="loadout-title">Character <span>each with a power of their own</span></h4>}
+      <div className="character-grid" role="group" aria-label="Character">
+        {CHARACTERS.map(character => <button type="button" className="character-card" key={character.id} data-act="hero" data-value={character.id}
+          aria-pressed={character === worn} onClick={event => onAction('hero', character.id, event.nativeEvent)}>
+          <span className="character-face"><img src={portrait(character.id)} alt="" width={540} height={720} loading="lazy" /></span>
+          <b>{character.name}</b><small>{powerOf(character.id)?.name ?? 'No power'}</small>
+        </button>)}
+      </div>
+      <p className="weapon-customization-note">Everyone is the same size to hit. The blue parts take your team’s colour. Change mid-game and the new power starts on its cooldown. Saved on this device.</p>
+    </div>
+  </div>;
+  return collapsible ? <details className="weapons-section" data-ui-block="" data-ui-input-block="">
+    <summary>Character <span>{worn.name}</span></summary>
+    {content}
+  </details> : <section className="weapons-section" aria-label="Character">{content}</section>;
 }
 
 /** The loadout's slots in order (slot 1 is key 1); null for an empty one. */
@@ -370,6 +407,18 @@ function Sensitivity({ act, label, value, onAction }: {
     <output>{readout}%</output></label>;
 }
 
+function ViewSlider({ act, label, value, range, readout, onAction }: {
+  act: 'fov' | 'brightness'; label: string; value: number; range: readonly [number, number]; readout: (value: number) => string; onAction: Act;
+}) {
+  const [level, setLevel] = useState(value);
+  return <label className="settings-row">{label}<input type="range" data-act={act} min={range[0]} max={range[1]} step={act === 'fov' ? 1 : 5}
+    value={level} style={fill(level, ...range)} aria-valuetext={readout(level)} onChange={event => {
+      setLevel(Number(event.target.value)); onAction(act, event.target.value, event.nativeEvent);
+    }} /><output>{readout(level)}</output></label>;
+}
+/** The width a vertical field of view covers on a 16:9 screen, which is how other shooters quote it. */
+const across = (vertical: number): string => `${Math.round(2 * Math.atan(Math.tan(vertical * Math.PI / 360) * 16 / 9) * 180 / Math.PI)}°`;
+
 const PRESET_NAMES: Record<PresetChoice, string> = {
   auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom',
 };
@@ -467,6 +516,11 @@ function Settings({ model, onAction }: { model: SettingsModel; onAction: Act }) 
           <Sensitivity act="sniperSens" label="Sniper sensitivity" value={model.sniperSens} key={`sniper-${model.sniperSens}`} onAction={onAction} />
           <p>Scoped settings are independent of look. 100% is the standard scoped speed.</p>
         </div>
+        {model.fov !== undefined && model.brightness !== undefined && <div className="sensitivity-settings">
+          <h3>View</h3>
+          <ViewSlider act="fov" label="Field of view" value={model.fov} range={FOV_RANGE} readout={across} onAction={onAction} />
+          <ViewSlider act="brightness" label="Brightness" value={model.brightness} range={BRIGHTNESS_RANGE} readout={value => `${value}%`} onAction={onAction} />
+        </div>}
         {/*
           Uncontrolled on purpose: toggling one does not make the engine redraw,
           so a controlled box would freeze at its old value. The key remounts it
@@ -478,7 +532,7 @@ function Settings({ model, onAction }: { model: SettingsModel; onAction: Act }) 
         {model.mix && <details className="sensitivity-settings graphics-advanced">
           <summary>Audio &amp; motion</summary>
           {([['musicVolume', 'Music volume'], ['effectsVolume', 'Effects volume'], ['ambience', 'Ambience'],
-            ['motion', 'Camera shake & roll'], ['flash', 'Screen flash']] as const).map(([key, label]) =>
+            ['motion', 'Camera motion'], ['flash', 'Screen flash']] as const).map(([key, label]) =>
             <MixControl key={key} setting={key} label={label} value={model.mix![key]} onAction={onAction} />)}
         </details>}
         <fieldset className="settings-row optic-picker gore-picker" aria-label="Blood">
@@ -513,14 +567,14 @@ function Maps({ model, onAction, disabled = false, previews = false }: { model: 
   if (choices.length < 2) return null;
   return (
     <div className={`map-picker${previews ? ' map-previews' : ''}`} data-ui-block="">
-      <h3>Choose your map</h3>
+      <h3>Choose your world</h3>
       {choices.map((map, index) => {
         const selected = map.key === model.mapKey;
         return (
           <button type="button" className={`screen-button map-choice${selected ? ' selected' : ''}`} data-act="pickMap"
-            aria-pressed={selected} disabled={disabled} key={map.key}
+            aria-pressed={selected} disabled={disabled} key={map.key} data-world={map.key}
             onClick={event => onAction('pickMap', map.key, event.nativeEvent)}>
-            {previews ? <><img src={`/maps/${map.key}.webp`} alt="" width={1280} height={720} />
+            {previews ? <><img src={`/maps/${map.key}.webp`} alt="" width={1920} height={1080} />
               <span className="map-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span></> : null}
             <span className="map-name">{map.name}</span><small>{map.blurb}</small>
           </button>
@@ -559,7 +613,7 @@ function TeamSummary({ model }: { model: OnlineInfo }) {
 function LobbyRoster({ players }: { players: LobbyPlayer[] }) {
   return <div className="lobby-players">
     {players.map(player => <div className={player.self ? 'self' : undefined} key={player.id}>
-      <span>{player.name}{player.host ? <span className="dim"> · host</span> : null}</span>
+      <span><i className="roster-face" style={{ backgroundImage: `url(${portrait(player.hero ?? '')})` }} />{player.name}{player.host ? <span className="dim"> · host</span> : null}</span>
       <span>{player.self ? 'you' : ''}</span>
     </div>)}
     {players.length === 0 ? <p className="screen-footer">Waiting for players</p> : null}
@@ -606,45 +660,61 @@ function DailyPanel({ model, onAction }: { model: MainModel; onAction: Act }) {
 }
 
 function MainScreen({ model, pad, onAction }: { model: MainModel; pad: boolean; onAction: Act }) {
-  const [page, setPage] = useState<'play' | 'daily' | 'weapons' | 'controls' | 'settings' | null>(null);
-  // Controller-only players can read their controls before the confirm button
-  // starts play; explicit mouse/keyboard navigation keeps the chosen page.
-  const currentPage = page ?? (pad ? 'controls' : 'play');
+  const [page, setPage] = useState<'play' | 'daily' | 'character' | 'weapons' | 'controls' | 'settings' | null>(null);
+  const currentPage = page ?? 'play';
   const best = count(model.best);
-  // The poster: brand and launch buttons on the left on every page; the page
-  // itself (the map panels, or a sheet of controls/settings) on the right.
+  // The brand and launch buttons are on the left on every page; the page itself (the chosen world and who walks into
+  // it, or a sheet of controls/settings) on the right. Backdrop.tsx draws the world behind them.
   return (
     <div className="main-menu" data-page={currentPage}>
       <div className="main-side">
         <nav className="menu-nav" aria-label="Main menu pages" data-ui-block="">
-          {(['play', 'daily', 'weapons', 'controls', 'settings'] as const).map(item => (
+          {(['play', 'daily', 'character', 'weapons', 'controls', 'settings'] as const).map(item => (
             <button type="button" key={item} aria-pressed={currentPage === item} aria-controls="main-menu-content" onClick={() => setPage(item)}>{item}</button>
           ))}
         </nav>
-        <h1 className="screen-title main-title" id={SCREEN_TITLE_ID}><span>COUNTER</span> <span>SLOP <span className="six">6</span></span></h1>
-        <h2 className="screen-subtitle">a tactical survival shooter, allegedly</h2>
+        <h1 className="screen-title main-title" id={SCREEN_TITLE_ID}><Glitch text="COUNTER" /> <span><Glitch text="SLOP" className="slop" /> <span className="six">6</span></span></h1>
+        <h2 className="screen-subtitle">every world crashed into this one. bring a gun.</h2>
         <div className="main-launch">
           <div className="screen-actions launch-actions" data-ui-block="">
             <Button act="start" text="START SOLO" primary sub={count(model.startWave) > 1 ? `from wave ${count(model.startWave)}` : 'survive the waves'} onAction={onAction} />
-            <Button act="online" text="PLAY ONLINE" sub="deathmatch · team modes · co-op waves" onAction={onAction} />
-            <Button act="training" text="TRAINING GROUND" sub="inspect models · passive targets" onAction={onAction} />
+            <Button act="online" text="PLAY ONLINE" sub="versus · teams · co-op" onAction={onAction} />
+            <Button act="training" text="TRAINING GROUND" sub="try your power" onAction={onAction} />
           </div>
-          <StartWave model={model} onAction={onAction} />
-          {best > 0 ? <p className="screen-footer best-tag"><small>PERSONAL BEST</small> <b>{best}</b></p>
-            : <p className="screen-footer">One more wave. One more try.</p>}
+          <div className="launch-foot">
+            <StartWave model={model} onAction={onAction} />
+            {best > 0 ? <p className="best-tag"><small>PERSONAL BEST</small> <b>{best}</b></p> : null}
+          </div>
         </div>
       </div>
-      <div id="main-menu-content" className={`menu-page${currentPage === 'play' ? '' : ' menu-sheet'}`}>
-        {currentPage === 'play' ? <Maps model={model} onAction={onAction} previews />
+      <div id="main-menu-content" className={`menu-page${currentPage === 'play' ? ' menu-worlds' : ' menu-sheet'}`}>
+        {currentPage === 'play' ? <Worlds model={model} onAction={onAction} onCharacter={() => setPage('character')} />
           : currentPage === 'daily' ? <DailyPanel model={model} onAction={onAction} />
           : currentPage === 'controls' ? <>
             <Controls pad={pad} touch={model.touch} />
             {pad ? <p className="screen-footer">Press {model.confirmKey} to start solo</p> : null}
-          </> : currentPage === 'weapons' ? <Weapons model={model} onAction={onAction} />
+          </> : currentPage === 'character' ? <Characters model={model} onAction={onAction} />
+          : currentPage === 'weapons' ? <Weapons model={model} onAction={onAction} />
             : <Settings model={model} onAction={onAction} />}
       </div>
     </div>
   );
+}
+
+/** The Play page: the chosen world by name, the player's character about to step into it, and the way to the others. */
+function Worlds({ model, onAction, onCharacter }: { model: MainModel; onAction: Act; onCharacter: () => void }) {
+  const here = model.maps.find(map => map.key === model.mapKey) ?? model.maps[0];
+  const worn = CHARACTERS.find(character => character.id === model.hero) ?? PLAIN, power = powerOf(worn.id);
+  return <>
+    <div className="world-stage" data-ui-block="">
+      {here ? <div className="world-title" key={here.key}><small>WORLD {worldNumber(here.key)}</small><Glitch text={here.name} /><p>{here.blurb}</p></div> : null}
+      <button type="button" className="world-hero" onClick={onCharacter} aria-label={`${worn.name}. Change character`}>
+        <img src={portrait(worn.id)} alt="" width={540} height={720} />
+        <span><b>{worn.name}</b><small>{power?.name ?? 'No power'} · change</small></span>
+      </button>
+    </div>
+    <Maps model={model} onAction={onAction} previews />
+  </>;
 }
 
 function CodeInput({ code, onAction }: { code: string; onAction: Act }) {
@@ -698,6 +768,7 @@ function LobbyScreen({ model, onAction }: { model: LobbyModel; onAction: Act }) 
       {!model.isHost ? <p className="screen-footer">The host chooses the mode and map.</p> : null}
       <Maps model={model} onAction={onAction} disabled={!model.isHost} />
       {coop && model.isHost ? <StartWave model={{ checkpoint: model.checkpoint ?? 0, startWave: model.startWave ?? 1 }} onAction={onAction} /> : null}
+      <Characters model={model} onAction={onAction} collapsible />
       <Weapons model={model} onAction={onAction} collapsible />
       <p className="screen-footer">{model.isPublic
         ? 'this lobby is public: anyone can quick play in, or type the code'
@@ -727,43 +798,60 @@ function LobbyScreen({ model, onAction }: { model: LobbyModel; onAction: Act }) 
 }
 
 function PauseOptions({ model, pad, onAction }: { model: LookModel & WeaponSettingsModel; pad: boolean; onAction: Act }) {
-  const [page, setPage] = useState<'controls' | 'settings' | 'weapons'>('controls');
+  const [page, setPage] = useState<'controls' | 'settings' | 'weapons' | 'character'>('controls');
   return <>
     <nav className="menu-nav" aria-label="Pause menu pages" data-ui-block="">
-      {(['controls', 'settings', 'weapons'] as const).map(item => <button type="button" key={item}
+      {(['controls', 'settings', 'weapons', 'character'] as const).map(item => <button type="button" key={item}
         aria-pressed={page === item} onClick={() => setPage(item)}>{item}</button>)}
     </nav>
     <div className="menu-page">
       {page === 'controls' ? <Controls pad={pad} touch={model.touch} /> : page === 'settings' ? <Settings model={model} onAction={onAction} />
-        : <Weapons model={model} onAction={onAction} />}
+        : page === 'character' ? <Characters model={model} onAction={onAction} /> : <Weapons model={model} onAction={onAction} />}
     </div>
   </>;
 }
 
+/** What the character in play can do, and the key for it. */
+function PowerNote({ model, pad }: { model: LookModel & WeaponSettingsModel; pad: boolean }) {
+  const power = powerOf(model.hero ?? '');
+  if (!power) return null;
+  return <p className="power-note"><small>{model.touch ? 'POWER' : `POWER · ${pad ? 'D-PAD UP' : 'B'}`}</small><b>{power.name}</b><span>{power.line}</span></p>;
+}
+
 function PauseScreen({ model, pad, onAction }: { model: PauseModel; pad: boolean; onAction: Act }) {
   return (
-    <>
-      <Title text="PAUSED" sub={model.training ? 'training ground · no return fire' : `wave ${count(model.wave)} · score ${count(model.score)}`} />
-      {model.training ? <div className="screen-actions" data-ui-block=""><Button act="training" text="RESET RANGE" sub="restore targets, ammo and starting position" onAction={onAction} /></div> : null}
-      {model.touch && <div className="screen-actions" data-ui-block=""><Button act="resume" text="RESUME" primary onAction={onAction} /></div>}
-      <PauseOptions model={model} pad={pad} onAction={onAction} />
-      <MainMenu onAction={onAction} />
-      <Prompt confirmKey={model.confirmKey} end="TO RESUME" />
-    </>
+    <div className="pause-layout">
+      <div className="pause-side">
+        <Title text="PAUSED" sub={model.training ? 'training ground · no return fire' : `wave ${count(model.wave)} · score ${count(model.score)}`} />
+        {model.place ? <p className="pause-place"><small>WORLD {worldNumber(model.world ?? '')}</small>{model.place}</p> : null}
+        <div className="screen-actions" data-ui-block="">
+          <Button act="resume" text="RESUME" primary onAction={onAction} />
+          {model.training ? <Button act="training" text="RESET RANGE" sub="targets, ammo and starting position" onAction={onAction} /> : null}
+          <Button act="mainMenu" text="MAIN MENU" onAction={onAction} />
+        </div>
+        <PowerNote model={model} pad={pad} />
+        <Prompt confirmKey={model.confirmKey} end="TO RESUME" />
+      </div>
+      <div className="pause-page"><PauseOptions model={model} pad={pad} onAction={onAction} /></div>
+    </div>
   );
 }
 
 function MenuScreen({ model, pad, onAction }: { model: MenuModel; pad: boolean; onAction: Act }) {
   return (
-    <>
-      <Title text="MENU" sub={`${modeChoice(model.mode).name} · lobby ${model.code ?? ''}`} />
-      <TeamSummary model={model} />
-      {model.touch && <div className="screen-actions" data-ui-block=""><p>The match is still running. Your player is not protected.</p><Button act="resume" text="RESUME" primary onAction={onAction} /></div>}
-      <ScoreRows rows={model.rows} mode={model.mode} />
-      <PauseOptions model={model} pad={pad} onAction={onAction} />
-      <div className="screen-actions" data-ui-block=""><Button act="leaveMatch" text="LEAVE MATCH" onAction={onAction} /></div>
-      <Prompt confirmKey={model.confirmKey} end="TO KEEP PLAYING" />
-    </>
+    <div className="pause-layout">
+      <div className="pause-side">
+        <Title text="MENU" sub={`${modeChoice(model.mode).name} · lobby ${model.code ?? ''}`} />
+        <TeamSummary model={model} />
+        <p className="pause-live">The match is still running. Your player is not protected.</p>
+        <div className="screen-actions" data-ui-block=""><Button act="resume" text="RESUME" primary onAction={onAction} /></div>
+        <ScoreRows rows={model.rows} mode={model.mode} />
+        <PowerNote model={model} pad={pad} />
+        <div className="screen-actions" data-ui-block=""><Button act="leaveMatch" text="LEAVE MATCH" onAction={onAction} /></div>
+        <Prompt confirmKey={model.confirmKey} end="TO KEEP PLAYING" />
+      </div>
+      <div className="pause-page"><PauseOptions model={model} pad={pad} onAction={onAction} /></div>
+    </div>
   );
 }
 

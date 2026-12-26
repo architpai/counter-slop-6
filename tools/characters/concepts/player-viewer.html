@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playable characters</title>
+<style>
+  :root { --bg:#14171a; --panel:#1c2024; --line:#30363c; --ink:#eceff1; --dim:#9aa4ac; --pick:#6fa0ff; --stage:#7f8a93; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 18px 16px 110px; }
+  main { max-width: 1760px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.15; margin: 0 0 2px; letter-spacing: -.01em; }
+  h2 { font-size: 21px; margin: 0; }
+  h3 { font-size: 16px; margin: 0; }
+  h3 span { color: var(--pick); margin-right: 4px; }
+  section { margin: 26px 0 0; }
+  section .note { margin: 0 0 10px; }
+  .before { opacity: .82; border-style: dashed; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
+  button:hover { border-color: #56606a; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+  .tools button[aria-pressed=true] { background: var(--ink); color: #111417; border-color: var(--ink); }
+  header { display: grid; gap: 12px; margin-bottom: 14px; }
+  header p { color: var(--dim); max-width: 78ch; }
+  .tools { display: flex; gap: 8px 18px; flex-wrap: wrap; }
+  .group { display: flex; }
+  .group button { border-radius: 0; margin-left: -1px; }
+  .group button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+  .group button:last-child { border-radius: 0 7px 7px 0; }
+  .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .card.picked { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
+  .card canvas { width: 100%; aspect-ratio: 3 / 4; display: block; background: var(--stage); cursor: grab; touch-action: pan-y; }
+  .card canvas:active { cursor: grabbing; }
+  .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .line { font-style: italic; color: var(--dim); }
+  .about { flex: 1; }
+  .note, .hint { color: var(--dim); font-size: 13px; }
+  .hint { margin-top: 12px; max-width: 90ch; }
+  .pick { margin-top: 6px; }
+  .picked .pick { background: var(--pick); border-color: var(--pick); color: #0d1526; }
+  footer { position: fixed; inset: auto 0 0; background: #101316; border-top: 1px solid var(--line); padding: 10px 16px; }
+  footer div { max-width: 1760px; margin: 0 auto; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+  footer label { flex: 1 1 260px; display: flex; gap: 10px; align-items: center; color: var(--dim); }
+  footer input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
+  #copy { background: var(--ink); color: #111417; border-color: var(--ink); }
+  @media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .body { padding: 10px; } .about { font-size: 14px; } .tools { gap: 8px; } .tools button { padding: 7px 9px; } }
+</style>
+<main>
+  <header>
+    <div><h1>Playable characters</h1><p>Your five picks, refined (A) and in three new variations each (B, C, D). Pick as many as you like: extra ones can become outfits for the same hero.</p></div>
+    <div class="tools" id="tools"></div>
+  </header>
+  <div id="heroes"></div>
+  <p class="hint">Drag any character to turn them all. Scroll over one to zoom towards the face. Blue cloth and light are your team's colour: try Red team and Night.<br>They all share one skeleton and one hit area, so no choice makes you easier to hit. These are looks to choose from: the ones you pick still need trimming, first-person hands and a place in the menu before they go in the game.</p>
+</main>
+<footer><div>
+  <span id="count"></span>
+  <label>Notes <input id="note" placeholder="Anything to change, like: the Dragoon with A's cape"></label>
+  <button id="copy">Copy my picks</button>
+</div></footer>
+<!--DATA-->
+</html>

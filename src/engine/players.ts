@@ -1,12 +1,17 @@
-import { Mesh, Object3D, Vector3 } from 'three';
-import { alignSegment, clamp, damp, rand, round1, round2, wrapAngle } from './util';
-import { makeFigure, makeNameTag, cylGeo, sphereGeo, surfMat, TONE, TONE_HEX } from './render/index';
+import { DEATH_END, deathPose, planDeath } from './enemies/model';
+import { Stride, strideRate } from './render/stride';
+import { Object3D, Vector3 } from 'three';
+import { clamp, damp, rand, round1, round2, wrapAngle } from './util';
+import { makeFigure, makeNameTag, TONE, TONE_HEX } from './render/index';
+import { GrappleLine } from './render/grapples';
 import type { Figure, FigureAnchorName, FigureAnchors, FigureParts } from './render/figure';
 import { flashAmount, raycastFigure } from './render/figure';
+import type { HeroId } from './heroes';
 import { STILL, type MotionInput } from './render/operator-motion';
 import { PS_FLAG } from './types';
 import type { Ctx, Enemy, Snap, StatePacket, Target } from './types';
 import type { Player } from './player/index';
+import { grappleHand } from './player/grapple';
 import { WEAPON_KINDS } from './weapons/stats';
 import type { WeaponKind } from './weapons/stats';
 import { SLASH_TIME } from './weapons/sword';
@@ -45,12 +50,12 @@ type ValidState = readonly [number, number, number, number, number, number, numb
 
 const HIT_RADII: Record<HitJoint, number> = { head: 0.195, torso: 0.33, hips: 0.20, armL: 0.11, armR: 0.11,
   foreL: 0.10, foreR: 0.10, legL: 0.13, legR: 0.13, shinL: 0.11, shinR: 0.11 };
-const LIMBS: readonly (keyof RemoteJoints)[] = ['upperL', 'upperR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR'];
 /** A shot's flash on the shooter's figure, in seconds (its hit tint, V15). */
 const FLASH_TIME = 0.08;
 const toneHex = (tone: number): number => TONE_HEX[tone] ?? TONE_HEX[TONE.HOSTILE];
 const target = new Vector3();
 const hand = new Vector3();
+const hookAt = new Vector3();
 const muzzle = new Vector3();
 const endpoint = new Vector3();
 const facing = new Vector3();
@@ -103,6 +108,8 @@ export class RemotePlayer implements Target {
   /** Set through the `name` setter, which cleans it. */
   _name = '';
   team: number;
+  /** The character it looks like (heroes.ts), null for the plain operator. */
+  hero: HeroId | null = null;
   _tone: number;
   alive: boolean;
   hp: number;
@@ -139,6 +146,7 @@ export class RemotePlayer implements Target {
   private breathTime = 0;
   _walk: number;
   /** What a worn operator's clips are told each step (R7), reused. */
+  private stride = new Stride();
   readonly _motion: MotionInput = { ...STILL, still: false };
   _flashT: number;
   /** The weapon it holds; null before its figure has one. */
@@ -149,8 +157,13 @@ export class RemotePlayer implements Target {
   /** The name the current tag was drawn with. Set with every tag. */
   _tagName = '';
   _teamLabel = '';
-  _rope: Mesh;
-  _hookMesh: Mesh;
+  /** Its grapple, as its character throws it. */
+  readonly _line: GrappleLine;
+  /** Where the line is drawn to, between two states, and whether the hook holds: the state says neither. */
+  readonly _shown = new Vector3();
+  _hooked = false;
+  /** A spectator looks out of its eyes now (ffa.ts): its line is drawn as it sees it itself. */
+  watched = false;
 
   constructor(ctx: Ctx, id: string, name: string, team = 0, tone: number = TONE.HOSTILE) {
     this._ctx = ctx;
@@ -179,11 +192,7 @@ export class RemotePlayer implements Target {
     this._kind = null;
     this._disposed = false;
     this._figure = this._tag = null;
-    this._rope = new Mesh(cylGeo(0.03, 1, 6), surfMat('dark'));
-    this._hookMesh = new Mesh(sphereGeo(0.12, 8), surfMat('dark'));
-    this._hookMesh.castShadow = true;
-    this._rope.visible = this._hookMesh.visible = false;
-    ctx.scene.add(this._rope, this._hookMesh);
+    this._line = new GrappleLine(ctx, ctx.scene, false);
     const figure = this._buildFigure();
     figure.root.visible = false;
     this._derive();
@@ -210,15 +219,27 @@ export class RemotePlayer implements Target {
     const label = team === 1 ? 'RED' : team === 2 ? 'BLUE' : '';
     const tone = team === 2 ? TONE.PRIMARY : TONE.HOSTILE;
     if (this.team === team && this._teamLabel === label && this._tone === tone) return;
-    const visible = this.visible;
     this.team = team; this._teamLabel = label; this._tone = tone;
+    this._rebuild();
+  }
+
+  /** Look like another character. */
+  setHero(hero: HeroId | null): void {
+    if (this.hero === hero) return;
+    this.hero = hero;
+    this._line.wear(hero);
+    this._rebuild();
+  }
+
+  _rebuild(): void {
+    const visible = this.visible;
     this._removeTag(); this._figure?.dispose(); this._figure = null;
     if (this.alive) { const figure = this._buildFigure(); figure.root.visible = visible; }
     this._placeHits();
   }
 
   _buildFigure(): Figure {
-    const figure = makeFigure({ kind: 'humanoid', tactical: 'player', color: TONE_HEX[this._tone], scale: 1,
+    const figure = makeFigure({ kind: 'humanoid', tactical: 'player', hero: this.hero, color: TONE_HEX[this._tone], scale: 1,
       bodyWidth: 1, headSize: 1, limbR: 0.033, hat: 'cap', smile: false, shield: false, weapon: 'r4c' });
     this._figure = figure;
     const { root } = figure;
@@ -248,7 +269,8 @@ export class RemotePlayer implements Target {
     const tag = makeNameTag(this._teamLabel ? `${this._teamLabel} ${this.name}` : this.name);
     this._tag = tag;
     this._tagName = this.name;
-    tag.position.y = 2.25;
+    // Clear of crowns, halos and antlers.
+    tag.position.y = this.hero ? 2.4 : 2.25;
     this._figure?.root.add(tag);
   }
 
@@ -278,13 +300,23 @@ export class RemotePlayer implements Target {
     const alive = !!(flags & PS_FLAG.ALIVE);
     if (this.alive && !alive) this.deadT = 0;
     this.alive = alive;
+    const grappled = this.grappling;
     this.grappling = !!(flags & PS_FLAG.GRAPPLING) && arr.length === 14;
     this.parryWindow = !!(flags & PS_FLAG.PARRY_WINDOW);
     this.hp = arr[7];
     if (arr.length >= 11) this.body.vel.set(num(arr[8]), num(arr[9]), num(arr[10]));
     else this.body.vel.set(0, 0, 0);
-    if (this.grappling) this.hook.set(num(arr[11]), num(arr[12]), num(arr[13]));
+    if (this.grappling) {
+      hookAt.set(num(arr[11]), num(arr[12]), num(arr[13]));
+      // A hook in flight goes metres between two states; one that has hold stays, or rides a drone.
+      const moved = hookAt.distanceToSquared(this.hook);
+      // Let go and thrown again between two states.
+      if (this._hooked && moved > 9) this._line.hide();
+      this._hooked = grappled && moved < 0.8 ** 2;
+      this.hook.copy(hookAt);
+    } else this._hooked = false;
     if (alive && !this._figure) {
+      this.stride = new Stride();
       this._buildFigure();
       this._a = null;
       this.body.pos.copy(p);
@@ -327,16 +359,27 @@ export class RemotePlayer implements Target {
       }
       this._figure.setTint(flashAmount(this._flashT, FLASH_TIME), toneHex(this._tone));
     }
-    const ropeVisible = !!this._figure && this.alive && this.grappling;
-    this._rope.visible = this._hookMesh.visible = ropeVisible;
-    if (ropeVisible) {
-      hand.copy(this.body.pos).addScaledVector(this.right, 0.35);
-      hand.y += 1.25;
-      alignSegment(this._rope, hand, this.hook);
-      this._rope.visible = hand.distanceToSquared(this.hook) >= 0.0025;
-      this._hookMesh.position.copy(this.hook);
-    }
     this._placeHits();
+    this._throw(dt);
+  }
+
+  _joint(part: HitJoint): Vector3 | null { return this.hits.find(hit => hit.part === part)?.obj.position ?? null; }
+
+  /** Its grapple's line, from its hand. */
+  _throw(dt: number): void {
+    if (!this._figure || !this.alive) { this._line.hide(); return; }
+    // The left one: most of the way again past the forearm's middle as that is from the upper arm's.
+    const fore = this._joint('foreL'), upper = this._joint('armL');
+    this._line.own = this.watched;
+    if (this.watched) grappleHand(this, hand);
+    else if (fore && upper) hand.copy(fore).lerp(upper, -0.8);
+    else { hand.copy(this.body.pos).addScaledVector(this.right, -0.35); hand.y += 1.25; }
+    if (!this.grappling) { this._line.rest(dt, hand); this._shown.copy(hand); return; }
+    if (!this._line.visible) this._shown.copy(hand);
+    this._shown.lerp(this.hook, 1 - Math.exp(-28 * dt));
+    const lands = this._hooked && !this._line.holds && this._shown.distanceToSquared(this.hook) < 0.3 ** 2;
+    if (lands) this._shown.copy(this.hook);
+    this._line.update(dt, hand, this._shown, lands);
   }
 
   _derive(): void {
@@ -365,13 +408,13 @@ export class RemotePlayer implements Target {
     root.rotation.x = damp(root.rotation.x, 0, 8, dt);
     const sp = Math.hypot(this.body.vel.x, this.body.vel.z);
     this._walk = damp(this._walk, clamp(sp / 4, 0, 1), 10, dt);
-    this._phase += dt * (sp * 2.2 + (sp > 0.4 ? 3 : 0));
+    const lastPhase = this._phase;
+    this._phase += dt * strideRate(sp);
     const s = Math.sin(this._phase), c = Math.cos(this._phase), w = this._walk;
-    p.hips.position.y = (this.crouching ? 0.55 : 0.86) + Math.abs(c) * 0.07 * w;
-    p.thighL.rotation.x = this.body.onGround ? s * 0.9 * w : -0.5;
-    p.thighR.rotation.x = this.body.onGround ? -s * 0.9 * w : 0.6;
-    p.shinL.rotation.x = this.body.onGround ? Math.max(0, c) * 1.1 * w : 1.0;
-    p.shinR.rotation.x = this.body.onGround ? Math.max(0, -c) * 1.1 * w : 0.5;
+    if (this.body.onGround && sp > 1 && !this.sliding && Math.floor(lastPhase / Math.PI + 0.5) !== Math.floor(this._phase / Math.PI + 0.5)) {
+      this._ctx.audio.nearbyStep(this._ctx.world, this.body.pos, this._ctx.camera.position, this.crouching ? 0.24 : 0.68);
+    }
+    const landing = this.stride.pose(p, this.body, root.rotation.y, this._phase, dt, this._ctx.world, this.crouching, this.sliding);
     const blade = this.melee;
     const aim = blade ? 0 : this.aiming ? 1 : sp > 6.5 ? 0.8 : 0.95;
     const look = clamp(this._pitch, -1.1, 1.1);
@@ -398,7 +441,7 @@ export class RemotePlayer implements Target {
     this.breathTime += dt * 2.4;
     const breath = Math.sin(this.breathTime) * (1 - w) * 0.015;
     const lean = clamp(this.body.vel.x * Math.cos(this._yaw) - this.body.vel.z * Math.sin(this._yaw), -7, 7);
-    p.torso.rotation.set(-0.2 * w + (this.sliding ? 0.5 : 0) + (this.crouching ? 0.25 : 0) + breath,
+    p.torso.rotation.set(0.13 * w + (this.sliding ? -0.45 : 0) + (this.crouching ? 0.25 : 0) + breath + landing,
       -0.3 * aim + s * 0.07 * w, lean * 0.012 + c * 0.028 * w);
     p.head.rotation.x = clamp(-this._pitch, -0.7, 0.7) * 0.7;
     // A worn operator's clips (R7): the figure's +x is the player's left, as the root turns half round.
@@ -408,6 +451,7 @@ export class RemotePlayer implements Target {
     input.speed = sp; input.phase = this._phase; input.lateral = lateral; input.aim = aim;
     input.carry = blade ? 'blade' : this._kind === 'pistol' ? 'pistol' : 'long';
     input.melee = swing;
+    input.swingL = this.stride.swingL; input.swingR = this.stride.swingR;
     input.onGround = this.body.onGround; input.crouch = this.crouching || this.sliding;
     this._figure.rig.motion.update(dt, input);
   }
@@ -465,7 +509,7 @@ export class RemotePlayer implements Target {
     this.alive = false;
     this.deadT = 0;
     this._removeTag();
-    this._rope.visible = this._hookMesh.visible = false;
+    this._line.hide();
     const figure = this._figure;
     figure.setTint(0, toneHex(this._tone));
     figure.setEyes(true);
@@ -484,14 +528,18 @@ export class RemotePlayer implements Target {
       detach('head', new Vector3(rand(-2, 2), 3, rand(-2, 2)), 0.25);
       if (rand() < 0.5) detach(rand() < 0.5 ? 'upperL' : 'upperR', new Vector3(rand(-3, 3), 2, rand(-3, 3)), 0.12);
     }
-    for (const part of LIMBS) {
-      parts[part].rotation.x = rand(-1.2, 1.2);
-      parts[part].rotation.z = rand(-0.6, 0.6);
-    }
-    const vel = d.clone().multiplyScalar(rand(5, 8)).addScaledVector(this.body.vel, 0.4);
-    vel.y += rand(3.5, 5.5);
-    effects.debris(figure.root, this.body.pos.clone(), vel, new Vector3(rand(-4.5, 4.5), rand(-3, 3), rand(-4.5, 4.5)),
-      { radius: 0.55, blood: true, life: 8, gone: figure.lend(figure.root) });
+    const fallen = { figure, root: figure.root, stats: { kind: 'humanoid' as const, scale: 1 },
+      id: this._id.split('').reduce((n, ch) => Math.imul(31, n) + ch.charCodeAt(0), 0), yaw: figure.root.rotation.y };
+    const fall = planDeath(this._ctx.world, fallen, d, over);
+    let age = 0;
+    effects.debris(figure.root, fall.from, new Vector3(), new Vector3(), {
+      life: DEATH_END, gone: figure.lend(figure.root),
+      pose(dt) {
+        age += dt;
+        if (figure.rig?.worn) figure.rig.motion.update(dt, STILL);
+        deathPose(fallen, fall, age);
+      },
+    });
     effects.blood(this.center, d, 1.3);
     effects.bloodPool(this.body.pos, rand(1.2, 1.8));
     // The debris owns the body now; the figure lets go of the rest (its props' source).
@@ -524,10 +572,7 @@ export class RemotePlayer implements Target {
     this._removeTag();
     this._figure?.dispose();
     this._figure = null;
-    this._rope.removeFromParent();
-    this._hookMesh.removeFromParent();
-    this._rope.geometry.dispose();
-    this._hookMesh.geometry.dispose();
+    this._line.dispose();
     this._a = this._b = null;
     this.onDamage = this.onKnock = null;
     this._placeHits();

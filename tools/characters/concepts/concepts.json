@@ -1,0 +1,200 @@
+{
+ "shield": {
+  "name": "Shield Main",
+  "does": "Walks at you behind a shield that stops every shot from the front, and fires a pistol round it.",
+  "today": "Navy suit behind a black riot shield.",
+  "picked": "c",
+  "a": { "title": "Hiding behind the TV", "style": "Gamer joke", "about": "Cardboard-box knight, colander helmet, and his 65-inch TV for a shield. It's still on, and it's laughing at you.", "rig": "current" },
+  "b": { "title": "The gatekeeper", "style": "Military", "about": "A knight in modern plate. The shield is a castle gate: iron bars, studs and a slit to look through.", "rig": "current" },
+  "c": { "title": "The shellback", "style": "Horror", "about": "Half man, half crab. It carries a giant barnacled claw in front of it, and the claw has eyes.", "rig": "current", "loose": true }
+ },
+ "flyer": {
+  "name": "Attack Drone",
+  "does": "Circles overhead, then dives straight at you.",
+  "today": "Grey quadcopter with a mask on the front.",
+  "picked": "a",
+  "a": { "title": "Birds aren't real", "style": "Gamer joke", "about": "A robot pigeon with a camera for an eye, rotors in its wings and a bomb under its belly. It still bobs its head.", "rig": "new" },
+  "b": { "title": "The shark", "style": "Military", "about": "A tiny gull-winged dive bomber. Shark mouth on the nose, sirens on the legs.", "rig": "new" },
+  "c": { "title": "The hornet", "style": "Horror", "about": "As long as your arm, wet, and nearly all sting. The sting glows before it dives.", "rig": "new" }
+ },
+ "medic": {
+  "name": "Medic",
+  "does": "Never shoots you. Stays behind the others and heals them with a beam. Kill it first.",
+  "today": "White vest with a red cross.",
+  "picked": "c",
+  "a": { "title": "Pocket healer", "style": "Gamer joke", "about": "Cardboard wings, a halo on a wire and pink scrubs. The healing beam comes out of a hairdryer.", "rig": "current", "bare": true, "loose": true },
+  "b": { "title": "The field surgeon", "style": "Military", "about": "White coat, rubber apron, and a rack of glowing blood bags on the back. The beam gun is plumbed straight into them.", "rig": "current", "bare": true, "loose": true },
+  "c": { "title": "The plague doctor", "style": "Horror", "about": "Beak, wide hat and a robe to the floor. The green lantern on its hook is what keeps the others alive.", "rig": "current", "bare": true, "loose": true }
+ },
+ "breacher": {
+  "name": "Breacher",
+  "does": "Locks on, then charges nine metres in a straight line behind a shield. Blasts a shotgun on the way in.",
+  "today": "Tan shield with orange bumpers.",
+  "picked": "c",
+  "a": { "title": "Trolley dash", "style": "Gamer joke", "about": "Hi-vis vest, traffic cone for a hat, and a whole supermarket trolley held out front as a battering ram.", "rig": "current" },
+  "b": { "title": "The snow plough", "style": "Military", "about": "A railway plough bolted to a man. Hazard stripes, two headlamps, and an exhaust that burns when he winds up.", "rig": "current" },
+  "c": { "title": "The bull", "style": "Horror", "about": "A minotaur. Horns as wide as a door, hooves, and a slab of bone it carries like a shield.", "rig": "current" }
+ },
+ "carrier": {
+  "name": "Turret Drop",
+  "does": "Flies to a high spot and drops a sentry gun there. Shoot it down before it arrives.",
+  "today": "Quadcopter carrying a box.",
+  "picked": "b",
+  "a": { "title": "Same-day delivery", "style": "Gamer joke", "about": "A courier drone in a delivery cap with a taped-up parcel. FRAGILE, this way up, and something inside is ticking.", "rig": "current", "loose": true },
+  "b": { "title": "The skycrane", "style": "Military", "about": "A squat two-rotor lifter with nothing in the middle but a winch and an armoured crate.", "rig": "new" },
+  "c": { "title": "The brood jelly", "style": "Horror", "about": "A flying jellyfish. Its tentacles are wrapped round an egg, and you can see the gun growing inside.", "rig": "new" }
+ },
+ "turret": {
+  "name": "Sentry",
+  "does": "Never moves. Watches a long lane and fires a heavy shot every few seconds.",
+  "today": "Grey robot soldier.",
+  "picked": "a",
+  "a": { "title": "Going live", "style": "Gamer joke", "about": "A streaming tripod with a gun on it. The ring light glows, the webcam stares, and the ON AIR sign never goes off.", "rig": "new", "bare": true, "pose": "turret" },
+  "b": { "title": "The pillbox", "style": "Military", "about": "An armoured dome on three folding legs. One slit, one long barrel and one red lens.", "rig": "new", "bare": true, "pose": "turret" },
+  "c": { "title": "The flytrap", "style": "Horror", "about": "A plant with too many teeth on a thorny stalk. It spits what it couldn't digest.", "rig": "new", "bare": true, "pose": "turret" }
+ },
+ "packleader": {
+  "name": "Pack Leader",
+  "does": "Roars, and every B-Rusher nearby gets faster. Fights with a blade.",
+  "today": "Gold vest with a loudhailer.",
+  "picked": "b",
+  "a": { "title": "Team mascot", "style": "Gamer joke", "about": "A man in a cheap wolf suit with a foam finger. The B-Rushers think he's brilliant.", "rig": "current", "loose": true },
+  "b": { "title": "The ringmaster", "style": "Military", "about": "Runs the circus the B-Rushers came from. Gold-braided coat, tall hat, and a loudhailer on the shoulder.", "rig": "current", "loose": true },
+  "c": { "title": "The alpha", "style": "Horror", "about": "A werewolf with a gold mane. The B-Rushers don't follow it. They run ahead of it.", "rig": "current", "bare": true, "loose": true }
+ },
+ "smoker": {
+  "name": "Smoker",
+  "does": "Never shoots. Throws smoke between you and everyone else.",
+  "today": "Pale blue suit with smoke grenades.",
+  "picked": "a",
+  "a": { "title": "Fat clouds", "style": "Gamer joke", "about": "Bucket hat, mirror shades, and a vape the size of a gas bottle on his back. You can smell the mango from here.", "rig": "current", "bare": true, "loose": true },
+  "b": { "title": "The chimney", "style": "Military", "about": "A walking boiler. Furnace door in the chest, two smokestacks out of the shoulders, coal in the sack.", "rig": "current", "bare": true, "loose": true },
+  "c": { "title": "The sporecap", "style": "Horror", "about": "A mushroom grew through a person. The cap is a metre wide, and every step shakes out a cloud.", "rig": "current", "bare": true, "loose": true }
+ },
+ "rubberbander": {
+  "name": "The Rubberbander",
+  "does": "Freezes, then snaps six metres to one side. Fires bursts in between.",
+  "today": "Teal vest with fins.",
+  "picked": "b",
+  "a": { "title": "One bar of wifi", "style": "Gamer joke", "about": "He is the router. Four aerials, a loading ring where his face should be, and an unplugged cable for a tail.", "rig": "current", "loose": true },
+  "b": { "title": "The slingshot", "style": "Military", "about": "Two steel arms on his back with thick bands stretched between them. He is the stone.", "rig": "current" },
+  "c": { "title": "Out of sync", "style": "Horror", "about": "The game lost track of where its body is. Every slice of it is in a slightly different place.", "rig": "current" }
+ },
+ "sapper": {
+  "name": "Sapper",
+  "does": "Runs to the crate you're hiding behind and plants a bomb on it. Also has a pistol.",
+  "today": "Orange overalls and vest.",
+  "picked": "b",
+  "a": { "title": "The bomb has been planted", "style": "Gamer joke", "about": "An alarm clock for a head and forty seconds on it. The keypad on his chest has the code written underneath.", "rig": "current" },
+  "b": { "title": "The miner", "style": "Military", "about": "Hard hat, headlamp, a rock drill over the shoulder and a barrel of dynamite on the back.", "rig": "current" },
+  "c": { "title": "The termite", "style": "Horror", "about": "Pincers for a face and a swollen, glowing belly full of explosive. It chews cover for a living.", "rig": "current", "loose": true }
+ },
+ "parry": {
+  "name": "Parry Main",
+  "does": "Raises a blade and sends your bullets back at you. Shoot when the guard drops.",
+  "today": "Purple tabard over black.",
+  "picked": "a",
+  "a": { "title": "The main character", "style": "Gamer joke", "about": "Hair that breaks physics, a scarf that never stops blowing, and a sword bigger than he is.", "rig": "current", "bare": true, "loose": true },
+  "b": { "title": "The ronin", "style": "Military", "about": "Horned helmet, red demon mask and lacquered purple plates. The shoulder guards alone would stop a bullet.", "rig": "current" },
+  "c": { "title": "The mantis", "style": "Horror", "about": "Two arms, both scythes, folded in front like it's praying. That's the guard.", "rig": "current", "bare": true, "loose": true }
+ },
+ "boss": {
+  "name": "The Admin",
+  "does": "Boss. Stomps shockwaves across the floor and throws things from range.",
+  "today": "Navy uniform with a gold crown.",
+  "picked": "b",
+  "a": { "title": "The server room", "style": "Gamer joke", "about": "He is the server. A full rack for a body, cables for hair, a lanyard, and a crown of aerials.", "rig": "current", "bare": true, "loose": true },
+  "b": { "title": "The dictator", "style": "Military", "about": "Enormous peaked hat, more medals than chest, and a cape. He awarded them all to himself.", "rig": "current", "bare": true, "loose": true },
+  "c": { "title": "The rotten king", "style": "Horror", "about": "It has worn the crown so long that the skull grew round it. Ribs, ermine and one burning eye.", "rig": "current", "bare": true, "loose": true }
+ },
+ "hitbox": {
+  "name": "The Hitbox",
+  "does": "Boss. Charges, and wipes out everything standing close to it.",
+  "today": "Purple box with legs.",
+  "picked": "a",
+  "a": { "title": "Debug mode", "style": "Gamer joke", "about": "Someone left the hitboxes on. A crash-test dummy inside a glowing cage that is far bigger than he is.", "rig": "current" },
+  "b": { "title": "The bunker", "style": "Military", "about": "Four walls of concrete that got up and walked. Gun slits, sandbags, and a target painted on the front.", "rig": "current" },
+  "c": { "title": "The loot chest", "style": "Horror", "about": "You wanted to open it. It opens by itself, and it's all teeth.", "rig": "current", "loose": true }
+ },
+ "lagspike": {
+  "name": "The Lag Spike",
+  "does": "Boss. Sprays shots in every direction and calls in more enemies.",
+  "today": "Brown drum with aerials.",
+  "picked": "b",
+  "a": { "title": "Not responding", "style": "Gamer joke", "about": "A beige computer from 1998 with a crash screen for a face. Aerials, fans, and a modem you can almost hear.", "rig": "current", "loose": true },
+  "b": { "title": "The coil", "style": "Military", "about": "A walking lightning tower. Copper windings, a crackling ring on top and spikes to ground it.", "rig": "current", "loose": true },
+  "c": { "title": "The frozen frame", "style": "Horror", "about": "Something was screaming when time stopped. The spikes are the scream.", "rig": "current", "loose": true }
+ },
+ "aimbot": {
+  "name": "The Aimbot",
+  "does": "Boss. Stands still, locks a laser on you and fires twice. Shoot the core on its back while it cools down.",
+  "today": "Black hood with a scope on the shoulder.",
+  "picked": "a",
+  "a": { "title": "Totally legit", "style": "Gamer joke", "about": "Hoodie, gaming PC for a backpack, and a huge crosshair where his face should be. The hoodie says NOT CHEATING.", "rig": "current", "loose": true },
+  "b": { "title": "The fire control", "style": "Military", "about": "A radar mast with a railgun. Three lenses turn on one wheel until all of them point at you.", "rig": "current", "bare": true, "loose": true },
+  "c": { "title": "Be not afraid", "style": "Horror", "about": "An angel, the old kind: rings inside rings, and an eye wherever there's room.", "rig": "current", "bare": true, "loose": true }
+ },
+ "ragequit": {
+  "name": "The Ragequit",
+  "does": "Boss. Gets faster every three seconds, then charges with a giant cleaver. Parry it to calm it down.",
+  "today": "Red armour with spikes and a cleaver.",
+  "picked": "c",
+  "a": { "title": "Head through the monitor", "style": "Gamer joke", "about": "He put his head through the screen and it stayed there. The cleaver is half of his keyboard.", "rig": "current", "bare": true, "loose": true },
+  "b": { "title": "The furnace", "style": "Military", "about": "Armour with the fire on the inside. Exhausts for shoulders, a grate for a mouth, and a red-hot chainsaw.", "rig": "current", "bare": true, "loose": true },
+  "c": { "title": "The boiling point", "style": "Horror", "about": "Skin gone to black crust with lava under it. The horns are still growing.", "rig": "current", "bare": true, "loose": true }
+ },
+ "moderator": {
+  "name": "The Moderator",
+  "does": "Boss. Flies out of reach and drops rings on the floor that you must leave. Pull it down with the hook.",
+  "today": "Purple drone inside a gold ring.",
+  "picked": "a",
+  "a": { "title": "The ban hammer", "style": "Gamer joke", "about": "The hammer itself: headset on, frowning, inside a glowing NO sign.", "rig": "new" },
+  "b": { "title": "The eye in the sky", "style": "Military", "about": "A spy airship. One huge camera, loudspeakers, searchlights, and a ring of smaller cameras going round it.", "rig": "new" },
+  "c": { "title": "The judge", "style": "Horror", "about": "A judge's wig and robe with nobody in them. The hands go round on their own.", "rig": "new" }
+ },
+ "grunt": {
+  "name": "Recruit",
+  "picked": "a",
+  "does": "The basic rifle enemy, and the one you see most. Fires three-shot bursts.",
+  "today": "Grey soldier with a cap.",
+  "a": { "title": "Straight outta the chair", "style": "Gamer joke", "about": "Got drafted mid-match and never unbuckled. He's still belted to his gaming chair, with a keyboard for armour and energy drinks for ammo.", "rig": "current" },
+  "b": { "title": "The conscript", "style": "Military", "about": "A nameless soldier in a flapping greatcoat, wide steel hat and gas mask. Two amber lenses are all you see of a face.", "rig": "current" },
+  "c": { "title": "The husk", "style": "Horror", "about": "What's left after the rifle grew into the arm. Three slits glow in its chest, one for each shot of the burst.", "rig": "current", "bare": true }
+ },
+ "rusher": {
+  "name": "B-Rusher",
+  "picked": "b",
+  "does": "Fast and fragile. Sprints at you, then lunges with a blade. Keeps the clown mask.",
+  "today": "Red shirt and chest rig.",
+  "a": { "title": "Rush B, no stop", "style": "Gamer joke", "about": "Tracksuit, fur hat, gold chain and a boombox on the back. The huge white trainers have glowing soles, so you can spot him in the dark.", "rig": "current" },
+  "b": { "title": "The blade runner", "style": "Military", "about": "Cut down for speed: running blades for legs, half red and half bone-white armour, and twin boosters on the back for the lunge.", "rig": "current" },
+  "c": { "title": "The crawler", "style": "Horror", "about": "Comes at you on all fours, elbows above its back, with the mask on upside down and knives for fingers.", "rig": "new", "bare": true, "pose": "crawler" }
+ },
+ "heavy": {
+  "name": "Juggernaut",
+  "picked": "c",
+  "does": "Slow, with more than three times a Recruit's health. Walks you down with a shotgun.",
+  "today": "Wide green soldier with shoulder plates.",
+  "a": { "title": "The mini-fridge", "style": "Gamer joke", "about": "Why buy armour when you own a fridge? The lit glass door shows his drinks, and a dented cooking pot covers his head.", "rig": "current" },
+  "b": { "title": "The siege suit", "style": "Military", "about": "A one-man tank. The pilot peers out between slabs of sloped armour, with pistons on the arms and legs and two exhausts at the back.", "rig": "current" },
+  "c": { "title": "The slab", "style": "Horror", "about": "It kept growing after the armour was bolted on. One arm is a club, and the belly has a mouth.", "rig": "current" }
+ },
+ "sniper": {
+  "name": "Camper",
+  "picked": "a",
+  "does": "Holds one spot and shoots from very far away. Fragile up close.",
+  "today": "Green hood and jacket.",
+  "a": { "title": "The actual camper", "style": "Gamer joke", "about": "He wears his tent. There's a lantern out front, a pan on the side, an AFK sign, and a rifle poking out of the door.", "rig": "current" },
+  "b": { "title": "The spotter", "style": "Military", "about": "A walking gun platform. Steel legs fold out to brace every shot, and one big lens does the looking.", "rig": "current", "loose": true },
+  "c": { "title": "The rooted", "style": "Horror", "about": "Sat still so long that it took root. One huge eye that never blinks, and a rifle made of thorn.", "rig": "current", "bare": true }
+ },
+ "bomber": {
+  "name": "Live Nade",
+  "picked": "a",
+  "does": "Runs up to you, lights its fuse and blows up.",
+  "today": "Barrel on legs with a fuse.",
+  "a": { "title": "Pull the pin", "style": "Gamer joke", "about": "A giant hand grenade in trainers. It has already pulled its own pin, and it's having second thoughts.", "rig": "current", "bare": true, "loose": true },
+  "b": { "title": "The walking mine", "style": "Military", "about": "An old sea mine on four mechanical legs. One red eye in front and a belt of warning lights around the middle.", "rig": "new", "bare": true, "pose": "mine" },
+  "c": { "title": "The bloater", "style": "Horror", "about": "Swollen tight and glowing from the inside. You can see where it's going to split.", "rig": "current", "bare": true, "loose": true }
+ }
+}

@@ -21,7 +21,7 @@ function sign(b: LevelBuilder, colour: DisplayPanel['colour'], x: number, y: num
 /** Merge the new small pieces by finish, like Shibuya. None occupy a lightmap chart. */
 export function addLandmarks(level: LevelBuilder) {
   const key = level.level.key;
-  if (key === 'training' || key === 'shibuya') return;
+  if (key !== 'house' && key !== 'downtown' && key !== 'mexico') return;
   const detail = unbakedDetail(level, true);
   if (key === 'house') home(detail.builder);
   else if (key === 'downtown') district(detail.builder);
@@ -34,7 +34,6 @@ function district(b: LevelBuilder) {
     // Lift numbers and diagonal bands on the tower columns.
     for (const x of [-3.3, 3.3]) {
       b.box(x, 12.3, 7.09, 5.48, 2.99, 0.18, iron);
-      sign(b, x < 0 ? 'cyan' : 'magenta', x, 13.8, 7.2, 5.25, 2.74);
     }
     for (const x of [-6.6, 0, 6.6]) for (const y of [4, 8]) {
       for (let i = 0; i < 3; i++) {
@@ -52,10 +51,7 @@ function district(b: LevelBuilder) {
         b.box(x, y + 0.06, 37.17, 0.075, 2.46, 0.09, iron);
         b.box(x, y + 0.94, 37.25, 0.24, 0.09, 0.07, trim);
       }
-      sign(b, 'violet', -14, y + 1.58, 37.23, 1.92, 0.89);
-      sign(b, 'violet', -12.71, y + 1.6, 34, 3.8, 1.18, half);
     }
-    sign(b, 'violet', 14, 1.42, 37.28, 4.8, 1.65);
     // A cab with a split windshield, mirrors, grille and marker lamps.
     b.box(20.3, 1.93, 41.43, 2.8, 1.16, 0.1, iron);
     b.box(20.2, 1.94, 41.5, 0.12, 1.16, 0.06, trim);
@@ -64,7 +60,6 @@ function district(b: LevelBuilder) {
       b.box(18.39, 1, z, 0.14, 0.27, 0.5, light);
     }
     for (let i = 0; i < 4; i++) b.box(18.44, 0.84 + i * 0.17, 40, 0.15, 0.085, 0.86, iron);
-    sign(b, 'magenta', 26, 2.17, 41.43, 5.7, 2.65);
   }
   // A continuous row of shop windows facing the overpass.
   for (const [x, h] of [[-30,7], [-8,11], [16,7]] as const) {

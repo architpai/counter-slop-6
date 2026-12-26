@@ -24,6 +24,18 @@ export function assignBossPerch(level: Level): void {
     position = [-20, 7, 24.2];
     route = [[-4, 0.15, 19], [-4, 0.15, 21.5], [-15.25, 0.15, 21.5], [-15.25, 0.15, 40], [-11.5, 0.15, 40],
       [-11.5, 0.15, 42.3], [-24.2, 7, 42.3], [-24.2, 7, 24.2], position];
+  } else if (level.key === 'arcade') {
+    // The cabinet's roof: up its own steps to the controls, through the screen, up behind it.
+    position = [-1, 11, -1];
+    route = [[-17.6, 0, 40], [-17.6, 0, 28], [-15.8, 0, 22], [-16.2, 0, 15], [-18, 0, 11.4], [-7, 6, 11.4], [-6.4, 6, 8.4], [-4.7, 6, 8.4], [-4.7, 6, 3.4], [8, 6, 3.4], [8, 6, 5.5], [-3, 11, 5.5], [-3, 11, 3], position];
+  } else if (level.key === 'outpost') {
+    // The hangar's roof, by the plane's wing, the catwalk and the outside stair.
+    position = [6, 11, -31];
+    route = [[-8, 0, 28], [-8, 0, 18], [6, 0, 18], [6, 4.2, 1], [3.2, 4.2, -1.6], [3.2, 5, -5], [3.2, 5, -44], [20, 5, -44], [20, 5, -37.2], [25.1, 5, -37.2], [25.1, 11, -25.8], [22, 11, -27.4], position];
+  } else if (level.key === 'gravehollow') {
+    // The bell tower, up its own stair from the west gallery.
+    position = [0, 10.4, -18.6];
+    route = [[0, 0, 5], [-3.9, 0, 5], [-3.9, 5, -5.6], [-6.6, 5, -5.6], [-6.6, 5, -15.4], [-5.1, 5, -15.4], [-5.1, 10.4, -25.4], [0, 10.4, -25.4], position];
   } else if (level.key === 'house') {
     position = [0, 13.52, 1.3];
     // The interior stairs stop at 2F. The sealed roof has no walking entrance;

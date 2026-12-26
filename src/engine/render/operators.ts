@@ -5,6 +5,7 @@ import { ClipLibrary, LOOPS, ONE_SHOTS, type ClipGroup, type OperatorMotion } fr
 import { ANISOTROPY, TEXTURE_MAPS, TEXTURE_SIZE } from './surfaces';
 import { textureBytes } from './textures';
 import { staleFigure } from './fresh';
+import type { HeroId } from '../heroes';
 import type { FigureRig, OperatorSource } from './figure';
 import type { GfxValues } from './quality';
 import type { TextureMap, TextureSize } from './surfaces';
@@ -18,17 +19,21 @@ import type { LoadedModel, WeaponLoaders } from './weapons';
  * Made by `npm run operators` (tools/characters/operators.mjs, from the
  * scripts in tools/blender/characters/). Two glbs, LOD0 for the Textures
  * setting's 1K and 2K (High and Ultra) and LOD1 for its 512 (Medium), and
- * three texture sets (`operator`, `kit`, `machine`) at the Textures size.
+ * two texture sets at the Textures size: `operator`, the player's, and
+ * `finish`, the grain every enemy's painted colours wear (cloth, leather,
+ * metal, bone and the like: tools/characters/cast.mjs).
  * Low loads none of it and keeps the optimised flat models (render/tactical.ts).
  *
  * The flat model stays under every realistic figure as its hit surface
  * (`HIT_LAYER`: rays test it, nothing draws it), so the hit areas, parts
  * and radii are the Low tier's on every tier.
  */
-export const OPERATOR_SETS = ['operator', 'kit', 'machine'] as const;
+export const OPERATOR_SETS = ['operator', 'finish'] as const;
 export type OperatorSet = (typeof OPERATOR_SETS)[number];
 export const OPERATOR_GLB = ['/models/operators.glb', '/models/operators-lod1.glb'] as const;
 export type OperatorLod = 0 | 1;
+/** A playable character's own glb (tools/characters/heroes.mjs): on the `finish` maps, moved by the operators' clips. */
+export const heroGlb = (hero: HeroId, lod: OperatorLod): string => `/models/heroes/${hero}${lod ? '-lod1' : ''}.glb`;
 export const operatorMapUrl = (set: OperatorSet, size: TextureSize, map: TextureMap): string => `/characters/${size}/${set}-${map}.ktx2`;
 
 type Vec3 = readonly [number, number, number];
@@ -149,6 +154,8 @@ export const BOUNDS_MARGIN = 0.45;
 /** The bones that carry the limbs: a limb swings about where it hangs off them. */
 const TRUNK = new Set(['hips', 'torso', 'chest']);
 
+interface HeroModel { root: THREE.Object3D | null; template: KindTemplate | null; warm: boolean }
+
 interface Maps {
   size: TextureSize;
   sets: Map<OperatorSet, SetMaps> | null;
@@ -181,6 +188,9 @@ export class OperatorAssets implements OperatorSource {
   #lod: OperatorLod | null = null;
   #template: THREE.Object3D | null = null;
   #kinds = new Map<string, KindTemplate>();
+  /** The playable characters' models at the worn LOD, for whoever is in play (`cast`, or a figure that looks like one): `warm` once they can be worn. */
+  readonly #heroes = new Map<HeroId, HeroModel>();
+  readonly #cast = new Set<HeroId>();
   #clips: ClipLibrary | null = null;
   #loading: OperatorLod | null = null;
   #materials = new Map<OperatorSet, THREE.MeshStandardMaterial>();
@@ -233,11 +243,17 @@ export class OperatorAssets implements OperatorSource {
     return this.#want !== null && !this.#failed && (this.#lod !== this.#want.lod || this.#worn?.size !== this.#want.size || !this.#ready);
   }
   get template(): THREE.Object3D | null { return this.#template; }
-  holds(root: THREE.Object3D): boolean { return root === this.#template; }
+  holds(root: THREE.Object3D): boolean {
+    if (root === this.#template) return true;
+    for (const hero of this.#heroes.values()) if (hero.root === root) return true;
+    return false;
+  }
   get lod(): OperatorLod | null { return this.#ready ? this.#lod : null; }
   /** The clips of the worn glb. */
   get clips(): ClipLibrary | null { return this.#clips; }
   kind(kind: string): KindTemplate | null { return this.#kinds.get(kind) ?? null; }
+  /** A playable character's model, once it can be worn. */
+  hero(hero: HeroId): KindTemplate | null { const model = this.#heroes.get(hero); return model?.warm ? model.template : null; }
   /** Figures wearing an operator now. */
   get worn(): number { return this.#bodies.size; }
 
@@ -312,58 +328,7 @@ export class OperatorAssets implements OperatorSource {
     }
     const scene = gltf.scene;
     scene.updateMatrixWorld(true);
-    for (const kind of Object.keys(OPERATOR_MANIFEST.kinds)) {
-      const holder = scene.getObjectByName(`${kind}__body`);
-      if (!holder) throw new Error(`operators: ${kind} is missing`);
-      const skinned: THREE.SkinnedMesh[] = [];
-      holder.traverse(node => { if (node instanceof THREE.SkinnedMesh) skinned.push(node); });
-      const skeleton = skinned[0]!.skeleton;
-      const index = new Map(skeleton.bones.map((bone, i) => [bone, i]));
-      const bones = skeleton.bones.map(bone => ({
-        name: bone.name.replace(`${kind}__`, ''),
-        parent: bone.parent instanceof THREE.Bone ? index.get(bone.parent) ?? -1 : -1,
-        position: bone.position.clone(),
-      }));
-      const meshes = skinned.map(mesh => {
-        const set = (mesh.material as THREE.Material).name as OperatorSet;
-        if (!OPERATOR_SETS.includes(set)) throw new Error(`operators: ${kind} wears ${set}`);
-        const geometry = mesh.geometry;
-        const fx = geometry.getAttribute('_fx');
-        if (fx) {
-          geometry.deleteAttribute('_fx');
-          geometry.setAttribute('fx', fx);
-        }
-        geometry.userData.shared = true;
-        // Worn meshes cull by the kind's own sphere (`KindTemplate.bounds`); none is computed from the skinned vertices.
-        geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2);
-        (mesh.material as THREE.Material).dispose();
-        mesh.material = this.#materials.get(set)!;
-        // The template is drawn once where nobody sees it (the warm-up), whatever the camera's view.
-        mesh.frustumCulled = false;
-        // Warmed as the figures draw it: into the shadow maps too, with their depth material.
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.customDepthMaterial = levelDepthSkinnedMat();
-        return { geometry, set };
-      });
-      const template: KindTemplate = {
-        kind, group: clipGroup(kind, scene), bones, boneInverses: skeleton.boneInverses, meshes, gibs: new Map(), bounds: new THREE.Sphere(),
-        shadow: null,
-      };
-      template.gibs = gibGeometries(template);
-      template.bounds = restBounds(template);
-      // Made off the random draws (three's uuids take four each), as the glb's callback made no such geometry before.
-      template.shadow = quietly(() => shadowGeometry(template));
-      this.#kinds.set(kind, template);
-      if (template.shadow) this.#casters.push({ meshes: skinned, template });
-      // A rigid gib's program (a figure's torn-off limb) is warmed with the template: one per material.
-      const gib = template.gibs.get('head');
-      gib?.forEach((geometry, i) => {
-        const mesh = new THREE.Mesh(geometry, this.#materials.get(meshes[i]!.set)!);
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.customDepthMaterial = levelDepthMat();
-        holder.add(mesh);
-      });
-    }
+    for (const kind of Object.keys(OPERATOR_MANIFEST.kinds)) this.#kinds.set(kind, this.#build(scene, kind));
     const loops = new Set(Object.entries(OPERATOR_MANIFEST.clips).filter(([, clip]) => clip.loop).map(([name]) => name));
     this.#clips = new ClipLibrary(gltf.animations, loops);
     for (const group of ['humanoid', 'machine'] as const) {
@@ -373,6 +338,99 @@ export class OperatorAssets implements OperatorSource {
     }
     this.#template = scene;
     this.#lod = lod;
+  }
+
+  /** One kind's template from a glb's scene: set materials, the attributes renamed, the gibs' index subsets. */
+  #build(scene: THREE.Object3D, kind: string): KindTemplate {
+    const holder = scene.getObjectByName(`${kind}__body`);
+    if (!holder) throw new Error(`operators: ${kind} is missing`);
+    const skinned: THREE.SkinnedMesh[] = [];
+    holder.traverse(node => { if (node instanceof THREE.SkinnedMesh) skinned.push(node); });
+    const skeleton = skinned[0]!.skeleton;
+    const index = new Map(skeleton.bones.map((bone, i) => [bone, i]));
+    const bones = skeleton.bones.map(bone => ({
+      name: bone.name.replace(`${kind}__`, ''),
+      parent: bone.parent instanceof THREE.Bone ? index.get(bone.parent) ?? -1 : -1,
+      position: bone.position.clone(),
+    }));
+    const meshes = skinned.map(mesh => {
+      const set = (mesh.material as THREE.Material).name as OperatorSet;
+      if (!OPERATOR_SETS.includes(set)) throw new Error(`operators: ${kind} wears ${set}`);
+      const geometry = mesh.geometry;
+      const fx = geometry.getAttribute('_fx');
+      if (fx) {
+        geometry.deleteAttribute('_fx');
+        geometry.setAttribute('fx', fx);
+      }
+      geometry.userData.shared = true;
+      // Worn meshes cull by the kind's own sphere (`KindTemplate.bounds`); none is computed from the skinned vertices.
+      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2);
+      (mesh.material as THREE.Material).dispose();
+      mesh.material = this.#materials.get(set)!;
+      // The template is drawn once where nobody sees it (the warm-up), whatever the camera's view.
+      mesh.frustumCulled = false;
+      // Warmed as the figures draw it: into the shadow maps too, with their depth material.
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.customDepthMaterial = levelDepthSkinnedMat();
+      return { geometry, set };
+    });
+    const template: KindTemplate = {
+      kind, group: clipGroup(kind, scene), bones, boneInverses: skeleton.boneInverses, meshes, gibs: new Map(), bounds: new THREE.Sphere(),
+      shadow: null,
+    };
+    template.gibs = gibGeometries(template);
+    template.bounds = restBounds(template);
+    // Made off the random draws (three's uuids take four each), as the glb's callback made no such geometry before.
+    template.shadow = quietly(() => shadowGeometry(template));
+    if (template.shadow) this.#casters.push({ meshes: skinned, template });
+    // A rigid gib's program (a figure's torn-off limb) is warmed with the template: one per material.
+    const gib = template.gibs.get('head');
+    gib?.forEach((geometry, i) => {
+      const mesh = new THREE.Mesh(geometry, this.#materials.get(meshes[i]!.set)!);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.customDepthMaterial = levelDepthMat();
+      holder.add(mesh);
+    });
+    return template;
+  }
+
+  /** The characters of the players about to be drawn: their models come in ahead of their figures. */
+  cast(heroes: Iterable<HeroId>): void {
+    for (const hero of heroes) this.#cast.add(hero);
+    if (this.#ready) for (const hero of this.#cast) this.#loadHero(hero);
+  }
+
+  /**
+   * A playable character's glb at the worn LOD, warmed as the operators' was before any figure wears it: until then
+   * (and if it fails) its figures wear the player's own operator. It wears the shared `finish` set, so nothing else streams.
+   */
+  #loadHero(hero: HeroId): void {
+    const lod = this.#lod;
+    if (lod === null || this.#heroes.has(hero)) return;
+    const entry: HeroModel = { root: null, template: null, warm: false };
+    this.#heroes.set(hero, entry);
+    const current = () => this.#heroes.get(hero) === entry;
+    this.#loaders.model(heroGlb(hero, lod)).then(async gltf => {
+      if (!current()) { disposeTree(gltf.scene); return; }
+      gltf.scene.updateMatrixWorld(true);
+      entry.root = gltf.scene;
+      entry.template = this.#build(gltf.scene, hero);
+      await (this.#loaders.compile?.(gltf.scene) ?? Promise.resolve()).catch(() => {});
+      if (current()) await this.#loaders.warm?.(gltf.scene).catch(() => {});
+      if (!current()) return;
+      entry.warm = true;
+      // At once, in view or not: a player seen as somebody else is worse than one that changes.
+      for (const rig of this.#figures) if (rig.hero === hero) this.#settle.add(rig);
+    }).catch((error: unknown) => {
+      if (this.#warned.has(hero)) return;
+      this.#warned.add(hero);
+      console.warn(`character ${hero}: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  /** What a figure wears: its character's model once that is in, its kind's until then. */
+  #templateOf(rig: FigureRig): KindTemplate | undefined {
+    return (rig.hero ? this.hero(rig.hero) : null) ?? this.#kinds.get(rig.kind);
   }
 
   #loadMaps(size: TextureSize): void {
@@ -439,6 +497,7 @@ export class OperatorAssets implements OperatorSource {
       this.#worn = maps;
     }
     this.#ready = true;
+    this.cast([...this.#figures].flatMap(rig => rig.hero ?? []));
   }
 
   #free(maps: Maps): void {
@@ -449,6 +508,7 @@ export class OperatorAssets implements OperatorSource {
   /** A figure that can wear an operator (render/figure.ts, while it lives): it wears one now if they are in, as it spawns. */
   enlist(rig: FigureRig): () => void {
     this.#figures.add(rig);
+    if (rig.hero) this.cast([rig.hero]);
     if (this.#ready) this.#put(rig);
     return () => {
       this.#figures.delete(rig);
@@ -468,8 +528,8 @@ export class OperatorAssets implements OperatorSource {
     if (!this.#ready) return;
     let frustum: THREE.Frustum | null = null;
     for (const rig of this.#figures) {
-      const template = this.#kinds.get(rig.kind);
-      if (!template || this.#bodies.has(rig) || rig.disposed || rig.lent.size > 0) continue;
+      const template = this.#templateOf(rig);
+      if (!template || this.#bodies.get(rig)?.template === template || rig.disposed || rig.lent.size > 0) continue;
       if (this.#settle.has(rig)) {
         this.#put(rig);
         continue;
@@ -482,8 +542,9 @@ export class OperatorAssets implements OperatorSource {
   }
 
   #put(rig: FigureRig): void {
-    const template = this.#kinds.get(rig.kind);
-    if (!template || this.#bodies.has(rig)) return;
+    const template = this.#templateOf(rig);
+    if (!template || this.#bodies.get(rig)?.template === template) return;
+    this.#take(rig);
     const body = new OperatorBody(rig, template, rigid => this.#twins(template, rigid));
     this.#bodies.set(rig, body);
     if (template.shadow) this.#casters.push(body);
@@ -553,10 +614,16 @@ export class OperatorAssets implements OperatorSource {
     for (const rig of [...this.#bodies.keys()]) this.#take(rig);
     this.#ready = this.#warm = false;
     if (this.#template) disposeTree(this.#template);
+    const kinds = [...this.#kinds.values()];
+    for (const { root, template } of this.#heroes.values()) {
+      if (root) disposeTree(root);
+      if (template) kinds.push(template);
+    }
+    this.#heroes.clear();
     // The gibs share the meshes' attributes (freed with them above); only their index buffers are their own.
-    for (const kind of this.#kinds.values()) for (const gibs of kind.gibs.values()) for (const gib of gibs) gib.dispose();
+    for (const kind of kinds) for (const gibs of kind.gibs.values()) for (const gib of gibs) gib.dispose();
     // The merged shadow geometries own their attributes.
-    for (const kind of this.#kinds.values()) kind.shadow?.dispose();
+    for (const kind of kinds) kind.shadow?.dispose();
     this.#casters.length = 0;
     this.#template = null;
     this.#kinds.clear();
@@ -877,7 +944,7 @@ export class OperatorBody {
     staleFigure(rig.root);
     rig.root.add(this.armature);
     rig.worn = true; rig.armature = this.armature;
-    for (const mesh of rig.low) mesh.layers.set(HIT_LAYER);
+    rig.dress(true);
     const fore = this.bones[template.bones.findIndex(b => b.name === 'foreR')];
     if (fore && rig.parts.gunMount) fore.add(this.socket);
     rig.onWeapon = () => this.#holdProp();
@@ -965,10 +1032,18 @@ export class OperatorBody {
         bone.quaternion.identity();
         bone.scale.setScalar(1);
       }
+      if (!source && sway(bone, name, motion, i)) continue;
       if (name.includes('-rotor')) {
         bone.quaternion.multiply(_q.setFromAxisAngle(_up, name.endsWith('F') === name.includes('wingL') ? motion.spin : -motion.spin));
       } else if (clips && motion.group !== 'drone') {
         bone.quaternion.multiply(motion.delta(clips, name, _q));
+        if (motion.grounded && (name === 'footL' || name === 'footR')) {
+          // Counter-rotate a planted boot. Blend back to the authored toe roll in the swing.
+          const shin = bone.parent!, thigh = shin.parent!;
+          const plant = 1 - (name === 'footL' ? motion.swingL : motion.swingR);
+          _q.multiplyQuaternions(thigh.quaternion, shin.quaternion).invert();
+          bone.quaternion.slerp(_q, plant);
+        }
       }
     }
     if (motion.group === 'humanoid' && this.#prop && (motion.carry === 'long' || motion.carry === 'pistol') && motion.aim > 0.02) this.#reach(motion);
@@ -1043,7 +1118,7 @@ export class OperatorBody {
     // The prop goes back to its weapon group, under the figure's pivots.
     staleFigure(this.rig.root);
     this.#returnProp();
-    for (const mesh of this.rig.low) mesh.layers.set(0);
+    this.rig.dress(false);
     for (const gib of this.#gibs) gib.removeFromParent();
     this.#gibs.length = 0;
     this.armature.removeFromParent();
@@ -1055,6 +1130,21 @@ export class OperatorBody {
 }
 
 const _up = new THREE.Vector3(0, 1, 0);
+
+/**
+ * The bones a design adds to its body, moved by what they are called: capes, lanterns and scarves (`sway`), fans and
+ * rotors (`spin`, their axis after it, `B` for backwards), a jaw. Looks only. False for any other bone.
+ */
+export function sway(bone: THREE.Bone, name: string, motion: OperatorMotion, i: number): boolean {
+  const { time, pace } = motion;
+  if (name.startsWith('sway')) bone.rotation.set(0.07 * Math.sin(time * 1.9 + i) - 0.22 * pace, 0, 0.07 * Math.sin(time * 1.5 + i * 2.3));
+  else if (name.startsWith('spin')) {
+    const angle = time * 7 * (name.endsWith('B') ? -1 : 1), axis = name.charAt(4);
+    bone.rotation.set(axis === 'X' ? angle : 0, axis === 'Y' ? angle : 0, axis === 'Z' ? angle : 0);
+  } else if (name === 'jaw') bone.rotation.set(0.06 + 0.04 * Math.sin(time * 1.7) + (motion.shots.has('melee') ? 0.3 : 0), 0, 0);
+  else return false;
+  return true;
+}
 /** The gun glove's fist in its forearm bone's frame (tools/blender/characters/body.py `glove`, the grip's hollow): a prop's grip goes there. */
 export const FIST = new THREE.Vector3(0, -0.3, 0.02);
 /** The Blender props are built a quarter over size for the flat figures (tools/weapons/build.mjs `PROP_SCALE`); an operator holds them at their true size. */

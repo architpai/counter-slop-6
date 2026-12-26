@@ -4,7 +4,8 @@ import { rand } from '../util';
 import { TONE, TONE_HEX, WHITE_HEX } from './palette';
 import { charMat, hitTint, ownMaterial, propMat, sharedMaterial, tintable, unlitMat, makeLabelMaterial } from './materials';
 import { boxGeo, cylGeo, sphereGeo, coneGeo, torusGeo } from './prims';
-import { tacticalPart, tacticalTemplate, TACTICAL_MODELS, type TacticalKind } from './tactical';
+import { heroPart, hitRaycast, loadHeroParts, tacticalPart, tacticalTemplate, TACTICAL_MODELS, type TacticalKind } from './tactical';
+import type { HeroId } from '../heroes';
 import { OperatorMotion, type ClipGroup } from './operator-motion';
 import { HIT_LAYER } from './operators';
 import { staleFigure } from './fresh';
@@ -21,6 +22,8 @@ export interface FigureOpts {
   kind: FigureKind;
   /** Blender-authored actor. Omit for the legacy decorative figures. */
   tactical?: TacticalKind;
+  /** Who a player's figure looks like (heroes.ts); it is hit as the player's own model whoever it wears. */
+  hero?: HeroId | null;
   /** Blob accessory set; default bomber. */
   blob?: BlobKind;
   /** Tone hex. Defaults to HOSTILE. */
@@ -109,6 +112,23 @@ const HIT_REGIONS: Partial<Record<FigurePartName, FigureAnchorName>> = {
   upperL: 'armL', upperR: 'armR', foreL: 'foreL', foreR: 'foreR',
   thighL: 'legL', thighR: 'legR', shinL: 'shinL', shinR: 'shinR',
 };
+/**
+ * Where a design's own pivots are not the ones its kind of body has (tools/blender/characters/concepts/): under the same
+ * parent, metres. `muzzle` is where its shots leave, in front of the pivot named, for one with no gun in a hand.
+ */
+interface Rig { pivots?: Partial<Record<FigurePartName, readonly [number, number, number]>>; headHit?: readonly [number, number, number]; muzzle?: readonly [FigurePartName, number, number, number] }
+const RIGS: Partial<Record<TacticalKind, Rig>> = {
+  flyer: { pivots: { wingL: [-0.15, 0.05, 0], wingR: [0.15, 0.05, 0], tail: [0, 0, -0.22] } },
+  carrier: { pivots: { wingL: [0, 0.10, 0.30], wingR: [0, 0.17, -0.34] } },
+  // The hammer's face is its head.
+  moderator: { pivots: { wingL: [-0.3, -0.05, 0], wingR: [0.3, -0.05, 0], head: [0, 0.17, 0.17] }, headHit: [0, 0, 0.02] },
+  // The gun turns where it is mounted; the webcam over it is what a headshot hits.
+  turret: { pivots: { head: [0, 0.26, 0] }, headHit: [0, 0.205, 0.06], muzzle: ['head', 0, -0.01, 0.68] },
+  hitbox: { pivots: { lid: [0, 0.62, -0.02] } },
+  bomber: { pivots: { spark: [0, 0.785, 0.03] } },
+};
+/** Designs that bring what they hold, or hold nothing: the game's gun is not drawn in their hand. */
+const EMPTY_HANDED: ReadonlySet<TacticalKind> = new Set(['medic', 'smoker', 'parry', 'boss', 'ragequit', 'turret']);
 const shotRay = new THREE.Raycaster();
 // Under a worn operator the flat model's surfaces sit on `HIT_LAYER`: still the hit areas.
 shotRay.layers.enable(HIT_LAYER);
@@ -144,8 +164,9 @@ function hitMeshes(root: THREE.Object3D): THREE.Mesh[] | null {
   let plain = true;
   root.traverse(node => {
     if (!node.userData.hitPart) return;
-    // Only three's own mesh test is known to stop at the geometry's sphere.
-    if (isMesh(node) && node.raycast === THREE.Mesh.prototype.raycast) meshes.push(node);
+    // Only three's own mesh test, or that test on the faces that can be hit, is known to find nothing outside the sphere.
+    if (isMesh(node) && node.raycast === hitRaycast) { if (node.geometry.userData.hits !== 0) meshes.push(node); }
+    else if (isMesh(node) && node.raycast === THREE.Mesh.prototype.raycast) meshes.push(node);
     else plain = false;
   });
   return plain ? meshes : null;
@@ -176,7 +197,7 @@ export function boundFigure(root: THREE.Object3D): void {
     const geometry = mesh.geometry;
     if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
     // As `Mesh.raycast` places it: the same products on the same matrix.
-    const s = _sphere.copy(geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld), r = s.radius, c = s.center;
+    const s = _sphere.copy((geometry.userData.hitSphere as THREE.Sphere | undefined) ?? geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld), r = s.radius, c = s.center;
     if (!(r >= 0)) return;
     _spheres[n++] = c.x; _spheres[n++] = c.y; _spheres[n++] = c.z; _spheres[n++] = r;
     x0 = Math.min(x0, c.x - r); y0 = Math.min(y0, c.y - r); z0 = Math.min(z0, c.z - r);
@@ -266,8 +287,12 @@ export interface FigureRig {
   readonly kind: TacticalKind;
   readonly root: THREE.Group;
   readonly parts: FigureParts;
+  /** The playable character it looks like, if any: the operator it wears (render/operators.ts). */
+  readonly hero: HeroId | null;
   /** The flat model's surfaces: its hit areas on every tier. */
   readonly low: readonly THREE.Mesh[];
+  /** Draw its flat model, or only keep it to be hit, under a worn operator (`worn`). */
+  dress(worn: boolean): void;
   /** Its clip state, which its owner drives while it wears an operator (`worn`). */
   readonly motion: OperatorMotion;
   /** It wears a realistic operator now (set by render/operators.ts): only then do the clips matter. */
@@ -827,7 +852,7 @@ export function makeFigure(o: FigureOpts): Figure {
     if (parts.face) release(parts.face);
     if (parts.hat) release(parts.hat);
     delete parts.hat;
-    const names = TACTICAL_MODELS[o.tactical];
+    const names: readonly FigurePartName[] = TACTICAL_MODELS[o.tactical], own = RIGS[o.tactical];
     for (const name of names) {
       const pivot = built(parts[name], name);
       if (!isMesh(pivot)) continue;
@@ -835,6 +860,7 @@ export function makeFigure(o: FigureOpts): Figure {
       joint(name, pivot.parent, pivot.position.x, pivot.position.y, pivot.position.z);
       release(pivot);
     }
+    for (const [name, at] of Object.entries(own?.pivots ?? {})) built(parts[name as FigurePartName], name as FigurePartName).position.fromArray(at);
     for (const name of names) {
       const pivot = built(parts[name], name);
       for (const child of [...pivot.children]) if (isMesh(child)) release(child);
@@ -844,20 +870,28 @@ export function makeFigure(o: FigureOpts): Figure {
       surface.traverse(object => {
         if (!isMesh(object)) return;
         object.userData.hitPart = o.kind === 'humanoid' || name === 'head' ? HIT_REGIONS[name] ?? 'torso' : 'torso';
+        // Only the faces a shot can hit: what a design merely draws comes after them (render/tactical.ts).
+        if (object.geometry.userData.hits !== undefined) object.raycast = hitRaycast;
         low.push(object);
         freeze(object);
       });
       // The authored cleaver follows the forearm, but remains a weapon, not armour.
       surface.getObjectByName('heavy-melee')?.traverse(object => { delete object.userData.hitPart; });
+      for (const part of ['torso', 'head'] as const) surface.getObjectByName(`struck-${part}`)?.traverse(object => { if (isMesh(object)) object.userData.hitPart = part; });
       pivot.add(surface);
     }
+    // The stubs of a body kind's limbs that this design has no part for (the sentry's arms and legs).
+    const stubs: THREE.Mesh[] = [];
+    root.traverse(object => { if (isMesh(object) && object.geometry === EMPTY_GEO) stubs.push(object); });
+    stubs.forEach(release);
     const head = built(parts.head, 'head');
-    parts.face = head.getObjectByName(`clown-mask-${o.tactical}`) ?? head;
-    // Tactical masks remain rigid after death; no cartoon X-eye replacement.
+    parts.face = head;
+    // A Blender face stays as it is after death; no cartoon X-eye replacement.
     const eyes = group(parts.face, 'eyes'), dead = group(parts.face, 'deadEyes');
     dead.visible = false;
     eyeSets = { root: eyes, eyes, dead };
-    if (o.kind === 'humanoid' && anchors.head) anchors.head.position.y = 0.13;
+    if (own?.headHit && anchors.head) anchors.head.position.fromArray(own.headHit);
+    else if (o.kind === 'humanoid' && anchors.head) anchors.head.position.y = 0.13;
     root.userData.tactical = o.tactical;
     // The anchors' last move was the line above; the joints keep moving.
     if (still) {
@@ -903,7 +937,15 @@ export function makeFigure(o: FigureOpts): Figure {
     for (const into of [own, propOwn, realOwn]) undress(into);
   };
   const clips: ClipGroup = o.kind === 'humanoid' ? 'humanoid' : o.kind === 'blob' ? 'machine' : 'drone';
+  const hero = (o.tactical === 'player' ? o.hero : null) ?? null;
+  // The character's own flat surfaces, once they are in: drawn in place of the player's, which stay to be hit.
+  const skin: THREE.Mesh[] = [];
   const rig: FigureRig | undefined = o.tactical ? {
+    hero,
+    dress(worn) {
+      for (const mesh of low) mesh.layers.set(worn || skin.length > 0 ? HIT_LAYER : 0);
+      for (const mesh of skin) mesh.layers.set(worn ? HIT_LAYER : 0);
+    },
     kind: o.tactical, root, parts, low, motion: new OperatorMotion(clips), worn: false, armature: null, lent, disposed: false, onWeapon: null, onLend: null,
     prop: () => heldProp,
     wear(mesh, material) { wear(realOwn, mesh, material); },
@@ -923,7 +965,8 @@ export function makeFigure(o: FigureOpts): Figure {
         propOwn = wardrobe();
       }
       held = kind;
-      weapon = propMesh(kind, o.tactical ? 0x333d44 : color);
+      weapon = propMesh(o.tactical && EMPTY_HANDED.has(o.tactical) ? 'none' : kind, o.tactical ? 0x333d44 : color);
+      weapon.name = kind;
       heldProp = weapon.children.find(isMesh) ?? null;
       adopt(weapon, propOwn);
       // Props point down +z; the forearm hangs down -y. Lay the prop along the forearm so a raised arm aims it forward.
@@ -931,6 +974,8 @@ export function makeFigure(o: FigureOpts): Figure {
       mount.add(weapon);
       parts.weapon = weapon;
       parts.tip = group(weapon, 'tip', 0, 0.05, kind === 'blade' ? 0.92 : kind === 'knife' || kind === 'pistol' ? 0.31 : kind === 'rifle' ? 0.59 : kind === 'hammer' ? 0.6 : 0.78);
+      const muzzle = o.tactical ? RIGS[o.tactical]?.muzzle : undefined;
+      if (muzzle) parts.tip = group(built(parts[muzzle[0]], muzzle[0]), 'tip', muzzle[1], muzzle[2], muzzle[3]);
       // The gun only moves as the debris's (`lend`); a worn operator holds the prop as it is, in its own socket.
       if (still) for (const node of [weapon, heldProp, parts.tip]) if (node) freeze(node);
       rig?.onWeapon?.();
@@ -986,6 +1031,29 @@ export function makeFigure(o: FigureOpts): Figure {
   const unsubscribe = o.tactical && parts.gunMount
     ? propSource?.subscribeProps(() => { if (weapon?.parent === parts.gunMount) figure.setWeapon(held); })
     : undefined;
+  const putOn = (id: HeroId): boolean => {
+    for (const name of TACTICAL_MODELS.player) {
+      const surface = heroPart(id, name);
+      if (!surface) return false;
+      freeze(surface);
+      surface.traverse(object => {
+        if (!isMesh(object)) return;
+        // Looks only: shots meet the player's own surfaces.
+        object.raycast = () => {};
+        skin.push(object);
+        freeze(object);
+      });
+      adopt(surface, own);
+      built(parts[name], name).add(surface);
+    }
+    staleFigure(root);
+    rig?.dress(rig.worn);
+    return true;
+  };
+  if (hero && !putOn(hero)) {
+    // A figure already torn apart or gone stays as it was.
+    loadHeroParts(hero).then(() => { if (!disposed && lent.size === 0) putOn(hero); }, (error: unknown) => console.warn(`character ${hero}:`, error));
+  }
   // On the realistic tiers it wears an operator once they are in (render/operators.ts).
   if (rig) leave = operatorSource?.enlist(rig);
   return figure;

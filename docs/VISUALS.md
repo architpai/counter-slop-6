@@ -100,7 +100,7 @@ Every row is built (2026-09-28): what the presets do.
 |---|---|---|---|---|
 | Look | low-poly flat (Lambert) | realistic (HDR, AgX) | realistic | realistic |
 | Render scale | 0.75 × DPR ≤ 1.5 | 1.0 × DPR ≤ 1.5 | 1.0 × DPR ≤ 2 | 1.0 × DPR ≤ 2 |
-| Dynamic resolution | on (0.6–1.0) | on (0.7–1.0) | on (0.7–1.0; the cascades and full-size SMAA do not scale, so 0.8 bought only 15 %) | off by default |
+| Dynamic resolution | on (0.6–1.0) | on (0.7–1.0) | on (0.7–1.0; the cascades and full-size SMAA do not scale, so 0.8 bought only 15 %) | on (0.8–1.0) |
 | Anti-aliasing | FXAA | MSAA 2× + SMAA | MSAA 2× + SMAA (4× cost 1 ms at DPR 2 that SMAA already covers) | MSAA 4× + SMAA |
 | Shadows | 2048², PCF, update every 2nd frame, box on the eye (1024² was too blocky over the 70 m box) | 2048² PCFSoft, one box 28 m ahead | 2 cascades 2048² PCFSoft | 3 cascades 2048² PCFSoft |
 | Ambient occlusion | none (V7 not built: Order of work) | baked AO map (512², from the Cycles bake) | GTAO half-res; + the lightmap's own | GTAO full-res; + the lightmap's own |
@@ -123,7 +123,7 @@ No TAA: MSAA + SMAA covers the edges, and TAA's ghosting on fast-moving enemies 
 ### Auto-detect
 - Pick a start preset from touch/`isMobile`, `navigator.deviceMemory`, `hardwareConcurrency`, the GPU renderer string (`WEBGL_debug_renderer_info`, e.g. integrated vs discrete) and `maxTextureSize`.
 - Then run a 2-second benchmark in the menu backdrop and move one step down if it misses the target.
-- In game, dynamic resolution holds the frame-time target. If it sits at its floor for about 10 s, show a one-time "Lower quality?" prompt; never change quality silently.
+- In game, dynamic resolution holds the frame-time target: the FPS cap's, or uncapped the display's own rate, learned from the animation-frame intervals (60 Hz until it proves faster, 120 at most). If it sits at its floor for about 10 s and still misses the cap (60 fps when uncapped), show a one-time "Lower quality?" prompt; never change quality silently.
 
 ### Player controls (Settings → Graphics)
 - **Preset:** Auto / Low / Medium / High / Ultra / Custom. Auto shows the preset it chose.

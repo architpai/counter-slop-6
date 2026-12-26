@@ -8,7 +8,7 @@ import './control-editor.css';
 
 const LABELS: Record<ControlId, string> = {
   move: 'Move', fire: 'Fire', 'fire-left': 'Left fire', aim: 'Scope', grapple: 'Grapple',
-  jump: 'Jump', slide: 'Slide / Dash', reload: 'Reload', weapon: 'Weapon',
+  jump: 'Jump', slide: 'Slide / Dash', reload: 'Reload', weapon: 'Weapon', ability: 'Power', grenade: 'Grenade', melee: 'Slash',
 };
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 

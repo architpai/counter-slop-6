@@ -12,7 +12,7 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(() => {
     localStorage.setItem('cs6_gfx', JSON.stringify({ v: 1, preset: 'low', custom: null, fpsCounter: false, auto: null }));
-    localStorage.setItem('cs6_map', 'shibuya');
+    localStorage.setItem('cs6_map', 'outpost');
     localStorage.setItem('cs6_music', '0');
   });
   await page.goto('http://127.0.0.1:' + server.address().port);
@@ -20,7 +20,7 @@ try {
   await page.locator('[data-act="start"]').click();
   await page.evaluate(() => {
     const g = window.__game;
-    // First eligible site is outside in the crossing, with room for a full jump.
+    // First eligible site is outside, with room for a full jump.
     const random = Math.random;
     try { Math.random = () => 0; g.jumpToWave(2); }
     finally { Math.random = random; }
@@ -125,7 +125,7 @@ try {
   await mobile.waitForFunction(() => window.__game?.input.usingTouch);
   await mobile.getByRole('button', { name: 'settings', exact: true }).tap();
   await mobile.getByText('Audio & motion', { exact: true }).tap();
-  await mobile.getByRole('slider', { name: 'Camera shake & roll' }).evaluate(el => {
+  await mobile.getByRole('slider', { name: 'Camera motion' }).evaluate(el => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '35');
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });

@@ -1,4 +1,4 @@
-export const CONTROL_IDS = ['move', 'fire', 'fire-left', 'aim', 'grapple', 'jump', 'slide', 'reload', 'weapon'] as const;
+export const CONTROL_IDS = ['move', 'fire', 'fire-left', 'aim', 'grapple', 'jump', 'slide', 'reload', 'weapon', 'ability', 'grenade', 'melee'] as const;
 export type ControlId = typeof CONTROL_IDS[number];
 export type ControlPlacement = { x: number; y: number; size: number; opacity: number };
 export type TouchLayout = {
@@ -8,6 +8,8 @@ export type TouchLayout = {
   controls: Record<ControlId, ControlPlacement>;
 };
 
+/** Buttons that came after the first saved layouts. */
+const ADDED_SINCE = ['ability', 'grenade', 'melee'] as const satisfies readonly ControlId[];
 const STORAGE_KEY = 'cs6_touch_layout';
 const THUMBS: TouchLayout['controls'] = {
   move: { x: .11, y: .72, size: 112, opacity: 1 },
@@ -18,6 +20,9 @@ const THUMBS: TouchLayout['controls'] = {
   jump: { x: .94, y: .86, size: 58, opacity: 1 },
   slide: { x: .82, y: .87, size: 58, opacity: 1 },
   reload: { x: .68, y: .87, size: 50, opacity: 1 },
+  ability: { x: .735, y: .66, size: 52, opacity: 1 },
+  grenade: { x: .62, y: .24, size: 50, opacity: 1 },
+  melee: { x: .62, y: .58, size: 50, opacity: 1 },
   // The centre is clamped inward by fitControl, keeping the bottom edge at zero.
   weapon: { x: .47, y: 1, size: 158, opacity: 1 },
 };
@@ -57,6 +62,12 @@ function validLayout(value: unknown): value is TouchLayout {
 export function loadTouchLayout(): TouchLayout {
   try {
     const value: unknown = JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY) ?? 'null');
+    // One saved before a button existed keeps everything else as it was.
+    const saved = value as TouchLayout | null, controls = saved?.controls;
+    if (controls && typeof controls === 'object') {
+      const defaults = saved.preset === 'claw' ? CLAW : THUMBS;
+      for (const id of ADDED_SINCE) if (!controls[id]) controls[id] = { ...defaults[id] };
+    }
     if (validLayout(value)) return value;
   } catch { /* Storage can be denied, or the saved JSON can be invalid. */ }
   return presetLayout('thumbs');

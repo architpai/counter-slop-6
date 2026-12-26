@@ -30,6 +30,9 @@ export interface MobileState {
   attached: boolean;
   aiming: boolean;
   airborne: boolean;
+  /** A sword is in the loadout, and its gauge is full. */
+  sword: boolean;
+  execute: boolean;
 }
 
 export interface HudView {
@@ -39,13 +42,16 @@ export interface HudView {
   /** Real dt. Ages the message, tip, kill feed and damage indicators. */
   update(dt: number): void;
   setGameplayVisible(on: boolean): void;
-  setDevice(pad: boolean): void;
+  /** `nintendo` picks the pad's button names; left out, they stay as they were. */
+  setDevice(pad: boolean, nintendo?: boolean): void;
   setMobile(state: MobileState): void;
   key(action: string): string;
 
   setAmmo(mag: number, reserve: number, magSize: number, reloading: boolean): void;
   setSlots(slots: SlotView[]): void;
   setGrenades(n: number): void;
+  /** The character's ability: null for none; `frac` is how ready it is, or how much of it is left while it is `active`. */
+  setAbility(name: string | null, frac: number, active: boolean, hint: string): void;
   setBreath(frac: number): void;
   setHealth(hp: number, max: number): void;
   setSpread(px: number): void;

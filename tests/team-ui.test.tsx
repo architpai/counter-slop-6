@@ -1,3 +1,4 @@
+import { MIX_DEFAULTS } from '@/engine/hud/screens';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -57,7 +58,8 @@ test('team lobbies show named rosters and need both sides; solo start stays avai
   show();
   expect(host.querySelector('[aria-label="RED team roster"]')?.textContent).toContain('RED TEAM 1/4');
   expect(host.querySelector('[aria-label="BLUE team roster"]')?.textContent).toContain('Blue player');
-  expect(host.querySelector('img')).toBeNull();
+  // The players' own portraits are the only pictures: a name is never read as HTML.
+  expect([...host.querySelectorAll('img')].filter(img => !img.src.includes('/characters/portraits/'))).toEqual([]);
   const join = [...host.querySelectorAll<HTMLButtonElement>('button[data-act="team"]')];
   expect(join.map(button => button.textContent)).toEqual(['JOIN BLUE']);
   expect(action('startMatch').disabled).toBe(false);
@@ -111,15 +113,15 @@ test('compact team HUD shows mode, both scores, self K/D and status; old solo mo
 });
 
 test('UI validates mode actions, forwards online models and compares team winner IDs', () => {
-  const lobby = { mode: 'tdm' as OnlineMode, teams: { red: 0, blue: 1 } as Record<string, Team>, players: new Map([['red', 'Red'], ['blue', 'Blue']]), isPublic: true, status: '', hostId: 'red', code: 'ABCDE', map: 'downtown' };
+  const lobby = { mode: 'tdm' as OnlineMode, teams: { red: 0, blue: 1 } as Record<string, Team>, heroes: { blue: 'paladin' }, players: new Map([['red', 'Red'], ['blue', 'Blue']]), isPublic: true, status: '', hostId: 'red', code: 'ABCDE', map: 'downtown' };
   const showScreen = vi.fn();
   const selectMode = vi.fn((mode: OnlineMode) => { lobby.mode = mode; });
   const app = {
-    lobby, screen: 'online', busy: false,
+    lobby, screen: 'online', busy: false, setHero: vi.fn(),
     quality: new Quality(null, { mobile: false, memory: null, cores: 8, gpu: '', maxTextureSize: 16384 }),
     gs: { state: 'lobby', mode: 'ffa', over: { id: 'team:0', name: 'RED' } },
-    settings: { name: 'Red', sens: 100, acogSens: 120, sniperSens: 150, invert: false, music: false, optic: 'holo', r4cOptic: 'holo', loadout: ['r4c', 'pistol', 'sword'] },
-    ctx: { input: { usingTouch: false, clearTouch: vi.fn(), touch: { enabled: false } }, net: { id: 'red', code: 'ABCDE', isHost: true }, hud: { showScreen, key: () => 'Enter' } },
+    settings: { mix: MIX_DEFAULTS, mapKey: 'arcade', name: 'Red', sens: 100, acogSens: 120, sniperSens: 150, invert: false, music: false, optic: 'holo', r4cOptic: 'holo', loadout: ['r4c', 'pistol', 'sword'] },
+    ctx: { level: { key: 'downtown' }, input: { usingTouch: false, clearTouch: vi.fn(), touch: { enabled: false } }, net: { id: 'red', code: 'ABCDE', isHost: true }, hud: { showScreen, key: () => 'Enter' } },
     ffa: { selectMode, boardRows: () => rows, onlineInfo: () => ({ mode: lobby.mode, teamScores: [4, 12], selfTeam: 0, status: 'Round 1' }) },
   };
   const ui = createUI(app as unknown as App);
@@ -131,6 +133,9 @@ test('UI validates mode actions, forwards online models and compares team winner
   ui.showScreen('lobby');
   const view = showScreen.mock.lastCall![0] as Extract<ScreenView, { kind: 'lobby' }>;
   expect(view.model.players.map(player => player.team)).toEqual([0, 1]);
+  expect(view.model.players.map(player => player.hero)).toEqual([null, 'paladin']);
+  ui.onUiAction('hero', 'dragoon', new Event('click')); ui.onUiAction('hero', 'nobody', new Event('click'));
+  expect(app.setHero.mock.calls).toEqual([['dragoon'], [null]]);
   for (const kind of ['menu', 'matchOn', 'over'] as const) {
     ui.showScreen(kind);
     expect(showScreen).toHaveBeenLastCalledWith(expect.objectContaining({ kind, model: expect.objectContaining({ mode: 'flag', selfTeam: 0, status: 'Round 1' }) }));

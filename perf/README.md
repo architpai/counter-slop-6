@@ -15,7 +15,7 @@ bench or capture): the timings must be clean.
 # 1. Build (≈5 s). Every bench/capture reads out/, so rebuild after every source change.
 npm run build
 
-# 2. Benchmark: four maps plus Training x four presets, path + fight scenarios. Label rounds rN-<what>; iteration runs
+# 2. Benchmark: the four worlds plus Training x four presets, path + fight scenarios. Label rounds rN-<what>; iteration runs
 #    scratch-<what> (gitignored).
 node perf/bench.mjs --label r3-shadows
 #   --maps downtown,house  --presets high,ultra  --repeat N  --frames 900

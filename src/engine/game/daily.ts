@@ -1,6 +1,6 @@
 import { store } from '../util';
 
-const MAPS = ['house', 'downtown', 'shibuya', 'mexico'] as const;
+const MAPS = ['downtown', 'arcade', 'outpost', 'gravehollow'] as const;
 export const EVENTS = ['clear', 'storm', 'blackout', 'lockdown'] as const;
 export type WorldEvent = typeof EVENTS[number];
 export type Objective = 'relay' | 'supply' | 'power' | 'defend';

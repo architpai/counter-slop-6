@@ -8,14 +8,14 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
 const errors = [];
 try {
-  for (const map of ['downtown', 'house', 'mexico']) {
+  for (const map of (process.env.CS6_MAPS ?? 'downtown,arcade,outpost,gravehollow').split(',')) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on('pageerror', error => errors.push(`${map}: ${error.message}`));
     await page.addInitScript(map => { localStorage.setItem('cs6_map', map); localStorage.setItem('cs6_music', '0'); }, map);
     await page.goto(url); await page.waitForFunction(() => window.__game?.live === 1);
     await page.locator('[data-act="start"]').click();
     for (const wave of [20, 25, 30]) {
-      const expected = wave === 20 ? map === 'house' ? 'boss' : 'aimbot' : wave === 25 ? 'ragequit' : 'moderator';
+      const expected = wave === 20 ? 'aimbot' : wave === 25 ? 'ragequit' : 'moderator';
       await page.evaluate(wave => {
         const g = window.__game; g.jumpToWave(wave); g.player.hp = g.player.maxHp = 100000;
       }, wave);

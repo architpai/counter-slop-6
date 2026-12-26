@@ -16,7 +16,7 @@ import type { BakeInfo } from '@/engine/render/lightmap';
 import type { Level } from '@/engine/types';
 
 /** Every map and variant with its own geometry: each must have a bake (tools/lightmaps/export.ts `BAKES`). */
-const MAPS = [['downtown', false], ['downtown', true], ['house', false], ['mexico', false], ['shibuya', false], ['training', false]] as const;
+const MAPS = [['downtown', false], ['downtown', true], ['arcade', false], ['outpost', false], ['gravehollow', false], ['house', false], ['mexico', false], ['shibuya', false], ['training', false]] as const;
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const done of cleanup.splice(0)) done(); });
 
@@ -390,19 +390,22 @@ test('the renderer lights the static level with its bake on realistic tiers, pro
   expect(errors).not.toHaveBeenCalled();
 }, 150_000);
 
-test('glowing pieces light the bake on Shibuya only; a tube shines into it far brighter than it is drawn', () => {
+/** The maps whose own lights are in the bake: the nights, and Downtown's neon. */
+const LIT = new Set(['shibuya', 'arcade', 'gravehollow', 'outpost', 'downtown']);
+test('glowing pieces light the bake on the maps that have them; a night\'s tube shines into it far brighter than it is drawn', () => {
   for (const [key, arena] of MAPS) {
     const emitters = glowEmitters(build(key, arena).surfaces);
-    if (key !== 'shibuya') {
+    if (!LIT.has(key)) {
       expect(emitters, key).toEqual([]);
       continue;
     }
-    expect(emitters.length).toBeGreaterThan(10);
+    // Signs all over by night in the city; a few lamps in the fort and the graveyard.
+    expect(emitters.length, key).toBeGreaterThan(key === 'outpost' || key === 'gravehollow' ? 1 : 10);
     for (const e of emitters) {
       expect(e.positions.length % 9).toBe(0);
       expect(e.colour.every(v => Number.isFinite(v) && v >= 0)).toBe(true);
     }
-    // The neon tubes (`BuildOpts.light` 500) outshine the screens (glow 18) in the bake.
-    expect(Math.max(...emitters.map(e => Math.max(...e.colour)))).toBeGreaterThan(100);
+    // By night the neon tubes (`BuildOpts.light` 500) outshine the screens (glow 18) in the bake.
+    if (key === 'shibuya' || key === 'arcade') expect(Math.max(...emitters.map(e => Math.max(...e.colour)))).toBeGreaterThan(100);
   }
 });

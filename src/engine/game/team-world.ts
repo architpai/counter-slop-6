@@ -40,7 +40,31 @@ export function teamLayout(level: Level): TeamLayout {
         [[37, 0, -14], [37, 0, -11], [37, 0, 8], [37, 0, 11]],
       ],
     };
-    default: throw new Error('Team matches require Downtown, House, Mexico or Shibuya.');
+    case 'arcade': return {
+      // The north lane, past the server farm and the PC room: the flag behind the cabinet.
+      neutral: [0, 0, -9], bases: [[-46, 0, -28], [46, 0, -28]],
+      spawns: [
+        [[-49.6, 0, -42], [-49.6, 0, -39.5], [-49.6, 0, -37], [-49.6, 0, -19.5]],
+        [[49.6, 0, -42], [49.6, 0, -39.5], [49.6, 0, -37], [49.6, 0, -19.5]],
+      ],
+    };
+    case 'outpost': return {
+      // Before the hangar: the flag under the catwalk's side.
+      neutral: [0, 0, -16], bases: [[-46, 0, -24], [46, 0, -24]],
+      spawns: [
+        [[-49.6, 0, -38], [-49.6, 0, -35.5], [-49.6, 0, -33], [-48.5, 0, -38]],
+        [[49.6, 0, -15.5], [49.6, 0, -13], [49.6, 0, -10.5], [48.5, 0, -15.5]],
+      ],
+    };
+    case 'gravehollow': return {
+      // Along the path before the church, the flag at its door.
+      neutral: [0, 0, 20], bases: [[-29, 0, 20], [29, 0, 20]],
+      spawns: [
+        [[-48, 0, 17], [-48, 0, 19], [-48, 0, 21], [-48, 0, 23]],
+        [[48, 0, 17], [48, 0, 19], [48, 0, 21], [48, 0, 23]],
+      ],
+    };
+    default: throw new Error('Team matches are not for Training.');
   }
 }
 

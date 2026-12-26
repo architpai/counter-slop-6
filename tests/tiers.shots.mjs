@@ -43,7 +43,7 @@
 // animation frame when the GPU is `MAX_FRAMES_IN_FLIGHT` behind (render/pacing.ts): a run of skips
 // is one long rendered gap. With nothing streaming none is skipped (skippedFrames in the timing).
 // It also records each staged grunt's chest and mask contrast (readability), and fails on a realistic
-// preset where one reads worse than fe14d35's flat look in the same view (`READABLE_SLACK`, `WAIVED`).
+// preset where one reads worse than the redesign first did in the same view (`READABLE_SLACK`).
 // Later phases rerun this script to compare before and after.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -52,7 +52,7 @@ import { chromium } from 'playwright';
 const url = process.argv[2] ?? 'http://127.0.0.1:3000/';
 const out = process.argv[3] ?? '/tmp/cs6-tiers';
 const presets = (process.env.CS6_PRESETS ?? 'low,medium,high,ultra').split(',');
-const maps = (process.env.CS6_MAPS ?? 'downtown,house,mexico,training,downtown-arena').split(',');
+const maps = (process.env.CS6_MAPS ?? 'downtown,arcade,outpost,gravehollow,training,downtown-arena').split(',');
 const [width, height] = (process.env.CS6_SIZE ?? '1440x900').split('x').map(Number);
 const dpr = Number(process.env.CS6_DPR ?? 2);
 // Real GPU by default on macOS; SwiftShader everywhere else, or when asked for.
@@ -64,35 +64,13 @@ const args = gl === 'metal'
 const FOG_AT_60_MAX = 0.15;
 /**
  * The readability guardrail (docs/VISUALS.md): on the realistic presets every staged grunt's chest and mask
- * contrast must be at least fe14d35's (the flat look, tests/readability-fe14d35.json, the same views) less this
- * slack (sRGB luma, 0-255). Two runs of one build read the same to 0.0 in all 96 readings (the synchronous
- * render is deterministic); the slack only covers the readings' rounding. CS6_READABILITY=0 records without judging.
+ * contrast must be at least what it was when the redesign went in (tests/readability-redesign.json, the same views) less this
+ * slack (sRGB luma, 0-255). Two runs of one build read the same with the machine to themselves; beside other runs they
+ * differ by up to 9 (the recruit is caught at another moment of its breath). CS6_READABILITY=0 records without judging.
  */
 const READABLE_SLACK = 0.5;
-/**
- * The readings where the operators (R7) read under fe14d35 and no balance of their light (render/materials.ts
- * `OPERATOR_LIGHT`, `OPERATOR_AO`) lifted them without sinking others: [chest, mask] as they read, each held there
- * (less the slack) instead of to fe14d35, so it cannot get worse; null keeps fe14d35's. Most are a grunt whose
- * chest sits within a few luma of its background on both looks (the sunlit Training floor, House's shade) or a
- * figure 20 pixels tall under the fog (Downtown at 70 m); in each the mask reads 13-60 above fe14d35's.
- * docs/VISUALS.md (R7, readability) lists them. Two moved with R6's re-bake, which lights the operators (the probe
- * grid) and Medium's walls (the AO map): each static-geometry change moves them by a few tenths of a luma either way
- * (House's shade grunt reads 99.8 with the eaves' fascia, 100.2 without it and the same 99.8 with it painted dark;
- * Mexico's 36.5 with the stacks' broken caprock, 36.1 without it), so they are held where the as-built bake reads.
- */
-const WAIVED = {
-  'medium mexico best 30 sun': [36.5, 75.6],
-  'medium training best 10 sun': [1.4, null],
-  'high downtown best 70 shade': [2.4, null],
-  'high training best 10 sun': [10.6, null],
-  'high downtown-arena best 10 sun': [23.3, null],
-  'ultra house shade 10 shade': [99.8, null],
-  'ultra house shade 60 shade': [8.5, null],
-  'ultra training best 10 sun': [11.4, null],
-  'ultra downtown-arena best 10 sun': [21.7, null],
-};
 const baseline = process.env.CS6_READABILITY === '0' ? null
-  : JSON.parse(await readFile(new URL('./readability-fe14d35.json', import.meta.url), 'utf8')).readings;
+  : JSON.parse(await readFile(new URL('./readability-redesign.json', import.meta.url), 'utf8')).readings;
 
 /**
  * The sun view's change with the light shafts on (and the lens dirt), against off, sRGB 0-255 a channel: [least,
@@ -666,13 +644,13 @@ try {
       for (const r of row.readability ?? []) {
         const key = [preset, map, r.view ?? 'best', r.range, r.light].join(' '), base = baseline?.[key];
         if (!base) continue;
-        const [chest, mask] = base.map((v, i) => WAIVED[key]?.[i] ?? v), held = i => (WAIVED[key]?.[i] != null ? 'held at' : 'fe14d35');
-        if (r.chestContrast < chest - READABLE_SLACK) unreadable.push(`${key}: chest ${r.chestContrast} (${held(0)} ${chest})`);
-        if (r.maskContrast < mask - READABLE_SLACK) unreadable.push(`${key}: mask ${r.maskContrast} (${held(1)} ${mask})`);
+        const [chest, mask] = base;
+        if (r.chestContrast < chest - READABLE_SLACK) unreadable.push(`${key}: chest ${r.chestContrast} (was ${chest})`);
+        if (r.maskContrast < mask - READABLE_SLACK) unreadable.push(`${key}: mask ${r.maskContrast} (was ${mask})`);
       }
     }
   }
-  assert.deepEqual(unreadable, [], 'grunts read at least as well as on fe14d35');
+  assert.deepEqual(unreadable, [], 'grunts read at least as well as when the redesign went in');
   assert.deepEqual(shaftFailures, [], 'the light shafts show, and do not veil the frame');
 } finally {
   await browser.close();

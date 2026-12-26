@@ -65,7 +65,7 @@ test('weather respects shelter and skips the invisible ceiling, Low and Training
 test('each survival map has usable lift stops, responsive shutters and breakable furniture', async () => {
   const { installDistrict } = await import('@/engine/game/district');
   const { Survival } = await import('@/engine/game/survival');
-  for (const key of ['house', 'downtown', 'shibuya', 'mexico']) {
+  for (const key of ['house', 'downtown', 'shibuya', 'mexico', 'arcade', 'outpost', 'gravehollow']) {
     const scene = new Scene(), world = new World(), level = buildLevel(scene, world, key);
     placeWindows(level, world);
     const district = installDistrict(scene, world, level)!;
@@ -73,7 +73,7 @@ test('each survival map has usable lift stops, responsive shutters and breakable
     const gate = world.boxes.find(b => b.data.tag === 'shutter')!;
     const lift = scene.getObjectByName('Freight lift')!;
     const body = new Body(new Vector3(100,0,100), 0.35, 1.75);
-    const ctx = { player: { body, alive: true }, remotes: new Map(), net: { active: false } } as unknown as Ctx;
+    const ctx = { audio: { machinery: vi.fn() }, player: { body, alive: true }, remotes: new Map(), net: { active: false } } as unknown as Ctx;
     const run = new Survival({ ctx } as never);
     const step = (frames: number) => {
       for (let i=0; i<frames; i++) {
@@ -102,7 +102,15 @@ test('each survival map has usable lift stops, responsive shutters and breakable
     body.pos.set(100,0,100);
     step(45);
     expect(gate.min.y).toBe(closed);
+    run.phase = 2;
+    run.event = 'storm';
+    step(8);
+    expect(gate.min.y).toBeGreaterThan(closed + body.height);
+    expect(run.doors).toBeGreaterThan(0);
+    run.phase = 0;
     run.event = 'clear';
+    step(45);
+    expect(gate.min.y).toBe(closed);
     body.pos.copy(gate.min).lerp(gate.max, 0.5).y = closed;
     step(7);
     expect(gate.min.y).toBeGreaterThan(closed + body.height);

@@ -23,6 +23,8 @@ export const SURF = Object.freeze({
   adobe: 0xe5bd92, sandstone: 0xbe845d, sand: 0xdbc59c, paving: 0xe1d8c3,
   /** Shibuya's neon (level/shibuya.ts): hot magenta, electric cyan, violet. */
   magenta: 0xff3cc8, cyan: 0x2ee6ff, violet: 0x9b5cff,
+  /** The three worlds (level/kits.ts): army paint and canvas; graveyard stone, bone, blood and rot; an arcade's plum walls and lime. */
+  olive: 0x7c8557, khaki: 0xb7a279, stone: 0x868c92, bone: 0xe6dcc0, crimson: 0xb0222e, slime: 0x86ff4a, plum: 0x6a4fa0, midnight: 0x343a63,
 });
 export type SurfKey = keyof typeof SURF;
 
@@ -75,6 +77,12 @@ export const GRADE = Object.freeze({
   mexico: { lift: [0.016, 0.008, 0], gain: [1.02, 1, 0.95], saturation: 1.08, contrast: 1.05 },
   /** Neon dusk: blue-violet shade, magenta and cyan saturated. */
   shibuya: { lift: [0.014, 0.008, 0.04], gain: [1.05, 0.96, 1.03], saturation: 1.18, contrast: 1.1 },
+  /** Neon night: violet shade, candy lights. */
+  arcade: { lift: [0.016, 0.006, 0.042], gain: [1.05, 0.97, 1.05], saturation: 1.2, contrast: 1.08 },
+  /** A dusty evening on a base: olive shade, amber sun. */
+  outpost: { lift: [0.014, 0.01, 0.002], gain: [1.05, 1, 0.9], saturation: 0.98, contrast: 1.07 },
+  /** Moonlight: cold green-blue, little colour but the lanterns'. */
+  gravehollow: { lift: [0.004, 0.016, 0.03], gain: [0.96, 1.02, 1.03], saturation: 0.98, contrast: 1.08 },
   training: { lift: [0, 0.004, 0.012], gain: [1, 1, 1], saturation: 1, contrast: 1.03 },
 } as const satisfies Record<string, Grade>);
 
@@ -97,6 +105,9 @@ export const REAL_GRADE = Object.freeze({
   house: { lift: [0.02, 0.01, 0], gain: [1.06, 1, 0.9], saturation: 1.05, contrast: 1.06 },
   mexico: { lift: [0.018, 0.008, 0], gain: [1.08, 1.01, 0.87], saturation: 1.04, contrast: 1.06 },
   shibuya: { lift: [0.01, 0.006, 0.028], gain: [1.06, 0.96, 1.04], saturation: 1.16, contrast: 1.1 },
+  arcade: { lift: [0.012, 0.004, 0.03], gain: [1.05, 0.96, 1.05], saturation: 1.18, contrast: 1.08 },
+  outpost: { lift: [0.014, 0.008, 0], gain: [1.08, 1, 0.86], saturation: 0.98, contrast: 1.07 },
+  gravehollow: { lift: [0.004, 0.014, 0.022], gain: [0.95, 1.03, 1.02], saturation: 1.02, contrast: 1.08 },
   training: { lift: [0, 0, 0], gain: [1, 1, 1], saturation: 1.03, contrast: 1.06 },
 } as const satisfies Record<string, Grade>);
 
@@ -123,5 +134,8 @@ export const ATMOSPHERE = Object.freeze({
   house: { haze: 0.009, falloff: 0.045, start: 80, glow: 0.35, shafts: 0.7 },
   mexico: { haze: 0.014, falloff: 0.025, start: 125, glow: 0.45, shafts: 0.45 },
   shibuya: { haze: 0.012, falloff: 0.03, start: 146, glow: 0, shafts: 0 },
+  arcade: { haze: 0.012, falloff: 0.03, start: 125, glow: 0, shafts: 0 },
+  outpost: { haze: 0.012, falloff: 0.03, start: 125, glow: 0.45, shafts: 0.6 },
+  gravehollow: { haze: 0.016, falloff: 0.05, start: 115, glow: 0, shafts: 0 },
   training: { haze: 0.005, falloff: 0.05, start: 80, glow: 0.1, shafts: 0.3 },
 } as const satisfies Record<string, Atmosphere>);

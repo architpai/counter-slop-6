@@ -112,9 +112,32 @@ test('layouts validate storage, fit short landscape screens, and reserve Pause',
     for (const saved of ['no JSON', 'null', '{}', JSON.stringify({ ...presetLayout('claw'), controls: { move: { x: 9 } } })]) {
       localStorage.setItem('cs6_touch_layout', saved); expect(loadTouchLayout()).toEqual(presetLayout('thumbs'));
     }
+    // A layout saved before a button existed keeps its own places and gains the new one.
+    for (const preset of ['thumbs', 'claw'] as const) {
+      const old = presetLayout(preset);
+      old.controls.fire = { x: .5, y: .5, size: 90, opacity: .5 };
+      const { ability: _a, grenade: _g, melee: _m, ...before } = old.controls;
+      localStorage.setItem('cs6_touch_layout', JSON.stringify({ ...old, controls: before }));
+      expect(loadTouchLayout()).toEqual(old);
+    }
     const corner = fitControl('fire', { x: 1, y: 0, size: 160, opacity: 1 }, 512, 302);
     expect(corner.y - corner.height / 2).toBeGreaterThanOrEqual(52);
     const denied = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
     expect(loadTouchLayout()).toEqual(presetLayout('thumbs')); denied.mockRestore();
   } finally { if (previous === null) localStorage.removeItem('cs6_touch_layout'); else localStorage.setItem('cs6_touch_layout', previous); vi.restoreAllMocks(); }
+});
+
+test('the grenade is held and aimed with one thumb, and a full gauge turns the slash into the execution', () => {
+  const t = new TouchInput(); t.enabled = true;
+  let ready = false; t.getExecuteReady = () => ready;
+  t.start(1, 'grenade', 50, 50, rect, 0); t.drag(1, 62, 44); t.sample(500);
+  expect(t.frame.has('grenade')).toBe(true); expect(t.look).toEqual({ x: 12, y: -6 });
+  t.end(1, false, 600); t.sample(601); expect(t.frame.has('grenade')).toBe(false);
+  t.start(1, 'melee', 50, 50, rect, 700); t.end(1, false, 710); t.sample(711);
+  expect([...t.edges]).toEqual(['melee']);
+  ready = true;
+  t.start(1, 'melee', 50, 50, rect, 800); t.sample(801); expect([...t.frame]).toEqual(['dash']);
+  // Spending the gauge mid-hold does not change what the thumb is holding.
+  ready = false; t.sample(900); expect([...t.frame]).toEqual(['dash']);
+  t.end(1, false, 950); t.sample(951); expect(t.frame.size).toBe(0);
 });

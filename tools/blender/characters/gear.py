@@ -228,7 +228,7 @@ def goggles():
     return [(frame, 'head'), (lens, 'head'), (strap, 'head')]
 
 
-def tailoring(kind, vest, knees):
+def tailoring(kind, vest, knees, cargo):
     """Contrasting cloth edges, squad insignia and shaped outer cuffs on the existing joints."""
     out = []
 
@@ -265,6 +265,21 @@ def tailoring(kind, vest, knees):
                       (0.077, 0.018, 0.006), -s * 0.49, 'canvas')
         for i in range(3):
             strip('rear-seam', 'chest', 'gear', (0, 1.125 + i * 0.036, -0.183), (0.175, 0.016, 0.007))
+    for s, side in ((-1, 'L'), (1, 'R')):
+        if cargo:
+            # A gusseted fold and two snap tabs sit proud of each pocket flap.
+            strip('cargo-pleat', 'thigh' + side, 'gear', (s * 0.205, 0.635, 0), (0.006, 0.106, 0.018), finish='canvas')
+            for z in (-0.039, 0.039):
+                strip('cargo-tab', 'thigh' + side, 'gear', (s * 0.21, 0.703, z), (0.005, 0.044, 0.017))
+                strip('cargo-snap', 'thigh' + side, 'steel', (s * 0.214, 0.704, z), (0.004, 0.009, 0.009), finish='steel')
+        if kind != 'player':
+            # The elastic follows the mask's cheek round to the back of the head.
+            strap = L.strap('mask-binding', [(s * 0.116, 1.661, 0.087), (s * 0.121, 1.66, 0.044),
+                             (s * 0.096, 1.655, -0.036), (s * 0.062, 1.66, -0.089)],
+                            0.019, 0.005, 'webbing', normal_hint=(s, 0, 0))
+            out.append((strap, 'head', 'rubber'))
+            strip('mask-clasp', 'head', 'steel', (s * 0.122, 1.66, 0.06), (0.007, 0.026, 0.015), finish='steel')
+            strip('mask-loop', 'head', 'rubber', (s * 0.127, 1.66, 0.06), (0.003, 0.014, 0.009))
     if kind == 'player':
         for s in (-1, 1):
             # Glazed eye pieces with a split bridge under the helmet rim.
@@ -272,5 +287,15 @@ def tailoring(kind, vest, knees):
                                   centre=(s * 0.035, 1.704, 0.122), rot=(0, s * 0.33, 0), cols=5, rows=2, bevel=0.001)
             out.append((lens, 'head', (0x278a94, 0.065)))
             strip('catchlight', 'head', (0xb1f3e9, 0.12), (s * 0.027, 1.712, 0.129), (0.018, 0.003, 0.002), 0.1, 'lens')
+        # Profile the knit face wrap over the nose and jaw, with inset breathing slots.
+        for y, width, depth in ((1.645, 0.115, 0.112), (1.606, 0.114, 0.103), (1.572, 0.086, 0.09)):
+            panel = L.curved_panel('jaw-wrap', width, 0.043, 0.012, 0.076, 'knit',
+                                   centre=(0, y, depth), cols=8, rows=2, bevel=0.002)
+            out.append((panel, 'head', (0x303b42, 0)))
+        for s in (-1, 1):
+            for i in range(3):
+                strip('jaw-vent', 'head', (0x0d1419, 0), (s * 0.02, 1.593 + 0.01 * i, 0.111),
+                      (0.03, 0.004, 0.004), s * 0.16, 'rubber')
+            strip('lens-hinge', 'head', 'steel', (s * 0.08, 1.704, 0.062), (0.014, 0.029, 0.015), finish='steel')
         strip('bridge', 'head', 'rubber', (0, 1.702, 0.122), (0.014, 0.03, 0.012))
     return out

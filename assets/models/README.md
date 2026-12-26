@@ -1,5 +1,11 @@
 # Tactical character models
 
+> **The 22 enemies are no longer built from here.** Since the redesign they are the picked designs in
+> `tools/characters/concepts/concepts.json`, made by `npm run concepts` (Blender) and `npm run operators -- --models`
+> (tools/characters/README.md). Only the player's part of `tactical.glb` still comes from this folder. Running
+> `build_tactical.py` writes the old enemies back over the new ones: run `npm run operators -- --models` after it. What
+> this page says of the enemies and their clown masks describes the old ones.
+
 The player and all 22 enemy types use `public/models/tactical.glb`. The Mexico musicians remain decorative legacy figures.
 
 - **Humanoids:** grunt, light rusher, armoured heavy, hooded sniper, riot-shield carrier and the Admin with command armour and crest.

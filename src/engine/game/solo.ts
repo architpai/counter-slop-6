@@ -9,6 +9,7 @@ import { validBossPerch } from '../level/boss-perch';
 import { COOP, coopScale } from './coop-rules';
 import { LAST_FEW, showStragglers, stragglerMark, type StragglerMark } from './stragglers';
 import { deal } from './daily';
+import { abilityOf } from '../abilities';
 import { Survival } from './survival';
 import { createExecution } from './execution';
 const MODS: ReadonlyArray<readonly [string, number, number]> = [
@@ -59,6 +60,8 @@ export function createSolo(app: App): SoloApi {
     const enemies = ctx.enemies, player = ctx.player;
     // Set on every live path; the guard is there for the type.
     if (enemies === null || player === null) return;
+    if (run.cleared === 0) recentBearings.length = 0;
+    const formation = enemies.director.begin(n, !!run.daily);
     run.start(n);
     calledOut = false;
     gs.wave = n; gs.queue.length = 0; gs.spawnT = 1; gs.intermission = 0; gs.boss = null;
@@ -82,6 +85,7 @@ export function createSolo(app: App): SoloApi {
     enemies.mods.damage = Math.min(damage * endless, damage * 1.6);
     intro.label = endless > 1 ? `${name ? `${name} · ` : ''}+${Math.round((Math.min(endless, 1.6) - 1) * 100)}%` : name;
     if (run.daily) intro.label = ['DAILY ' + n + '/5', intro.label].filter(Boolean).join(' · ');
+    if (formation) intro.label = [intro.label, formation].filter(Boolean).join(' · ');
     ctx.hud.setModifier(intro.label);
     gs.maxAlive = Math.min(Math.min(4 + Math.floor(0.8 * n) + (swarm ? 3 : 0), swarm ? 20 : 16) + scale.alive, COOP.ALIVE_CAP);
     const count = Math.round((bossWave ? Math.min(6 + n, 14) : Math.round(Math.min(4 + 1.7 * n, 28) * (swarm ? 1.35 : 1))) * scale.count);
@@ -110,6 +114,13 @@ export function createSolo(app: App): SoloApi {
     intro.sub = sub;
     ctx.hud.message(`WAVE ${n}`, sub, bossWave ? 3 : 2.6);
     ctx.audio.wave(); if (bossWave) ctx.audio.bossRoar(player.center);
+    const power = abilityOf(app.settings.hero);
+    const here: Partial<Record<string, string>> = {
+      downtown: 'the rifts lead somewhere · walk into one',
+      arcade: 'step on a glowing pad and it throws you to the roofs',
+      outpost: 'the trenches and the wreck are cover · the catwalk sees everything',
+      gravehollow: 'the galleries, the bridges and the tower all join up',
+    };
     const tips = [
       `hold ${ctx.hud.key('grapple')} to reel in · tap it again to let go mid-swing`,
       `sword: hold ${ctx.hud.key('aim')} to guard and return bullets · slash bullets to cut them`,
@@ -118,8 +129,9 @@ export function createSolo(app: App): SoloApi {
       `${ctx.hud.key('dash')} in the air dashes · ${ctx.hud.key('jump')} on a wall jumps off it`,
     ];
     if (run.site >= 0) ctx.hud.tip(run.tip, 7);
+    else if (n === 1 && power) ctx.hud.tip(`${ctx.input.usingTouch ? 'Power' : ctx.hud.key('ability')} for ${power.name} · it comes back after ${power.cooldown} s`, 7);
     else if (n <= 5) {
-      const tip = tips[n - 1];
+      const tip = n === 2 ? here[ctx.level.key] ?? tips[1] : tips[n - 1];
       if (tip !== undefined) ctx.hud.tip(tip, 7);
     }
     player.grenades = Math.min(player.maxGrenades, player.grenades + 1);
@@ -191,12 +203,14 @@ export function createSolo(app: App): SoloApi {
       return;
     }
     run.update(dt);
+    const generator = run.objective === 'defend' && run.progress > 0 && run.progress < 1 ? ctx.level.pickups[run.site] : undefined;
+    enemies.director.sample(dt, enemies.list, ctx.game.targets(), app.coop.active() ? 1 : player.hp / player.maxHp, generator);
     if (gs.queue.length && enemies.alive < gs.maxAlive) {
       gs.spawnT -= dt;
       if (gs.spawnT <= 0) {
         // Shorten empty stretches, and give a hurt solo player room to recover.
         const hurt = player.hp < player.maxHp * 0.3 && !app.coop.active();
-        const pace = gs.wave % 5 === 0 ? 1 : hurt ? 1.25 : enemies.alive === 0 ? 0.7 : 1;
+        const pace = enemies.director.interval(enemies.alive === 0, hurt, gs.wave % 5 === 0);
         gs.spawnT = Math.max(0.7, 2.2 - 0.13 * gs.wave) * pace / scale.interval;
         let type = nextSpawn(gs.queue, type => enemies.canSpawn(type));
         if (type === undefined) return;

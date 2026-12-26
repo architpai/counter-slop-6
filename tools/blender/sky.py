@@ -51,8 +51,11 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 # below. Grey on purpose: the probe cannot tell indoors from out, and a lawn's green bounce turned
 # every ceiling and eave underside olive. The warm or cool mood comes from the game's grade and haze.
 MAPS = {
-    # A cool, clear morning: thin aerosol, a deep blue zenith; grey paving and asphalt.
-    'downtown': {'sun': (-90, 115, -160), 'air': 1.0, 'aerosol': 0.6, 'ozone': 1.0, 'ground': 0.25, 'floor': 0.29},
+    # A clear morning that three other skies have leaked into: the gamer world's violet in the west, the war's amber in the
+    # east, the dead's green in the north, the city's own blue left to the south and overhead (`tint`, below).
+    'downtown': {'sun': (-90, 115, -160), 'air': 1.0, 'aerosol': 0.8, 'ozone': 1.0, 'ground': 0.25, 'floor': 0.29,
+                 'tint': {'around': [(0, (1.55, 1.0, 0.5)), (90, (1.0, 0.95, 1.1)), (180, (1.2, 0.62, 1.5)), (270, (0.62, 1.35, 0.85))], 'top': (0.95, 0.88, 1.2),
+                          'share': 0.62, 'cracks': 7}},
     # A warm, slightly hazy late afternoon over lawns (the physical sky at this sun height is
     # plain daylight; the game's grade and horizon haze make it warm).
     'house': {'sun': (150, 153, 160), 'air': 1.0, 'aerosol': 1.6, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.18},
@@ -64,6 +67,18 @@ MAPS = {
     # direct sun (sky.json `sun` is zero): the sky's afterglow and the map's own neon light them.
     'shibuya': {'sun': (-110, 27, 105), 'twilight': -1.0, 'air': 1.0, 'aerosol': 1.2, 'ozone': 1.0, 'ground': 0.25,
                 'floor': 0.27},
+    # The three worlds (docs/WORLDS.md). `tint`: colours the sky is washed with, by bearing (0 east, 90 south, 180 west,
+    # 270 north) and by height, on top of the physical sky; its brightness stays the physical one's.
+    # An arcade at night: the last light gone, violet over magenta. `sun` is Low's weak violet key.
+    # `moon`: a night's one direct light, along `sun`: its colour, and how much of the light on open ground is its.
+    'arcade': {'sun': (90, 70, 120), 'twilight': -2.0, 'moon': ((0.78, 0.62, 1.0), 0.3), 'air': 1.0, 'aerosol': 1.6, 'ozone': 1.0, 'ground': 0.25, 'floor': 0.2,
+               'tint': {'around': [(0, (1.25, 0.5, 1.25)), (120, (0.75, 0.6, 1.6)), (240, (1.45, 0.5, 1.05))], 'top': (0.75, 0.62, 1.7), 'share': 0.85}},
+    # A dusty evening on an airfield: heavy aerosol, sand underfoot, everything gone amber.
+    'outpost': {'sun': (-140, 92, -90), 'air': 1.0, 'aerosol': 3.2, 'ozone': 1.0, 'ground': 0.4, 'floor': 0.34,
+                'tint': {'around': [(0, (1.3, 0.96, 0.62))], 'top': (1.05, 1.0, 0.92), 'share': 0.75}},
+    # A sick moon over a churchyard: the light of a dusk with its red taken out.
+    'gravehollow': {'sun': (-80, 90, -120), 'twilight': -3.0, 'moon': ((0.74, 1.0, 0.86), 0.62), 'air': 1.0, 'aerosol': 1.0, 'ozone': 1.6, 'ground': 0.2, 'floor': 0.16,
+                    'tint': {'around': [(0, (0.55, 1.25, 1.02)), (270, (0.62, 1.4, 0.75))], 'top': (0.42, 1.12, 0.98), 'share': 0.9}},
     'training': {'sun': (0.38, 0.82, 0.42), 'air': 1.0, 'aerosol': 1.0, 'ozone': 1.0, 'ground': 0.3, 'floor': 0.32},
 }
 
@@ -238,6 +253,34 @@ def save(pixels, path, file_format, is_float, quality=100):
     settings.color_depth = '32'
 
 
+def washed(radiance, d, tint):
+    """The sky multiplied by `tint`'s colours: round the horizon by bearing, towards `top` overhead. Brightness is kept."""
+    bearing = np.degrees(np.arctan2(d[..., 2], d[..., 0])) % 360
+    stops = sorted(tint['around'])
+    at = [s[0] for s in stops] + [stops[0][0] + 360]
+    colours = np.array([s[1] for s in stops] + [stops[0][1]], dtype=np.float64)
+    turn = np.where(bearing < at[0], bearing + 360, bearing)
+    field = np.stack([np.interp(turn, at, colours[:, k]) for k in range(3)], axis=-1)
+    up = np.clip(d[..., 1], 0, 1)[..., None] ** 0.8
+    field = field * (1 - up) + np.array(tint['top']) * up
+    field = 1 + (field - 1) * tint['share']
+    out = radiance * field
+    out *= ((radiance @ LUMA) / np.maximum(out @ LUMA, 1e-9))[..., None]
+    if 'cracks' in tint:
+        # Where the skies meet, the seams show: thin bright breaks, jagged in steps like a bad picture.
+        rows = np.round(np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1))) / 1.6)
+        glow = np.zeros(bearing.shape)
+        for i in range(tint['cracks']):
+            middle = i * 360 / tint['cracks'] + 11
+            wander = 9 * np.sin(rows * 0.31 + i * 2.1) + 5 * np.sin(rows * 1.7 + i * 4.3)
+            off = np.abs((bearing - middle - wander + 180) % 360 - 180)
+            height = np.clip((d[..., 1] - 0.03) / 0.06, 0, 1) * np.clip((0.8 - d[..., 1]) / 0.35, 0, 1)
+            glow += np.exp(-(off / 0.55) ** 2) * height + 0.16 * np.exp(-(off / 5) ** 2) * height
+        hue = field / np.maximum(field.max(axis=-1, keepdims=True), 1e-6)
+        out += glow[..., None] * hue ** 2 * np.percentile(radiance @ LUMA, 70) * 0.9
+    return out
+
+
 def below_horizon(direction, elevation):
     """`direction` (three axes) turned to `elevation` degrees on the same bearing."""
     d = unit(direction)
@@ -259,8 +302,14 @@ def build(key):
         set_sky(sky, spec, False)
     radiance = render_equirect(scene, camera, WIDTH, HEIGHT)
     d, omega = directions(WIDTH, HEIGHT)
+    if 'tint' in spec:
+        radiance = washed(radiance, d, spec['tint'])
     sun = unit(spec['sun'])
     e_sky_up = (radiance * (np.clip(d[..., 1], 0, None) * omega)[..., None]).reshape(-1, 3).sum(axis=0)
+    if 'moon' in spec:
+        colour, share = spec['moon']
+        colour = np.array(colour)
+        e_sun = colour / float(colour @ LUMA) * float(e_sky_up @ LUMA) * share / (1 - share) / sun[1]
     # A white horizontal surface in full sun gets radiance 1 (irradiance pi).
     scale = math.pi / float((e_sun * sun[1] + e_sky_up) @ LUMA)
     radiance *= scale
@@ -291,7 +340,7 @@ def build(key):
         'map': key,
         'generator': 'tools/blender/sky.py (Blender physical sky, Multiple Scattering)',
         'sunDir': [round(float(v), 5) for v in sun],
-        'atmosphere': {k: spec[k] for k in ('air', 'aerosol', 'ozone', 'ground', 'floor', 'twilight') if k in spec},
+        'atmosphere': {k: spec[k] for k in ('air', 'aerosol', 'ozone', 'ground', 'floor', 'twilight', 'moon') if k in spec},
         'sun': [round(float(v), 5) for v in e_sun],
         'sh': [[round(float(v), 5) for v in c] for c in sh9(lit, d, omega)],
         'fog': [round(float(v), 5) for v in horizon],

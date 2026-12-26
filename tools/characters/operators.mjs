@@ -1,19 +1,22 @@
 // Regenerate the realistic operators of the Medium, High and Ultra tiers (docs/VISUALS.md, R7).
 //
-//   node tools/characters/operators.mjs            model, rig, key and bake every kind in Blender, then pack and encode
+//   node tools/characters/operators.mjs            model, rig, key and bake the player in Blender, then pack and encode
 //   node tools/characters/operators.mjs --pack     pack and encode the last build again (no Blender)
+//   node tools/characters/operators.mjs --models   pack the models only: the maps stay as they are
 //   node tools/characters/operators.mjs --quick    bake with few samples (to check the pipeline)
 //
-// 1. Blender runs tools/blender/characters/build.py into tools/characters/.build/: model.glb (every
-//    kind's skinned mesh on its armature, the clip rigs with their clips), raw RGBA8 maps of the
-//    three texture sets (operator, kit, machine) at 2048, 1024 and 512, previews and meta.json.
-// 2. gltf-transform writes public/models/operators.glb (LOD0: High and Ultra) and
-//    public/models/operators-lod1.glb (LOD1: Medium, meshoptimizer-simplified): the clips keep their
-//    rotation channels only (the game composes them onto its pivots, render/operator-motion.ts),
-//    meshes welded, quantised and meshopt-compressed.
-// 3. ktx2-encoder writes public/characters/<size>/<set>-<map>.ktx2 (Basis ETC1S with mipmaps).
-// 4. src/engine/render/operator-assets.json records the files' sizes, every kind's triangles per LOD
-//    and bones, and the clips; the game and tests/operators.test.ts read it.
+// 1. Blender runs tools/blender/characters/build.py into tools/characters/.build/: model.glb (the player's
+//    skinned mesh on its armature, the clip rigs with their clips; the enemies it also builds are the ones
+//    before the redesign, not used), raw RGBA8 maps of the `operator` set at 2048, 1024 and 512, and meta.json.
+//    The enemies are the picked concepts, built by `npm run concepts` (tools/characters/.build/concepts/).
+// 2. cast.mjs trims them to each file's budget. gltf-transform writes public/models/operators.glb (LOD0: High
+//    and Ultra), public/models/operators-lod1.glb (LOD1: Medium) and public/models/tactical.glb (Low's look and
+//    every tier's hit areas, the player's part of it kept as it is): the clips keep their rotation channels only
+//    (the game composes them onto its pivots, render/operator-motion.ts), all quantised and meshopt-compressed.
+// 3. ktx2-encoder writes public/characters/<size>/<set>-<map>.ktx2 (Basis ETC1S with mipmaps): the player's
+//    `operator` set and the enemies' `finish` detail maps (cast.mjs `finishMaps`).
+// 4. src/engine/render/operator-assets.json and character-assets.json record the files' sizes, every kind's
+//    triangles and bones, and the clips; the game and its tests read them.
 // Environment: BLENDER=/path/to/blender (default /opt/homebrew/bin/blender).
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -22,9 +25,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { meshopt, prune, resample, simplifyPrimitive, weld } from '@gltf-transform/functions';
+import { dedup, meshopt, prune, resample, simplifyPrimitive, weld } from '@gltf-transform/functions';
+import { createHash } from 'node:crypto';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { encodeToKTX2 } from 'ktx2-encoder';
+import { ENEMIES, finishMaps, flat, readPick, realistic, trim, unwrap } from './cast.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const script = path.join(root, 'tools/blender/characters/build.py');
@@ -33,7 +38,10 @@ const glbPaths = [path.join(root, 'public/models/operators.glb'), path.join(root
 const textureDir = path.join(root, 'public/characters');
 const manifestPath = path.join(root, 'src/engine/render/operator-assets.json');
 const blender = process.env.BLENDER ?? '/opt/homebrew/bin/blender';
-const SETS = ['operator', 'kit', 'machine'];
+const SETS = ['operator', 'finish'];
+/** The enemies' triangles at most: LOD0, LOD1 and the flat model; the bosses, drawn up to 2.7 times life size, get more. */
+const BUDGET = kind => (TALL.has(kind) ? [21000, 8600, 4500] : [16500, 6900, 3700]);
+const TALL = new Set(['boss', 'hitbox', 'lagspike', 'aimbot', 'ragequit', 'moderator', 'heavy', 'sniper']);
 const SIZES = [512, 1024, 2048];
 const MAPS = ['albedo', 'normal', 'orm'];
 /** As the weapons' (tools/weapons/build.mjs): ETC1S, normals at the codec's normal-map tuning. */
@@ -98,7 +106,7 @@ const simplifyKeepingMasks = doc => {
 };
 
 const args = process.argv.slice(2);
-const packOnly = args.includes('--pack');
+const modelsOnly = args.includes('--models'), packOnly = modelsOnly || args.includes('--pack');
 if (!packOnly) {
   const started = Date.now();
   const result = spawnSync(blender, ['--background', '--factory-startup', '--python', script, '--', '--out', build, ...(args.includes('--quick') ? ['--quick'] : []), '--preview'],
@@ -117,7 +125,11 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const meta = JSON.parse(await readFile(path.join(build, 'meta.json'), 'utf8'));
 
-/** The build's glb as the game loads it, simplified for a LOD past 0. */
+const picks = await Promise.all(ENEMIES.map(kind => readPick(kind)));
+/** A node and all under it, gone; what only it used goes with the next `prune` (the player shares meshes with the old enemies). */
+const drop = node => { node.listChildren().forEach(drop); node.dispose(); };
+
+/** The build's glb as the game loads it, simplified for a LOD past 0: the player and the clips from Blender's file, the enemies from their designs. */
 async function pack(lod) {
   const doc = await io.read(path.join(build, 'model.glb'));
   // The game composes the clips' rotations onto its own pivots; their translations and scales are the rest pose.
@@ -132,8 +144,12 @@ async function pack(lod) {
   }
   // Materials are names only (the game builds its own, render/materials.ts `operatorMaterial`).
   for (const texture of doc.getRoot().listTextures()) texture.dispose();
-  const steps = [resample(), weld()];
-  if (lod > 0) steps.push(simplifyKeepingMasks);
+  const scene = doc.getRoot().listScenes()[0];
+  for (const node of scene.listChildren()) if (ENEMIES.includes(node.getName())) drop(node);
+  await doc.transform(prune({ keepLeaves: true, keepAttributes: true }), resample(), weld());
+  if (lod > 0) await doc.transform(simplifyKeepingMasks);
+  for (const p of picks) realistic(doc, scene, p, unwrap(trim(p.mesh, BUDGET(p.kind)[lod], lod ? 0.02 : 0.006)));
+  const steps = [];
   steps.push(prune({ keepLeaves: true, keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
   await doc.transform(...steps);
   const triangles = {};
@@ -151,23 +167,54 @@ async function pack(lod) {
 }
 const lods = [await pack(0), await pack(1)];
 
+/** Low's look and the hit areas: the player's part of the shipped file, the enemies' made again. */
+async function packFlat() {
+  const file = path.join(root, 'public/models/tactical.glb'), doc = await io.read(file), scene = doc.getRoot().listScenes()[0];
+  for (const node of scene.listChildren()) if (!node.getName().startsWith('player__')) drop(node);
+  await doc.transform(prune({ keepLeaves: true, keepAttributes: true }));
+  let source = 0;
+  const player = scene.listChildren().length;
+  if (player !== 1) throw new Error(`tactical.glb: ${player} player roots`);
+  for (const p of picks) {
+    source += p.mesh.index.length / 3;
+    // Colours matter more than shading on it: it has no maps.
+    flat(doc, scene, p, trim(p.mesh, BUDGET(p.kind)[2], 0.03, { normal: 0.2, color: 0.7 }));
+  }
+  await doc.transform(weld(), dedup(), prune({ keepLeaves: true, keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+  const asset = doc.getRoot().getAsset();
+  asset.extras = { ...asset.extras, characters: { version: 2 } };
+  const kinds = {}, count = (node, kind) => {
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) kinds[kind] = (kinds[kind] ?? 0) + prim.getIndices().getCount() / 3;
+    node.listChildren().forEach(child => count(child, kind));
+  };
+  for (const top of scene.listChildren()) for (const child of top.listChildren()) count(child, top.getName().split('__')[0]);
+  const out = Buffer.from(await io.writeBinary(doc)), triangles = Object.values(kinds).reduce((a, b) => a + b, 0);
+  await writeFile(file, out);
+  await writeFile(path.join(root, 'src/engine/render/character-assets.json'), `${JSON.stringify({ version: 2, bytes: out.length, sha256: createHash('sha256').update(out).digest('hex'), triangles,
+    kinds: Object.fromEntries(Object.entries(kinds).sort()), source: { triangles: source } }, null, 1)}\n`);
+  console.log(`wrote public/models/tactical.glb (${(out.length / 1e6).toFixed(2)} MB, ${triangles} triangles)`);
+}
+await packFlat();
+
 /** The Basis encoder prints its progress from WebAssembly; keep the log to one line per set. */
 async function quietly(task) {
   const write = process.stdout.write;
   process.stdout.write = () => true;
   try { return await task(); } finally { process.stdout.write = write; }
 }
+const previous = modelsOnly ? JSON.parse(await readFile(manifestPath, 'utf8')).sets : null, finish = modelsOnly ? null : finishMaps(SIZES.toReversed());
 const sets = {};
 for (const name of SETS) {
+  if (previous) { sets[name] = previous[name]; continue; }
   const folder = path.join(build, name);
-  if (!existsSync(path.join(folder, `${SIZES[0]}-albedo.rgba`))) throw new Error(`no maps for ${name}: run the Blender build first`);
+  if (name !== 'finish' && !existsSync(path.join(folder, `${SIZES[0]}-albedo.rgba`))) throw new Error(`no maps for ${name}: run the Blender build first`);
   const bytes = {};
   for (const size of SIZES) {
-    if (!existsSync(path.join(folder, `${size}-albedo.rgba`))) continue;
+    if (name !== 'finish' && !existsSync(path.join(folder, `${size}-albedo.rgba`))) continue;
     await mkdir(path.join(textureDir, `${size}`), { recursive: true });
     bytes[size] = [];
     for (const map of MAPS) {
-      const raw = new Uint8Array(await readFile(path.join(folder, `${size}-${map}.rgba`)));
+      const raw = name === 'finish' ? finish[size][map] : new Uint8Array(await readFile(path.join(folder, `${size}-${map}.rgba`)));
       const ktx2 = await quietly(() => encodeToKTX2(raw, {
         isUASTC: false, compressionLevel: 2, generateMipmap: true, isKTX2File: true, ...ENCODE[map],
         imageDecoder: async () => ({ width: size, height: size, data: raw }),
@@ -182,7 +229,8 @@ for (const name of SETS) {
 }
 
 const kinds = {};
-for (const [kind, info] of Object.entries(meta.kinds)) {
+const built = { player: meta.kinds.player, ...Object.fromEntries(picks.map(p => [p.kind, { bones: p.bones.map(b => [b.name, b.parent, b.at]) }])) };
+for (const [kind, info] of Object.entries(built)) {
   kinds[kind] = { triangles: [lods[0].triangles[kind], lods[1].triangles[kind]], bones: info.bones.map(([name, parent, at]) => [name, parent, at.map(v => +v.toFixed(5))]) };
 }
 await writeFile(manifestPath, `${JSON.stringify({ version: 1, glb: lods.map(l => l.bytes), sets, kinds, clips: meta.clips }, null, 1)}\n`);

@@ -549,6 +549,11 @@ export class RealEffects {
     if (lit) this.light(pos, 0xffb266, 10 * scale, 6, 0.05, 1);
   }
 
+  /** An enemy's gun coming up to fire (`Effects.glint`). */
+  glint(pos: THREE.Vector3, vel: THREE.Vector3): void {
+    this._sprite(this._fire, pos, { life: 0.24, size: 0.34, hex: 0xff4a30, intensity: 4, vel, cells: cells('fire', 'glow'), fadeIn: 0.15, fadeOut: 0.6 });
+  }
+
   /** The player's own shot lights the scene for a moment (Medium and up): the pooled light at the muzzle. */
   muzzleLight(pos: THREE.Vector3, scale = 1): void {
     this.light(pos, 0xffb266, 7 * scale, 5.5, 0.05, 2);

@@ -1,6 +1,6 @@
 // Soak: every map on every preset, over and over, each a live fight, and a Low <-> Ultra switch in each match.
 //   node tests/soak.check.mjs URL
-// Environment: CS6_CYCLES=20  CS6_MAPS=downtown,house,mexico,training  CS6_PRESETS=low,medium,high,ultra
+// Environment: CS6_CYCLES=20  CS6_MAPS=downtown,arcade,outpost,gravehollow,training  CS6_PRESETS=low,medium,high,ultra
 //              CS6_FIGHT_MS=4000  CS6_GL=metal|swiftshader  CS6_OUT=/tmp/cs6-soak.json
 //
 // A cycle plays every map on every preset (training through the training mode, the rest as a solo run from wave 3):
@@ -25,7 +25,7 @@ import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:3000/';
 const cycles = Number(process.env.CS6_CYCLES ?? 20);
-const maps = (process.env.CS6_MAPS ?? 'downtown,house,mexico,training').split(',');
+const maps = (process.env.CS6_MAPS ?? 'downtown,arcade,outpost,gravehollow,training').split(',');
 const presets = (process.env.CS6_PRESETS ?? 'low,medium,high,ultra').split(',');
 const fightMs = Number(process.env.CS6_FIGHT_MS ?? 4000);
 const out = process.env.CS6_OUT ?? '/tmp/cs6-soak.json';

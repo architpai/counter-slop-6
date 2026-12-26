@@ -352,7 +352,7 @@ export function buildShibuya(level: LevelBuilder) {
   // orange sun on the same bearing, 10 degrees up, so the faces turned to the sunset still read.
   b.level.mood = { horizon: 0xe68aa6, zenith: 0x24306e, fog: 0x8e62a8, sun: 0xff9a5c, sunIntensity: 0.9, hemiIntensity: 1.25,
     hemiSky: 0x7c7cc8, hemiGround: 0x4e3858, fogNear: 50, fogFar: 220, sunDisc: false, sunDir: [-110, 27, 105],
-    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -5.2, signGlow: 12, fill: 4, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
+    grade: GRADE.shibuya, sky: 'shibuya', realistic: { exposure: -5.2, signGlow: 12, fill: 4, rim: 0.7, grade: REAL_GRADE.shibuya, atmosphere: ATMOSPHERE.shibuya } };
 
   ground(b);
   crossing(b);

@@ -399,7 +399,7 @@ Let stop′ = stop × keep multiplier and keep′ = keep × keep multiplier (the
 
 **In range** (LOS and dist < range):
 
-- Aim amount damps toward 1 (rate 8); face the target.
+- Aim amount damps (rate 8) toward 0.5, low ready, while the cooldown has more than 0.4 s left, and toward 1 before and during a burst; face the target. The stationary types keep 1.
 - Stationary types (sniper): no movement at all.
 - Else if dist > stop′: path-follow at 0.8 × speed while also running fire control (section 8); face the target; stop.
 - Else if |dy| > 1.2 (target is above or below): path-follow at 0.85 × speed while running fire control; face the target; stop. (In this branch the spread's target-speed term uses the local player's speed rather than the actual target's.)
@@ -425,6 +425,10 @@ Net effect per type: grunts advance to ~16 m, then strafe sideways while burstin
 ## 8. Ranged fire control
 
 Called each frame while in range. Muzzle = the weapon tip world position (section 4.2).
+
+**Reaction.** Gaining sight raises the cooldown to at least 0.45 s × clamp(seconds without sight / 1.5, 0.25, 1), × 1.6 when the target faces away (more than about 66° off its view), × random(0.9, 1.15). The sniper and the sentry are exempt: their laser is the warning. A burst or a shotgun blast also waits for aim amount ≥ 0.8.
+
+**Warning.** As the aim amount rises past 0.78 the muzzle shows a red glint and a quiet click plays there. It is read off the pose, so co-op peers get it from the snapshot's aim amount.
 
 ### 8.1 Sniper
 

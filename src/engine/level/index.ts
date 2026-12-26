@@ -8,6 +8,9 @@ import { buildMexico } from './mexico';
 import { buildHouse } from './house';
 import { buildShibuya } from './shibuya';
 import { buildTraining } from './training';
+import { buildArcade } from './arcade';
+import { buildOutpost } from './outpost';
+import { buildGravehollow } from './gravehollow';
 import { addLandmarks } from './landmarks';
 import { assignBossPerch } from './boss-perch';
 import { dressDowntown } from './downtown-dressing';
@@ -26,25 +29,41 @@ export interface LevelOpts {
   arena?: boolean;
 }
 
+/** The maps on the picker. */
 export const LEVELS: LevelEntry[] = [
-  { key: 'downtown', name: 'DOWNTOWN', blurb: 'streets, rooftops and fire escapes' },
+  { key: 'downtown', name: 'DOWNTOWN', blurb: 'where every world crashed into one' },
+  { key: 'arcade', name: 'CONTINUE CITY', blurb: 'the gamer world · neon, pixels and bounce pads' },
+  { key: 'outpost', name: 'FORT CROSSFIRE', blurb: 'the war world · hangar, trenches and a crashed plane' },
+  { key: 'gravehollow', name: 'GRAVE HOLLOW', blurb: 'the horror world · a church, a manor and the dead' },
+];
+
+/** Built and tested, but not on the picker for now. */
+export const SHELVED: LevelEntry[] = [
   { key: 'house', name: 'THE HOUSE', blurb: 'a suburban home · basement to rooftop' },
   { key: 'mexico', name: 'MEXICO', blurb: 'a sun-baked plaza · piñatas, tacos and mariachi' },
   { key: 'shibuya', name: 'SHIBUYA', blurb: 'the scramble crossing' },
 ];
 
+/** A map a player may choose (a stored pick, the lobby's): anything else is Downtown. */
 export function validKey(key: unknown): LevelKey {
-  const entry = LEVELS.find(level => level.key === key);
-  return entry ? entry.key : 'downtown';
+  return LEVELS.find(level => level.key === key)?.key ?? 'downtown';
+}
+
+/** Any map that can be built, on the picker or not. */
+export function knownKey(key: unknown): LevelKey {
+  return [...LEVELS, ...SHELVED].find(level => level.key === key)?.key ?? 'downtown';
 }
 
 export function buildLevel(scene: THREE.Scene, world: World, key: unknown = 'downtown',
   opts: LevelOpts | null = {}): Level {
-  const builder = new LevelBuilder(scene, world, key === 'training' ? 'training' : validKey(key), opts?.arena === true);
+  const builder = new LevelBuilder(scene, world, key === 'training' ? 'training' : knownKey(key), opts?.arena === true);
   if (builder.level.key === 'training') buildTraining(builder);
   else if (builder.level.key === 'house') buildHouse(builder);
   else if (builder.level.key === 'mexico') buildMexico(builder);
   else if (builder.level.key === 'shibuya') buildShibuya(builder);
+  else if (builder.level.key === 'arcade') buildArcade(builder);
+  else if (builder.level.key === 'outpost') buildOutpost(builder);
+  else if (builder.level.key === 'gravehollow') buildGravehollow(builder);
   else buildDowntown(builder);
   // The realistic tiers' detail (R6): visual only, built after the colliders it reads. Its trim is level geometry and
   // baked, so every tier builds it (a match may switch to a realistic tier without a rebuild; Low never draws it); its

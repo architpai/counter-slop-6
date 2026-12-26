@@ -341,6 +341,7 @@ export function createCoop(app: App): CoopApi {
     mirrorWorld(s);
     if (s.completed > prev.completed) run.completed();
     if (s.phase === 2 && prev.phase !== 2) run.announcePhase();
+    else if (s.phase === 2 && prev.event === 'blackout' && s.event === 'clear') run.announcePower();
     gs.wave = s.wave; gs.intermission = s.inter;
     // The team score only grows, and this peer's uncounted points are already on its HUD.
     gs.score = Math.max(gs.score, s.score + pending);

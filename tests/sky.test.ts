@@ -6,7 +6,7 @@ import { World } from '@/engine/physics';
 import { SUN_DIR } from '@/engine/render/index';
 import { disposeSky, loadSky, parseSkyData, skyUrl } from '@/engine/render/sky';
 
-const MAPS = ['downtown', 'house', 'mexico', 'shibuya', 'training'] as const;
+const MAPS = ['downtown', 'arcade', 'outpost', 'gravehollow', 'house', 'mexico', 'shibuya', 'training'] as const;
 
 test('every map mood names its Blender sky, rendered for the same sun', async () => {
   for (const key of MAPS) {
@@ -26,6 +26,8 @@ test('every map mood names its Blender sky, rendered for the same sun', async ()
     // A clear day: the sky gives a sixth or so of it, the sun the rest. Shibuya is blue hour (sky.py `twilight`):
     // the sun is under the horizon and the sky gives all of it.
     if (key === 'shibuya') expect(Math.max(...data.sun), key).toBe(0);
+    // The two night worlds have a moon: weaker beside their sky than a sun.
+    else if (key === 'arcade' || key === 'gravehollow') { expect(skyUp / Math.PI).toBeGreaterThan(0.3); expect(skyUp / Math.PI).toBeLessThan(0.8); }
     else {
       expect(skyUp / Math.PI).toBeGreaterThan(0.05);
       expect(skyUp / Math.PI).toBeLessThan(0.3);

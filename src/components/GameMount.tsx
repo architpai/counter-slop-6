@@ -66,6 +66,12 @@ export default function GameMount() {
   return (
     <>
       <canvas ref={canvasRef} id="game" aria-label="First-person game view" />
+      {!game && error === null && (
+        <div className="boot-status" role="status">
+          <strong>Counter Slop <span>6</span></strong>
+          Loading game…
+        </div>
+      )}
       <Hud store={store}>
         {game && <MobileControls store={store} game={game} />}
         {error !== null && <BootError message={error} />}

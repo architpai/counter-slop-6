@@ -7,7 +7,7 @@ import { FOG_UNIFORMS, fogAt, setAtmosphere } from './atmosphere';
 import { GRADE, LIGHT, SURF } from './palette';
 import { Composite, RIG_DEPTH } from './postfx';
 import {
-  BAKE_UNIFORMS, GRID_FLOOR, GRID_UNIFORMS, GRID_VIEW_FLOOR, OPERATOR_AO, casterGroups, fixUv, hiddenMat, levelDepthMat, realMat, realMaterials, setAoAlpha, signsMat, skyMat, standInGrid,
+  BAKE_UNIFORMS, GRID_FLOOR, GRID_UNIFORMS, GRID_VIEW_FLOOR, OPERATOR_AO, casterGroups, fixUv, hiddenMat, levelDepthMat, realMat, realMaterials, setAoAlpha, setNightRim, signsMat, skyMat, standInGrid,
   standInLightmap, standInMaps, surfMat, glowMat, wearMaps,
 } from './materials';
 import { BAKE_FILE, bakeFor, bakedTriangles, wearLightmapUVs } from './lightmap';
@@ -1800,6 +1800,8 @@ export class Renderer {
 
   render(time: number, fx: PostFX): void {
     this.sun.intensity = this.clearSun * (1 - 0.28 * this.cloudCover);
+    // A map that is dark all day (`rim`) lights its figures' edges all day; a blackout or a storm does a little.
+    setNightRim(Math.max(fx.dusk ?? 0, 0.8 * (fx.outage ?? 0), 0.5 * (fx.storm ?? 0), this._mood.realistic?.rim ?? 0), this.exposure);
     this.displays?.update(time, this._quality.look === 'realistic', this.relaySignal, this.outage);
     this._frame++;
     this._landSky();

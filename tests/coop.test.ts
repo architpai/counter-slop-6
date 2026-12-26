@@ -126,7 +126,7 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
       takeDamage(amount: number, from: Vector3 | null = null) { this.onDamage?.(amount, from); },
       knockback(dir: Vector3, amount: number) { this.onKnock?.(dir, amount); },
       tryDeflect: () => false as const, tryBlockMelee: () => false,
-      setTeam(team: number) { this.team = team; }, update: noop, shots: noop, flash: noop, dispose: noop,
+      setTeam(team: number) { this.team = team; }, setHero: noop, update: noop, shots: noop, flash: noop, dispose: noop,
       push(data: number[]) { pos.fromArray(data); this.alive = !!((data[6] ?? 0) & 64); },
       ragdoll() { this.alive = false; }, raycast: () => null,
     };
@@ -155,8 +155,8 @@ function makePeer(hub: ReturnType<typeof makeHub>, id: string, ids: string[], la
   } as unknown as Ctx;
   const enemies = ctx.enemies = new EnemyManager(ctx);
   // The host's lobby fills through the join path; a client's comes with the host's lobby message.
-  const lobby = { mode: 'coop' as const, teams: {}, players: new Map((isHost ? ['host'] : ids).map(pid => [pid, pid])), hostId: 'host', code: 'ABCDE', isPublic: false, status: '', map: 'downtown' };
-  const settings = { name: id, mapKey: 'downtown', startWave: 1, checkpoint: 0 };
+  const lobby = { mode: 'coop' as const, teams: {}, heroes: {}, players: new Map((isHost ? ['host'] : ids).map(pid => [pid, pid])), hostId: 'host', code: 'ABCDE', isPublic: false, status: '', map: 'downtown' };
+  const settings = { name: id, mapKey: 'downtown', startWave: 1, checkpoint: 0, hero: null };
   const app = {
     ctx, gs, lobby, scores: new Map(), settings, busy: false, screen: null,
     breakables: { breakProp: noop }, saveCheckpoint: vi.fn((n: number) => { settings.checkpoint = n; }),
@@ -219,7 +219,7 @@ test('co-op is an online mode with its own discovery slots, a four-player lobby 
   expect(publicCode('coop', 3)).toBe('COP3');
   expect(playerCap('coop')).toBe(COOP.MAX_PLAYERS);
   expect(playerCap('ffa')).toBe(NET.MAX_PLAYERS);
-  expect(NET.PREFIX_LIVE).toContain('v5');
+  expect(NET.PREFIX_LIVE).toContain('v6');
 });
 
 test('the co-op state is checked field by field before it is used', () => {
@@ -1024,5 +1024,36 @@ test('boss phase changes once, and only the host can extract the team for the sh
     expect(p.gs.over).toEqual({ id: 'coop', name: 'EXTRACTED' });
     expect(p.gs.score).toBe(2500);
   }
+  expect(t.hub.dropped).toEqual([]);
+});
+
+test('a boss blackout calls a parked lift once and shares its trip with peers', () => {
+  const t = party(), { host, ann } = t;
+  host.settings.startWave = 15;
+  t.start();
+  host.gs.queue.length = 0;
+  const boss = host.enemies.spawn('lagspike', new Vector3(0, 0, -20));
+  boss.hp = boss.maxHp * 0.48;
+  t.run(0.45);
+  expect(ann.app.solo.run).toMatchObject({ phase: 2, event: 'blackout', liftTime: 0.01 });
+  host.app.solo.run.liftTime = 0;
+  t.run(0.45);
+  expect(ann.app.solo.run.liftTime).toBe(0);
+});
+
+test('the host shares a formation without changing the next wave roster', () => {
+  const t = party(), { host, ann } = t;
+  t.start();
+  const observer = host.enemies.spawn('grunt', new Vector3(0,0,5));
+  observer.target = host.player;
+  observer.state = 'hunt';
+  observer.hasLOS = host.player.body.onGround = true;
+  for (let i = 0; i < 30; i++) host.enemies.director.sample(0.2, [observer], [host.player], 1);
+  host.app.solo.startWave(2);
+  const queue = host.gs.queue.slice();
+  t.run(0.4);
+  expect(ann.app.coop.state?.label).toContain('SPLIT SQUADS');
+  expect(ann.enemies.director.formation).toBe('normal');
+  expect(host.gs.queue).toEqual(queue);
   expect(t.hub.dropped).toEqual([]);
 });

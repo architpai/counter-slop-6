@@ -44,6 +44,9 @@ export interface MotionInput {
   melee: number | null;
   /** A body that no longer moves by itself (a corpse): every loop fades out, one-shots finish. */
   still?: boolean;
+  /** How far into its swing each foot is, 0 planted to 1 (render/stride.ts); by the phase's cosine when not told. */
+  swingL?: number;
+  swingR?: number;
 }
 
 /** A body that no longer moves by itself (a corpse, enemies/model.ts `corpse`, players.ts): its loops fade, its one-shots finish. */
@@ -143,12 +146,20 @@ export class OperatorMotion {
   readonly group: ClipGroup;
   readonly weights: Record<LoopClip, number> = { idle: 1, walk: 0, run: 0, strafeL: 0, strafeR: 0, crouch: 0, aim: 0 };
   /** Loop clocks: seconds into `idle`, and the stride's share of a cycle for the others. */
+  /** A live humanoid has already solved its thighs and knees on the game pivots. */
+  grounded = false;
+  /** Each boot's swing, 0 planted to 1. */
+  swingL = 0;
+  swingR = 0;
   idleTime = 0;
   cycle = 0;
   /** One-shots in flight: seconds in (or the melee's progress), and each one's weight. */
   readonly shots = new Map<OneShot, { t: number; weight: number }>();
   /** The drones' rotor angle, radians. */
   spin = 0;
+  /** Seconds it has moved (none once dead), and how hard it is moving, 0 to 1: capes, scarves and jaws (render/operators.ts `sway`). */
+  time = 0;
+  pace = 0;
   /** What the figure carries and how far it aims, as last told: the support hand reaches for the gun by it (render/operators.ts). */
   carry: Carry = 'none';
   aim = 0;
@@ -172,11 +183,17 @@ export class OperatorMotion {
     // Ease towards the new weights over about a tenth of a second, the same at any frame rate.
     const k = 1 - Math.exp(-dt / 0.09);
     for (const name of LOOPS) this.weights[name] += (target[name] - this.weights[name]) * k;
+    this.grounded = this.group === 'humanoid' && !input.still && input.onGround;
     this.idleTime += dt;
     this.carry = input.carry;
     this.aim += ((input.still ? 0 : input.aim) - this.aim) * k;
     this.cycle = ((input.phase / (2 * Math.PI)) % 1 + 1) % 1;
+    const lift = Math.cos(input.phase) * Math.min(1, this.weights.walk + this.weights.run + this.weights.strafeL + this.weights.strafeR);
+    this.swingL = input.swingL ?? Math.max(0, lift);
+    this.swingR = input.swingR ?? Math.max(0, -lift);
     this.spin = (this.spin + dt * 70) % (2 * Math.PI);
+    if (!input.still) this.time += dt;
+    this.pace += ((input.still ? 0 : Math.min(1, input.speed / 4)) - this.pace) * (1 - Math.exp(-6 * dt));
     if (input.melee !== null) {
       if (this.#meleeProgress === null) this.shots.set('melee', { t: 0, weight: 1 });
       const melee = this.shots.get('melee');
@@ -206,6 +223,8 @@ export class OperatorMotion {
   delta(library: ClipLibrary, bone: string, out: THREE.Quaternion): THREE.Quaternion {
     out.identity();
     for (const name of LOOPS) {
+      // Apply the crouch to the upper body only. The stride solver already bent the legs.
+      if (name === 'crouch' && (bone.startsWith('thigh') || bone.startsWith('shin') || bone.startsWith('foot'))) continue;
       const weight = this.weights[name];
       if (weight < 0.01) continue;
       const clip = library.get(this.group, name);

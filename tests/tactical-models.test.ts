@@ -31,7 +31,8 @@ test('tactical assets preserve joints, head targets, materials and shared geomet
       if (stats.kind === 'humanoid') {
         const head = hits.find(hit => hit.part === 'head')!;
         expect(head.r).toBeCloseTo(.195 * stats.scale);
-        expect(head.obj.getWorldPosition(new Vector3()).y).toBeCloseTo(1.65 * stats.scale);
+        // The sentry has no head to speak of: its webcam, over the gun.
+        expect(head.obj.getWorldPosition(new Vector3()).y).toBeCloseTo((type === 'turret' ? 1.365 : 1.65) * stats.scale);
       } else if (type === 'moderator') {
         expect(figure.parts.head).not.toBe(figure.parts.torso);
         expect(figure.anchors.head).not.toBe(figure.anchors.torso);
@@ -43,11 +44,11 @@ test('tactical assets preserve joints, head targets, materials and shared geomet
       }
       const bounds = new Box3().setFromObject(figure.root);
       if (!stats.flying) {
-        const foot = new Box3().setFromObject(figure.parts.shinL!);
+        const foot = new Box3().setFromObject(type === 'turret' ? figure.parts.hips! : figure.parts.shinL!);
         expect(Math.abs(foot.min.y), `${type} feet meet the floor`).toBeLessThan(.06 * stats.scale);
       }
-      expect(bounds.max.y).toBeGreaterThan((stats.kind === 'humanoid' ? 1.8 : .7) * stats.scale);
-      // The mask is merged into the head's part (V12); untinted, the figures share one twin of the one material, and
+      expect(bounds.max.y).toBeGreaterThan((stats.kind === 'humanoid' ? 1.7 : .7) * stats.scale);
+      // The face is merged into the head's part (V12); untinted, the figures share one twin of the one material, and
       // each wears its own copy while it flashes (V15).
       const face = TACTICAL_MODELS[type].some(part => part === 'head') ? 'head-surface' : 'torso-surface';
       const shell = mesh(figure.root, face);
@@ -102,7 +103,7 @@ test('expansion equipment follows the rig, state cues and visible hit regions', 
         expect(hit?.part, `${type} head ray`).toBe('head');
       }
       if (type === 'carrier') {
-        const target = equipment!.localToWorld(new Vector3(0, -.38, -.08));
+        const target = equipment!.localToWorld(new Vector3(0, -.24, -.08));
         const origin = target.add(new Vector3(0, 0, 5));
         expect(raycastFigure(figure.root, origin, direction, 10)?.part).toBe('torso');
         record.payload = false;

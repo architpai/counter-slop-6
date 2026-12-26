@@ -38,9 +38,11 @@ export function unbakedDetail(b: LevelBuilder, realOnly = false): { builder: Lev
         if (realOnly) for (const g of parts) {
           if (!g.index) g.setIndex([...Array(g.getAttribute('position').count).keys()]);
         }
+        const counts = parts.map(g => (g.index?.count ?? g.getAttribute('position').count) / 3);
         const geometry = mergeGeometries(realOnly ? parts : parts.map(g => (g.index ? g.toNonIndexed() : g)), false);
         for (const part of parts) part.dispose();
         if (!geometry) throw new Error('Level detail could not be merged.');
+        geometry.userData = { parts: counts };
         const batch = b.mesh(geometry, [0, 0, 0], { ...opts, noCollide: true, separate: true, probeLit: true, realOnly });
         batch.castShadow = false;
       }

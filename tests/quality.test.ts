@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three';
 import {
-  ANTIALIAS, ANTIALIAS_SPEC, AO_SCALE, Benchmark, DynamicResolution, FrameLimiter, GFX_KEY, GFX_VERSION, PRESETS, PRESET_VALUES,
+  ANTIALIAS, ANTIALIAS_SPEC, AO_SCALE, Benchmark, DisplayRefresh, DynamicResolution, FrameLimiter, GFX_KEY, GFX_VERSION, PRESETS, PRESET_VALUES,
   Quality, SHADOW_SPEC, deviceKey, detectPreset, gpuClass, parseStore, targetFrameMs, validValues,
 } from '@/engine/render/quality';
 import type { DeviceInfo } from '@/engine/render/quality';
@@ -37,7 +37,7 @@ test('presets follow the plan table for the rows that exist today', () => {
   // High's floor is 0.7: its shadow cascades and full-size SMAA do not scale, so 0.8 bought only 15 %.
   expect(PRESET_VALUES.high).toMatchObject({ look: 'realistic', pixelRatio: 2, dynamicRes: true, dynamicMin: 0.7, antialias: 'msaa2smaa',
     shadows: 'high', ao: 'half', bloom: true });
-  expect(PRESET_VALUES.ultra).toMatchObject({ look: 'realistic', pixelRatio: 2, dynamicRes: false, antialias: 'msaa4smaa', shadows: 'ultra',
+  expect(PRESET_VALUES.ultra).toMatchObject({ look: 'realistic', pixelRatio: 2, dynamicRes: true, dynamicMin: 0.8, antialias: 'msaa4smaa', shadows: 'ultra',
     ao: 'full', bloom: true, viewDistance: 'long' });
   // Texture sets: 512 on Medium, 1K on High, 2K on Ultra (render/surfaces.ts TEXTURE_SIZE); Low has none to size.
   expect(PRESETS.map(name => PRESET_VALUES[name].textures)).toEqual(['low', 'low', 'medium', 'high']);
@@ -314,6 +314,46 @@ test('a refresh cap is not load: the scale comes back and no offer is made', () 
   run(dynamic, 16.667, 3);
   expect(dynamic.capMs).toBe(0);
   expect(run(dynamic, gpu(8, 24), 3)).toBeLessThan(1);
+});
+
+test('the display rate only ever gets faster, and only on steady evidence', () => {
+  const feed = (refresh: DisplayRefresh, ms: (i: number) => number, frames = 200): number => {
+    for (let i = 0; i < frames; i++) refresh.add(ms(i));
+    return 1000 / refresh.ms;
+  };
+  expect(feed(new DisplayRefresh(), i => 16.667 + (i % 3 - 1) * 0.4)).toBeCloseTo(60);
+  expect(feed(new DisplayRefresh(), i => 8.333 + (i % 3 - 1) * 0.3)).toBeCloseTo(120);
+  expect(feed(new DisplayRefresh(), () => 1000 / 90)).toBeCloseTo(90);
+  // 144 Hz and faster count as 120: nobody trades resolution for more than that.
+  expect(feed(new DisplayRefresh(), () => 1000 / 144)).toBeCloseTo(120);
+  expect(feed(new DisplayRefresh(), () => 2)).toBeCloseTo(120);
+  // A 120 Hz display missing every other frame says nothing yet; a busy spell or a hidden tab later takes nothing back.
+  const busy = new DisplayRefresh();
+  expect(feed(busy, i => i % 2 ? 8.333 : 16.667)).toBeCloseTo(60);
+  expect(feed(busy, () => 8.333)).toBeCloseTo(120);
+  expect(feed(busy, i => i % 50 ? 25 : 4000)).toBeCloseTo(120);
+});
+
+test('a fast display trades resolution for its rate, and offers a lower preset only under 60', () => {
+  const at120 = targetFrameMs(0, 1000 / 120);
+  expect(at120).toBeCloseTo(8.333, 2);
+  expect(targetFrameMs(60, 1000 / 120)).toBeCloseTo(16.667, 2);
+  const dynamic = new DynamicResolution();
+  // Ultra on a MacBook Pro in a fight: 5 ms fixed, about 5 ms of pixels.
+  dynamic.configure(0.8, targetFrameMs(0), targetFrameMs(0));
+  const fight = gpu(5, 5);
+  expect(run(dynamic, fight, 5)).toBe(1);
+  dynamic.retarget(at120);
+  const scale = run(dynamic, fight, 5);
+  expect(scale).toBeLessThan(1);
+  expect(fight(scale)).toBeLessThan(8.333 * 1.15);
+  // 80 fps at the floor is worth having and nothing to nag about; 45 fps is.
+  dynamic.configure(0.8, at120, targetFrameMs(0));
+  run(dynamic, gpu(4, 13), 20);
+  expect(dynamic.scale).toBe(0.8);
+  expect(dynamic.atFloor).toBe(false);
+  run(dynamic, gpu(8, 22), 20);
+  expect(dynamic.atFloor).toBe(true);
 });
 
 test('one hitch neither hides a refresh cap nor fakes load', () => {

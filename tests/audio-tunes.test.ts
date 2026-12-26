@@ -98,3 +98,18 @@ test('shibuya sections', () => {
   assert(has(notes('shibuya', 24 * 16), { type: 'square', freq: midi(86) * 2, gain: 0.02 }), 'Chorus shimmer');
   assert(!has(notes('shibuya', 1), { type: 'highpass' }) && has(notes('shibuya', 8 * 16 + 1), { type: 'highpass', gain: 0.03 }), 'Eighth hats in verse one, sixteenths in verse two');
 });
+
+test('the three worlds each have their own tune, in tune', () => {
+  // What a lead may sing over: its key's scale (A minor, D minor with its raised seventh, A harmonic minor).
+  const scales = { arcade: [9, 11, 0, 2, 4, 5, 7], outpost: [2, 4, 5, 7, 9, 10, 0, 1], gravehollow: [9, 11, 0, 2, 4, 5, 8, 7] } as const;
+  for (const key of ['arcade', 'outpost', 'gravehollow'] as const) {
+    const gain = key === 'arcade' ? 0.09 : key === 'outpost' ? 0.07 : 0.12, tune = TUNES[key];
+    let onsets = 0;
+    for (let i = 0; i < tune.steps; i++) for (const event of notes(key, i).filter(e => e.gain === gain && e.type !== 'sine')) {
+      onsets++;
+      const note = Math.round(69 + 12 * Math.log2(Number(event.freq) / 440));
+      assert((scales[key] as readonly number[]).includes(note % 12), `${key}/${i}: ${note} is off its scale`);
+    }
+    assert(onsets > 40, `${key}: a melody (${onsets} notes)`);
+  }
+});

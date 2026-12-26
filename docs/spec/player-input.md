@@ -119,10 +119,12 @@ Key-down handling:
 - Auto-repeat key-down events are ignored.
 - The mapped action's raw key flag is set true. If the gamepad was the active device, the device-change callback is fired with "keyboard" and the active device becomes keyboard/mouse.
 - Independently of which key was pressed: if the event's Shift modifier flag is NOT set, the raw sprint flag is forced false (guards against a stuck Shift).
-- Default browser behaviour is suppressed for Space, Tab, Arrow Up and Arrow Down.
+- Default browser behaviour is suppressed for Space, Tab, Left Alt, Arrow Up and Arrow Down.
 - The "any input seen" flag is set (used by the audio subsystem to resume the audio context).
 
-Key-up handling: the mapped action's raw flag is cleared; the same Shift guard is applied.
+Key-up handling: the mapped action's raw flag is cleared; the same Shift guard is applied. A key or mouse button that went down and up between two frames still counts as held for the next one.
+
+Ctrl crouches, so running and sliding is Ctrl+W, which closes the tab on Windows and Linux. While Ctrl is held in play, the page asks before it closes.
 
 ### 2.3 Mouse bindings
 
@@ -299,7 +301,7 @@ There is no armour.
 - Block cooldown after a deflect: 0.19 s. Guard reach radius: 0.95 m.
 - Grenades: start with 3, max 5, throw cooldown 0.55 s, full charge takes 1.1 s of holding.
 - Camera springs: recoil pitch (k 190, d 17), recoil yaw (k 190, d 17), FOV kick (k 220, d 14), land dip (k 170, d 15).
-- Base FOV 82°.
+- Base FOV: the player's setting, 60-95° vertical, 82° by default.
 - Katana slot index: 3 (fourth weapon). Loadout order: rifle, shotgun, sniper, katana.
 
 ### 3.5 Initial state (constructor)
@@ -368,11 +370,11 @@ Aiming = `held(aim)` AND the current weapon is a gun. (For the katana, `held(aim
 
 ### 6.5 Slide
 
-- Start: `pressed(crouch)` while on ground, horizontal speed > 6.3, not already sliding. Boost = clamp(12.8 − speed, 0, 4.5) added along the current horizontal velocity direction, so the resulting speed is `max(speed, min(speed + 4.5, 12.8))`. Slide sound; FOV kick 2.5; land-dip kick −2.5; slide timer 0.
+- Start: `pressed(crouch)` while on ground, or crouch held through a landing; horizontal speed > 6.3, not already sliding. A landing builds up to 11.6 instead of 12.8, and one faster than 12.8 loses 5 %. Boost = clamp(12.8 − speed, 0, 4.5) added along the current horizontal velocity direction, so the resulting speed is `max(speed, min(speed + 4.5, 12.8))`. Slide sound; FOV kick 2.5; land-dip kick −2.5; slide timer 0.
 - While sliding: timer += dt. Slide ends when crouch is released, or horizontal speed < 3.5, or airborne for more than 0.35 s.
 - Sliding forces crouch (6.4).
 - Ground physics while sliding: horizontal speed decays linearly at 6.5 m/s²; steering adds `wish × 6 × dt` but the result is scaled back so horizontal speed never exceeds the pre-steer speed.
-- Jumping out of a slide multiplies horizontal velocity by 1.06 and ends the slide.
+- Jumping out of a slide ends it. After at least 0.25 s of sliding it also multiplies horizontal velocity by 1.06, up to 13.6 m/s, so hopping never builds speed without end.
 
 ### 6.6 Ground acceleration and friction
 
@@ -396,6 +398,8 @@ When airborne: coyote −= dt; air time += dt. If wishLen > 0: `cur = vel_xz · 
   3. Wall jump (6.9).
   4. Double jump (6.10).
 
+- Jump height: letting go of jump while still rising from a ground jump multiplies gravity by 2.1 until the top, so a tap hops about 1 m and a hold clears 1.7 m. A blast, dash, mantle, wall jump, grapple or ring launch is never cut short, and touch always gets the full jump.
+
 ### 6.9 Wall jump
 
 Conditions: wall-touch < 0.12 s, wall-jump cooldown ≤ 0, vel.y < 7. Effect: buffer = 0; cooldown = 0.35; with wall normal n and flat forward f: `vel.x = n.x × 7.5 + vel.x × 0.35 + f.x × 2.5`, `vel.z = n.z × 7.5 + vel.z × 0.35 + f.z × 2.5`, `vel.y = 9.2`. Wall-jump sound. Camera roll += −0.1 if n · right > 0 else +0.1. FOV kick 2; land-dip kick −1.5; air jumps = 1 (a wall jump restores the double jump).
@@ -408,7 +412,7 @@ Condition: air jumps > 0. Effect: buffer = 0; air jumps −= 1; `vel.y = 9.6 × 
 
 ### 6.11 Air dash
 
-Trigger: (`pressed(dash)` OR (`pressed(crouch)` while airborne)) AND airborne AND dash cooldown ≤ 0 AND grapple not attached. Direction = wish if wishLen > 0 else flat forward. Effect: cooldown = 1.3; `cur = vel_xz · dir`; `target = max(cur + 6, 14)`; `vel_xz += dir × (target − cur)`; `vel.y = max(vel.y, 2)`. Dash sound; FOV kick 4; rumble(0.3, 0.6, 70 ms); camera roll += (dir · right) × 0.08; burst of 10 blue stroke particles 0.6 m behind body centre (speed 5, life 0.25, size 0.03).
+Trigger: (`pressed(dash)` OR `pressed(sprint)` on a keyboard OR `pressed(crouch)` on a gamepad or touch) AND airborne AND dash cooldown ≤ 0 AND grapple not attached. Direction = wish if wishLen > 0 else flat forward. Effect: cooldown = 1.3; `cur = vel_xz · dir`; `target = max(cur + 6, 14)`; `vel_xz += dir × (target − cur)`; `vel.y = max(vel.y, 2)`. Dash sound; FOV kick 4; rumble(0.3, 0.6, 70 ms); camera roll += (dir · right) × 0.08; burst of 10 blue stroke particles 0.6 m behind body centre (speed 5, life 0.25, size 0.03).
 
 ### 6.12 Gravity, speed cap, integration
 
@@ -575,8 +579,8 @@ When the local player's katana slash hits a remote player who is blocking, facin
 
 ### 10.4 Field of view
 
-- Target FOV = 82 + clamp((|vel| − 7) / 16, 0, 1) × 8 + (sprinting ? 3 : 0) + (sliding ? 4 : 0) + (grapple attached ? 3 : 0) + fovKickSpring.
-- If aiming: target FOV = the current weapon's ADS FOV instead.
+- Target FOV = base + motion × (clamp((|vel| − 7) / 16, 0, 1) × 8 + (sprinting ? 3 : 0) + (sliding ? 4 : 0) + (grapple attached ? 3 : 0) + fovKickSpring). Motion is the Camera motion setting, 0-1.
+- If aiming: target FOV = the current weapon's ADS FOV instead, never wider than the base. A sight that does not zoom (82°) keeps the base.
 - Actual FOV damps toward the target at rate 16 while aiming, else 8. The projection is updated when it changes by more than 0.01°.
 
 ### 10.5 Recoil and kick entry points

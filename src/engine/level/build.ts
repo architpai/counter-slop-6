@@ -4,6 +4,8 @@ import { surfMat, glowMat, cloudMat, TONE, boxGeo, cylGeo, sphereGeo, coneGeo, t
 import { hiddenMat } from '../render/materials';
 import { DEFAULT_MATERIAL, MATERIAL_SET, planarUVs, setInfo } from '../render/surfaces';
 import { OVERLAY_GAP, OVERLAY_SUNK, OVERLAY_THICK } from '../render/impacts';
+import { partPlanes, type Piece } from './planes';
+import { SURF } from '../render/palette';
 import type { SurfKey } from '../render/palette';
 import type { MaterialTag } from '../render/surfaces';
 import type { Box, World } from '../physics';
@@ -210,6 +212,8 @@ export class LevelBuilder {
    * for: the piece it overlaps most.
    */
   pieces: { min: THREE.Vector3; max: THREE.Vector3; material: MaterialTag; surf: SurfKey; overlay: boolean }[];
+  /** Every fixed piece's drawn triangles, for `partPlanes`. */
+  drawn: Piece[];
   /** Every stair flight as built (`stairs`), for the realistic tiers' stringers (level/dressing.ts). */
   flights: StairFlight[];
   level: Level;
@@ -221,8 +225,9 @@ export class LevelBuilder {
     this.parts = new Map();
     this.realParts = new Map();
     this.pieces = [];
+    this.drawn = [];
     this.flights = [];
-    const p = key === 'shibuya' ? 60 : key === 'mexico' ? 62 : key === 'house' ? 39 : arena ? 68 : 55;
+    const p = key === 'shibuya' ? 60 : key === 'mexico' ? 62 : key === 'house' ? 39 : arena && key === 'downtown' ? 68 : 55;
     this.level = {
       key, arena, playerStart: key === 'shibuya' ? new THREE.Vector3(-4, 0.15, 19) : new THREE.Vector3(0, 0, key === 'mexico' ? 16 : key === 'house' ? 21 : 42),
       bounds: { minX: -p, maxX: p, minZ: -p, maxZ: p },
@@ -253,6 +258,7 @@ export class LevelBuilder {
     if (!opts.flatOnly && !opts.moving && !opts.probeLit && !real) this._piece(geometry, object, material, key, !!opts.noCollide);
     if (opts.separate) {
       object.geometry = surfaceGeometry(geometry, material, opts.tint, opts.ownUVs);
+      if (!opts.moving) this._draws(object.geometry, object, key, material, opts, geometry.userData.parts as number[] | undefined);
       const colours = object.geometry.userData.colours as Float32Array | null;
       delete object.geometry.userData.colours;
       this.level.surfaces.push({ mesh: object, surf: key, materials: [opts.flatOnly ? null : material], static: !opts.moving && !opts.probeLit, moving: opts.moving,
@@ -268,8 +274,21 @@ export class LevelBuilder {
     const tag = opts.flatOnly && !real ? 'flat' : material;
     let group = tags.get(tag);
     if (group === undefined) tags.set(tag, group = []);
-    group.push(surfaceGeometry(geometry, material, opts.tint, opts.ownUVs));
+    const ready = surfaceGeometry(geometry, material, opts.tint, opts.ownUVs);
+    this._draws(ready, null, key, material, opts);
+    group.push(ready);
     return object;
+  }
+
+  /** Note a fixed piece's triangles and looks for `partPlanes`; `parts`: a batch's triangle counts, one per piece in it. */
+  _draws(geometry: THREE.BufferGeometry, object: THREE.Object3D | null, surf: SurfKey, material: MaterialTag, opts: BuildOpts, parts?: readonly number[]): void {
+    const glow = opts.glow ? '*' : '', low = opts.realOnly ? null : `${SURF[surf]}${glow}`;
+    const real = opts.flatOnly ? null : `${material}|${surf}|${opts.tint ?? WHITE}${glow}`;
+    let first = 0;
+    for (const count of parts ?? [(geometry.index?.count ?? geometry.getAttribute('position').count) / 3]) {
+      this.drawn.push({ geometry, object, first, count, low, real });
+      first += count;
+    }
   }
 
   /** Record a piece's world box: its geometry as `object` (not yet applied) places it. `overlay`: it has no collider of its own. */
@@ -585,6 +604,8 @@ export class LevelBuilder {
    * (render/index.ts), one call per tag. Neither look rebuilds geometry.
    */
   finish(): Level {
+    partPlanes(this.drawn, this.level, this.world);
+    this.drawn = [];
     for (const [parts, realOnly] of [[this.parts, false], [this.realParts, true]] as const) {
       for (const [surf, tags] of parts) {
         const groups = [...tags.values()], geometries = groups.flat();

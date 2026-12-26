@@ -3,6 +3,7 @@ import { Scene, Vector3 } from 'three';
 import { buildLevel, disposeLevel } from '@/engine/level';
 import { assignBossPerch, validBossPerch } from '@/engine/level/boss-perch';
 import { Body, World } from '@/engine/physics';
+import { installDistrict } from '@/engine/game/district';
 import { BOSS_CLEARANCE, BOSS_HEADROOM, NavGrid } from '@/engine/nav';
 import type { Ctx, LevelKey } from '@/engine/types';
 
@@ -41,6 +42,7 @@ function walk(world: World, start: Vector3, route: Vector3[]) {
 
 for (const [key, coordinates, eligible] of [
   ['downtown', [0, 16, -3], true], ['house', [0, 13.52, 1.3], false], ['mexico', [-40, 6.35, -20], true], ['shibuya', [-20, 7, 24.2], true],
+  ['arcade', [-1, 11, -1], true], ['outpost', [6, 11, -31], true], ['gravehollow', [0, 10.4, -18.6], true],
 ] as const) test(`${key}: authored roof marker and actual walking eligibility`, () => withMap(key, ctx => {
   const marker = ctx.level.bossPerch!;
   expect(marker.position.toArray()).toEqual(coordinates);
@@ -50,6 +52,9 @@ for (const [key, coordinates, eligible] of [
     expect(marker.route.length).toBeGreaterThan(2);
     walk(ctx.world, ctx.level.playerStart, marker.route);
     expect(validBossPerch(ctx)?.toArray()).toEqual(coordinates);
+    // A solo run hangs its shutters, partition and lift after that: none may stand in the way.
+    installDistrict(new Scene(), ctx.world, ctx.level);
+    expect(validBossPerch(ctx)?.toArray(), 'with the shutters down').toEqual(coordinates);
   } else {
     expect(marker.route).toEqual([]); // House roof is sealed above 2F.
     expect(validBossPerch(ctx)).toBeNull();

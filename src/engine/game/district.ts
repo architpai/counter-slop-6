@@ -22,6 +22,22 @@ const layouts: Record<Exclude<Level['key'], 'training'>, Layout> = {
     gates: [[-1.3, 0, 10.4, 2.34, 3.38], [7.67, 0, -7.8, 2.34, 3.38]],
     partition: [3.9, 0, 9.23, 2.08, 3.38, true], bench: [-6, 0, 13], lift: [4, 0, 16, 5.8],
   },
+  arcade: {
+    // The server farm's and the PC room's front doors; the lift stands by the loot shop's end of the square.
+    gates: [[-20, 0, -27, 4, 3.4], [26, 0, -27, 4, 3.4]],
+    partition: [-26, 0, 30, 4, 3.4], bench: [6, 0, 38], lift: [-14, 0, -30, 6],
+  },
+  outpost: {
+    // Two of the motor pool's bays; the lift goes to the catwalk.
+    gates: [[25, 0, 32.2, 6, 3.7], [41, 0, 32.2, 6, 3.7]],
+    partition: [30.5, 0, 7.75, 3, 3.3], bench: [6, 0, 38], lift: [6.3, 0, -20, 5.5],
+  },
+  gravehollow: {
+    // The way from the nave under the bell tower, and the cottage's door; the lift goes to the bridge from the church
+    // to the manor. Not the great door: the bell tower's roost is reached through it (boss-perch.ts).
+    gates: [[0, 0, -13.6, 3.2, 3.6], [24.5, 0, -28.2, 3, 3.3]],
+    partition: [39.5, 0, 13.8, 3, 3.3], bench: [6, 0, 38], lift: [15, 0, 3, 6],
+  },
   downtown: {
     gates: [[-25, 0, 11.5, 3, 3.2, true], [-34, 0, 20, 4, 3.2]],
     partition: [-29, 0, 20, 4, 3.2], bench: [5, 0, 29], lift: [8.7, 0, 2, 12.9],
@@ -184,13 +200,14 @@ export function installDistrict(scene: THREE.Scene, world: World, level: Level) 
           Math.abs(pos.z-c) < halfW+(side ? w/2 : range));
         const lock = run.event === 'lockdown';
         if (!mirror) {
-          if (near(lock ? 0.8 : 3.2)) gate.wait = 1.25;
+          if ((run.phase === 2 && run.event === 'storm') || near(lock ? 0.8 : 3.2)) gate.wait = 1.25;
           else gate.wait = Math.max(0,gate.wait-dt);
           if (gate.wait > 0) run.doors |= 1 << i;
           else run.doors &= ~(1 << i);
         }
         // A delayed host packet cannot close a panel through a player.
         const open = !!(run.doors & (1 << i)) || near(0.3);
+        if (open && gate.amount === 0) ctx.audio.machinery(gate.panel.position, false);
         gate.amount = clamp(gate.amount + dt * (open ? lock ? 0.65 : 3.5 : -1.4),0,1);
         gate.box.min.y = gate.panel.position.y = b + gate.amount * (h-0.09);
         gate.panel.scale.y = (b+h-gate.panel.position.y)/h;
@@ -199,7 +216,7 @@ export function installDistrict(scene: THREE.Scene, world: World, level: Level) 
       // Only Y changes. The world's spatial hash indexes X/Z, so no rebuild per frame.
       const over = ({pos,halfW}: Target['body']) => Math.abs(pos.x-x) < 1.35+halfW && Math.abs(pos.z-z) < 1.35+halfW;
       const riding = (b: Target['body']) => over(b) && Math.abs(b.pos.y-deck.max.y) < 0.065 && b.vel.y <= 0;
-      // Park at street level until someone boards. Only the host dispatches a lift.
+      // Only the host dispatches a lift, on boarding or at the start of a boss blackout.
       const moving = run.liftTime > 0 || (!mirror && bodies.some(riding));
       const t = moving ? Math.min(14, run.liftTime + dt) : 0;
       const target = y + 0.22 + (stop-y-0.22) * (smoothstep(1,6,t)-smoothstep(9,14,t));
@@ -208,6 +225,7 @@ export function installDistrict(scene: THREE.Scene, world: World, level: Level) 
         ? b.pos.y < deck.min.y && b.pos.y + b.height > deck.min.y + dy
         : b.pos.y >= deck.max.y && b.pos.y < deck.max.y + dy));
       if (!blocked) {
+        if ((run.liftTime < 1 && t >= 1) || (run.liftTime < 6 && t >= 6)) ctx.audio.machinery(lift.position, true);
         run.liftTime = t >= 14 ? 0 : t;
         for (const b of bodies) if (riding(b) && (b === ctx.player?.body || b instanceof Body)) b.pos.y += dy;
         deck.max.y += dy; deck.min.y += dy; lift.position.y = deck.max.y;

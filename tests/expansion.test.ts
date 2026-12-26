@@ -8,6 +8,7 @@ import { specialThink } from '@/engine/enemies/specials';
 import { groundThink } from '@/engine/enemies/ai';
 import { RING, hasRingEscape } from '@/engine/enemies/hazards';
 import { mutationCount, nextSpawn, ROSTER } from '@/engine/enemies/progression';
+import { BOSS_BLACKOUT } from '@/engine/game/survival';
 import { createSolo } from '@/engine/game/solo';
 import { makeGameState } from '@/engine/game/state';
 import { createBreakables } from '@/engine/game/breakables';
@@ -37,7 +38,7 @@ function setup() {
     game: { targets: () => [player], get mode() { return gs.mode; }, addScore: noop, hitstop: noop, isOnline: () => false },
     net: { active: false },
     effects: { shake: 0, strokeBurst: noop, tracer: noop, blood: noop, sparks: noop, debris: noop, bloodPool: noop,
-      fountain: noop, explosion: noop, particle: noop, bulletImpact: noop, smoke: noop, muzzleFlash: noop },
+      fountain: noop, explosion: noop, particle: noop, bulletImpact: noop, smoke: noop, muzzleFlash: noop, glint: noop },
     audio: new Proxy({}, { get: () => noop }),
     hud: { kill: vi.fn(), setUpgrades: noop, setRelay: noop, setBoss: noop, hitmarker: noop, setModifier: noop, message: vi.fn(), key: () => 'F', tip: noop, setWave: noop, setTimer: noop },
     input: { rumble: noop, pressed: () => false },
@@ -84,6 +85,28 @@ test('roster keeps unlocking, six bosses repeat at 30 waves, mutation messages a
   solo.startWave(25); expect(gs.queue[0]).toBe('ragequit');
   solo.startWave(30); expect(gs.queue[0]).toBe('moderator');
   solo.startWave(35); expect(gs.queue[0]).toBe('boss');
+});
+
+test('a boss blackout ends by itself; a storm lasts the fight', () => {
+  const { solo, spawn, gs, ctx } = setup();
+  const halfway = (wave: number, type: EnemyKind) => {
+    solo.startWave(wave); gs.queue.length = 0; gs.spawnT = 1e9;
+    const boss = spawn(type, new Vector3(0, 0, -10));
+    gs.boss = boss; boss.hp = boss.maxHp * 0.4;
+    solo.run.update(1 / 60);
+    return solo.run.event;
+  };
+  expect(halfway(15, 'lagspike')).toBe('blackout');
+  for (let t = 0; t < BOSS_BLACKOUT - 1; t += 0.05) solo.run.update(0.05);
+  expect(solo.run.event).toBe('blackout');
+  for (let t = 0; t < 2; t += 0.05) solo.run.update(0.05);
+  expect(solo.run.event).toBe('clear');
+  expect(vi.mocked(ctx.hud.message).mock.lastCall?.[0]).toBe('POWER RESTORED');
+  // It comes back once, and the phase stays the second.
+  expect(solo.run.phase).toBe(2);
+  expect(halfway(5, 'boss')).toBe('storm');
+  for (let t = 0; t < 60; t += 0.05) solo.run.update(0.05);
+  expect(solo.run.event).toBe('storm');
 });
 
 test('capped draws are skipped once and deferred; carried/deployed sentries share reservations', () => {
@@ -154,6 +177,57 @@ test('smoke is capped from launch, blocks aim, and a blast clears it', () => {
   expect(ctx.scene.getObjectByName('smoke cloud')).toBeDefined();
   m.blastEnemies(to, 5, 100); expect(m.hazards.smoke).toHaveLength(0);
   m.hazards.clear(); expect(ctx.scene.getObjectByName('smoke cloud')).toBeUndefined();
+});
+
+test('a gunner that gains sight raises its gun first, sooner for a short loss, later when you face away', () => {
+  const { spawn, m, player, ctx } = setup();
+  // A wall from the origin's front to the side: the player steps out from behind it, or back.
+  ctx.world.addBox(new Vector3(-12, 0, 6), new Vector3(3, 5, 7)); ctx.world.finalize();
+  const hidden = new Vector3(0, 0, 14), open = new Vector3(8, 0, 12);
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  /** Seconds from stepping out to the first shot, after `lost` seconds behind the wall. */
+  const wait = (lost: number, forward: Vector3): number => {
+    m.clear();
+    const e = spawn('grunt');
+    player.forward.copy(forward);
+    player.body.pos.copy(open);
+    let raisedAt = 0;
+    const think = () => { e.body.pos.set(0, 0, 0); groundThink(m, e, 1 / 60); };
+    for (let i = 0; i < 60; i++) think();
+    player.body.pos.copy(hidden); e.burstLeft = 0;
+    for (let t = 0; t < lost; t += 1 / 60) { think(); e.body.vel.set(0, 0, 0); }
+    expect(e.hasLOS).toBe(false);
+    e.attackCd = -1; m.projectiles.length = 0;
+    player.body.pos.copy(open);
+    for (let i = 1; i < 240; i++) {
+      think();
+      if (e.aimAmt >= 0.8 && !raisedAt) raisedAt = i;
+      if (m.projectiles.length) { expect(raisedAt).toBeGreaterThan(0); return i / 60; }
+    }
+    return Infinity;
+  };
+  const towards = new Vector3(-8, 0, -12).normalize(), away = towards.clone().negate();
+  const long = wait(4, towards), peek = wait(0.4, towards), behind = wait(4, away);
+  // Its sight is checked every 0.12-0.22 s on top of the reaction.
+  expect(long).toBeGreaterThan(0.4);
+  expect(long).toBeLessThan(0.85);
+  expect(peek).toBeLessThan(long - 0.05);
+  expect(behind).toBeGreaterThan(long + 0.15);
+});
+
+test('between bursts a gun rests at low ready, and it is up before every burst', () => {
+  const { spawn, m, player } = setup();
+  const e = spawn('grunt');
+  player.body.pos.set(0, 0, 12);
+  let low = 1, shots = 0;
+  for (let i = 0; i < 60 * 12; i++) {
+    const before = m.projectiles.length;
+    e.body.pos.set(0, 0, 0); groundThink(m, e, 1 / 60);
+    if (m.projectiles.length > before) { shots++; expect(e.aimAmt).toBeGreaterThan(0.75); }
+    if (i > 60) low = Math.min(low, e.aimAmt);
+  }
+  expect(shots).toBeGreaterThan(5);
+  expect(low).toBeLessThan(0.6);
 });
 
 test('sentry stays fixed and cannot fire behind its 90-degree arc', () => {

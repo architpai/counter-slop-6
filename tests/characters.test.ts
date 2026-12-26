@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Group, Matrix4, Mesh, Vector3 } from 'three';
+import { DoubleSide, Group, Matrix4, Mesh, Vector3 } from 'three';
 import type { Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -27,21 +27,14 @@ test('the model file is optimised and within its budget (V12)', async () => {
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(b => b.toString(16).padStart(2, '0')).join('');
   expect(bytes.length).toBe(manifest.bytes);
   expect(hash).toBe(manifest.sha256);
-  // 10.4 MB and 238k triangles as exported; 1-2 MB is the plan's target.
+  // The designs are 700k triangles as sculpted; 1-2 MB is the plan's target.
   expect(manifest.bytes).toBeLessThan(2e6);
   expect(manifest.triangles).toBeLessThan(manifest.source.triangles / 2);
-  let uvs = 0, masks = 0;
-  source.traverse(node => {
-    if (node instanceof Mesh && node.geometry.getAttribute('uv')) uvs++;
-    if (baseName(node) !== 'mask-shell') return;
-    let triangles = 0;
-    node.traverse(part => { if (part instanceof Mesh) triangles += part.geometry.index!.count / 3; });
-    masks = Math.max(masks, triangles);
-  });
+  let uvs = 0;
+  source.traverse(node => { if (node instanceof Mesh && node.geometry.getAttribute('uv')) uvs++; });
   expect(uvs).toBe(0);
-  // The mask shell was 4,140 triangles on each of 22 masks.
-  expect(masks).toBeGreaterThan(300);
-  expect(masks).toBeLessThan(650);
+  // The most a kind draws on Low (the player's hands count with it).
+  for (const [kind, triangles] of Object.entries(manifest.kinds)) expect(triangles, kind).toBeLessThan(6500);
   // The enemies' Blender guns (render/weapons.ts `prop`): one cheap mesh per prop kind.
   expect(Object.keys(weaponManifest.props).sort()).toEqual(['blade', 'lmg', 'pistol', 'r4c', 'rifle', 'shotgun', 'sniper']);
   for (const triangles of Object.values(weaponManifest.props)) expect(triangles).toBeLessThanOrEqual(1200);
@@ -66,6 +59,14 @@ test('merging keeps every pivot, node and triangle, and every hit area', () => {
               thighL: 'legL', thighR: 'legR', shinL: 'shinL', shinR: 'shinR' } as Record<string, FigureAnchorName>)[part] ?? 'torso' : 'torso';
         });
         raw.traverse(node => { if (baseName(node) === 'heavy-melee') node.traverse(child => { delete child.userData.hitPart; }); });
+        // Tested on both sides, as the game's one material is: a thin coat can be met from its inside.
+        raw.traverse(node => { if (node instanceof Mesh) { node.material = (node.material as Material).clone(); (node.material as Material).side = DoubleSide; } });
+        // What a design only draws is no hit area; what rides one pivot may count as another (render/tactical.ts).
+        raw.traverse(node => {
+          if (baseName(node).includes('-trim-')) node.traverse(child => { delete child.userData.hitPart; });
+          const struck = /^struck-(torso|head)$/.exec(baseName(node));
+          if (struck) node.traverse(child => { if (child.userData.hitPart) child.userData.hitPart = struck[1]; });
+        });
         pivot.remove(merged);
         pivot.add(raw);
         // The merged part: the same triangles, one mesh (and one per kept node), at the pivot.
@@ -119,7 +120,7 @@ test('an enemy draws in 11-15 calls, and casts from a few large parts', () => {
       });
       // Humanoids: 11 parts and the prop; machines fewer; a kept node (payload, vent, ring, cleaver) one more.
       expect(meshes, stats.key).toBeLessThanOrEqual(15);
-      expect(meshes, stats.key).toBeGreaterThanOrEqual(stats.kind === 'humanoid' ? 11 : 4);
+      expect(meshes, stats.key).toBeGreaterThanOrEqual(stats.kind === 'humanoid' && stats.key !== 'turret' ? 11 : 4);
       expect(casters, stats.key).toBeLessThanOrEqual(8);
     } finally { figure.dispose(); }
   }
@@ -221,7 +222,7 @@ test('a death starts from the pose at the kill: nothing snaps on the first frame
   still.figure.dispose();
 });
 
-/** The highest and lowest points of a figure's visible meshes, in the world. */
+/** The highest point of a figure's visible meshes and the lowest of its body (what a shot can hit: a chair on its back may reach further), in the world. */
 function heights(root: Object3D): { top: number; bottom: number } {
   root.updateMatrixWorld(true);
   let top = -Infinity, bottom = Infinity;
@@ -230,7 +231,8 @@ function heights(root: Object3D): { top: number; bottom: number } {
     node.geometry.computeBoundingBox();
     const box = node.geometry.boundingBox!.clone().applyMatrix4(node.matrixWorld);
     top = Math.max(top, box.max.y);
-    bottom = Math.min(bottom, box.min.y);
+    const { index, attributes, userData } = node.geometry, v = new Vector3();
+    for (let i = 0; i < (userData.hits ?? index?.count ?? 0); i++) bottom = Math.min(bottom, v.fromBufferAttribute(attributes.position!, index!.getX(i)).applyMatrix4(node.matrixWorld).y);
   });
   return { top, bottom };
 }
@@ -466,3 +468,22 @@ test('the menu warm-up covers every character program: none links once enemies s
     canvas.remove();
   }
 }, 420_000);
+
+test('an airborne body descends to the floor and settles after contact', () => {
+  const world = new World(), e = record();
+  world.addBox(new Vector3(-20, -1, -20), new Vector3(20, 0, 20));
+  world.finalize();
+  e.root.position.y = 12;
+  const fall = planDeath(world, { ...e, id: 7, yaw: 0 }, new Vector3(0,0,1), false);
+  deathPose(e, fall, 0);
+  expect(e.root.position.y).toBe(12);
+  deathPose(e, fall, 0.5);
+  expect(e.root.position.y).toBeGreaterThan(8.9);
+  deathPose(e, fall, 1);
+  const elbow = e.figure.parts.foreL!.rotation.x;
+  deathPose(e, fall, 1.06);
+  expect(e.figure.parts.foreL!.rotation.x).toBeLessThan(elbow);
+  deathPose(e, fall, 2.4);
+  expect(e.root.position.y).toBeCloseTo(0.2);
+  e.figure.dispose();
+});

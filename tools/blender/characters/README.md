@@ -1,5 +1,8 @@
 # Realistic operators (R7)
 
+> The enemies in the game are the designs in `concepts/` since the redesign. `build.py` here still makes the player and the
+> clips; the enemies it also models are the ones before, which `operators.mjs` leaves out.
+
 The Medium, High and Ultra tiers' characters: every enemy kind and the remote player's operator, as
 skinned Blender models with keyframed clips, and their three texture sets. Every mesh, weight, clip
 and texture is made by the Python scripts in this folder, run headless in Blender. Nothing is

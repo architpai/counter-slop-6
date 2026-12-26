@@ -3,6 +3,7 @@ import { TONE, cylGeo, coneGeo, torusGeo } from '../render/index';
 import { ATMOSPHERE, GRADE, REAL_GRADE } from '../render/palette';
 import type { BuildOpts, LevelBuilder, MarkerKind } from './build';
 import type { SurfKey } from '../render/palette';
+import { glitchDowntown } from './downtown-glitch';
 
 type Point = readonly [number, number, number];
 type Segment = readonly [number, number, number, number];
@@ -12,7 +13,8 @@ type Box6 = readonly [number, number, number, number, number, number];
 const visual: BuildOpts = { noCollide: true };
 const dark: BuildOpts = { mat: 'dark', noCollide: true, material: 'painted-metal' };
 const concrete: BuildOpts = { mat: 'blockAlt', material: 'concrete' };
-const brick: BuildOpts = { mat: 'blockAlt', material: 'brick' };
+/** Building B, taken by the army: its brick under olive tin. */
+const army: BuildOpts = { mat: 'olive', material: 'corrugated', tint: 0xe4e0d0 };
 /** The tower's steel frame, the crane and the posts: painted steel, as dark as the flat look's. */
 const deep: BuildOpts = { mat: 'blockDeep', material: 'painted-metal' };
 const metal: BuildOpts = { mat: 'metal', material: 'steel' };
@@ -32,10 +34,11 @@ function rails(b: LevelBuilder, y: number, segments: readonly Segment[], opts?: 
 export function buildDowntown(b: LevelBuilder) {
   const arena = b.level.arena, p = arena ? 68 : 55, ph = arena ? 30 : 18;
   const e = p - 3.8, d = p - 3;
-  // A cool, clear morning with a warm low sun: its own mood, apart from the warm House and Mexico.
+  // Three skies at once: a violet one in the west, an amber one in the east, a sick green one in the north, over the
+  // warm low sun the city always had.
   // The sun sits about 32° up, ahead and left of the spawn view, where the old sun sphere stood.
-  b.level.mood = { horizon: 0xd4e1e8, zenith: 0x4683b8, fog: 0xc8d6df, sun: 0xffe7c9, sunIntensity: 2.1,
-    hemiIntensity: 0.95, hemiSky: 0xa6c2de, hemiGround: 0x5d6471, fogNear: 50, fogFar: arena ? 215 : 190,
+  b.level.mood = { horizon: 0xe9c3cf, zenith: 0x5a62b4, fog: 0xcdbfd2, sun: 0xffe2c4, sunIntensity: 2.1,
+    hemiIntensity: 0.95, hemiSky: 0xb6b6e0, hemiGround: 0x665f73, fogNear: 50, fogFar: arena ? 215 : 190,
     sunDisc: true, sunDir: [-90, 115, -160], grade: GRADE.downtown, sky: 'downtown', realistic: { exposure: -0.3, grade: REAL_GRADE.downtown, atmosphere: arena ? ATMOSPHERE.arena : ATMOSPHERE.downtown } };
   b.box(0, -1, 0, 2 * p + 6, 1, 2 * p + 6, { mat: 'ground', material: 'concrete' });
   for (const sign of [-1, 1]) {
@@ -73,6 +76,7 @@ export function buildDowntown(b: LevelBuilder) {
   buildHouses(b);
   if (!arena) buildPlaza(b);
   buildSky(b);
+  glitchDowntown(b);
   if (!arena) b.planes(3, 30, 30, { scale: 1.4, radiusStep: 8, heightStep: 6, speed: 0.11 });
   b.level.teamSpawns = ([
     [[-40, 0, 18], [-34, 12, 12], [-48, 7, -30], [-52, 0, 30], [-30, 7, -48]],
@@ -82,7 +86,7 @@ export function buildDowntown(b: LevelBuilder) {
 
 function buildArena(b: LevelBuilder) {
   markers(b, 'arenaSpawns', [
-    [-34, 12.2, 12], [34, 12.2, 12], [-30, 7.2, -45], [16, 7.2, -45], [0, 7.4, -30],
+    [-34, 12.2, 12], [34, 12.2, 18], [-30, 7.2, -45], [16, 7.2, -45], [0, 7.4, -30],
     [-44, 0, -10], [44, 0, -10], [-40, 0, 40], [40, 0, 40], [0, 0, 55],
     [-58, 0, 0], [58, 0, 0], [0, 0, -58], [-54, 0, 54], [54, 0, -54],
   ]);
@@ -188,8 +192,8 @@ function buildTower(b: LevelBuilder) {
 
 function buildA(b: LevelBuilder) {
   for (const y of [4, 8, 12]) b.slab(-43, 4, -25, 20, y, 0.4, concrete);
-  // Building A is rendered white outside and plastered inside (the default `block` key).
-  const render: BuildOpts = { material: 'stucco', tint: 0xfdfaf4 }, inner: BuildOpts = { material: 'plaster' };
+  // Building A has gone over to the gamer world: plum render outside, its rooms in lilac.
+  const render: BuildOpts = { mat: 'plum', material: 'stucco', tint: 0xe6dcf2 }, inner: BuildOpts = { mat: 'boss', material: 'plaster', tint: 0xdcd2e6 };
   b.wall('z', 4, 20, -25, 0, 12, 0.4, [[10, 13, 0, 3.2], [6, 9, 5, 7],
     [14, 17, 5, 7], [6, 9, 9, 11], [14, 17, 9, 11]], render);
   b.wall('z', 4, 20, -43, 0, 12, 0.4, [[8, 11, 0, 3.2], [8, 11, 4.5, 7.5], [8, 11, 8.5, 11.5]], render);
@@ -228,11 +232,11 @@ function buildB(b: LevelBuilder) {
   for (const rectangle of floors) {
     b.slab(...rectangle, 12, 0.4, { mat: 'roof', material: 'terracotta' });
   }
-  b.wall('z', 4, 20, 24, 0, 12, 0.4, [[10, 14, 0, 3.6], [6, 9, 7, 10], [15, 18, 7, 10]], brick);
-  b.wall('z', 4, 20, 44, 0, 12, 0.4, [[7, 10, 0, 3.2], [14, 17, 0, 3.2], [8, 16, 7, 10]], brick);
-  b.wall('x', 24, 44, 4, 0, 12, 0.4, [[32, 36, 0, 3.6], [27, 30, 7, 10], [38, 41, 7, 10]], brick);
+  b.wall('z', 4, 20, 24, 0, 12, 0.4, [[10, 14, 0, 3.6], [6, 9, 7, 10], [15, 18, 7, 10]], army);
+  b.wall('z', 4, 20, 44, 0, 12, 0.4, [[7, 10, 0, 3.2], [14, 17, 0, 3.2], [8, 16, 7, 10]], army);
+  b.wall('x', 24, 44, 4, 0, 12, 0.4, [[32, 36, 0, 3.6], [27, 30, 7, 10], [38, 41, 7, 10]], army);
   b.wall('x', 24, 44, 20, 0, 12, 0.4, [[26, 29, 0, 3.2], [39, 42, 0, 3.2],
-    [33.5, 36.5, 4.05, 7.2], [25.5, 28.5, 8.05, 11.2], [32, 36, 8, 11]], brick);
+    [33.5, 36.5, 4.05, 7.2], [25.5, 28.5, 8.05, 11.2], [32, 36, 8, 11]], army);
   const ledges: readonly Rect[] = [[24.4, 4.4, 26, 19.6], [42, 4.4, 43.6, 19.6],
     [26, 4.4, 42, 6], [26, 18, 42, 19.6]];
   for (const rectangle of ledges) b.slab(...rectangle, 6, 0.3, treads);
@@ -278,9 +282,9 @@ function buildHighway(b: LevelBuilder) {
 }
 
 function buildHouses(b: LevelBuilder) {
-  // A shade of its own for each house on the realistic tiers (V16).
-  for (const [x, h, mat, material, tint] of [[-30, 7, 'wood', 'siding', 0xf8f2ea], [-8, 11, 'blockAlt', 'concrete', 0xf0f4f6],
-    [16, 7, 'roof', 'brick', 0xfaf0ea]] as const) {
+  // The horror world's: a manor, a church and a crypt, a shade of its own for each on the realistic tiers (V16).
+  for (const [x, h, mat, material, tint] of [[-30, 7, 'boss', 'siding', 0xb6adc4], [-8, 11, 'stone', 'cast-concrete', 0xe6ebee],
+    [16, 7, 'crimson', 'brick', 0xd8c8c8]] as const) {
     b.box(x, 0, -45, 14, h, 10, { mat, material, tint });
   }
   for (const x of [-31, 29, 0]) b.box(x, 6.7, -37.25, 2.6, 0.3, 5.5, treads);

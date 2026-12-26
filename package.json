@@ -16,7 +16,11 @@
     "effects": "node tools/effects/build.mjs",
     "characters": "node tools/characters/build.mjs",
     "operators": "node tools/characters/operators.mjs",
-    "props": "node tools/props/build.mjs"
+    "audit": "node --no-warnings --experimental-transform-types --import ./tools/lightmaps/register.mjs tools/levels/audit.ts",
+    "zfight": "node --no-warnings --experimental-transform-types --import ./tools/lightmaps/register.mjs tools/levels/zfight.ts",
+    "heroes": "node tools/characters/heroes.mjs",
+    "props": "node tools/props/build.mjs",
+    "concepts": "node tools/characters/concepts/build.mjs"
   },
   "type": "module",
   "dependencies": {

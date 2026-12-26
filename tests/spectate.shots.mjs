@@ -46,14 +46,20 @@ try {
   await client.waitForTimeout(1500);
   await client.screenshot({ path: `${out}/shoulder.png` });
   assert.equal(await client.evaluate(() => window.__game.ctx.renderer.rig.visible), false);
-  await client.evaluate(() => { const i = window.__game.input; i.pressed = action => action === 'jump'; });
-  await client.waitForTimeout(100);
+  // For one frame: each it reads as pressed switches the view again.
+  await client.evaluate(() => { let now = true; window.__game.input.pressed = action => { if (action !== 'jump' || !now) return false; queueMicrotask(() => { now = false; window.__pressed = true; }); return true; }; });
+  await wait(client, () => window.__pressed);
   await client.evaluate(() => { delete window.__game.input.pressed; });
   await wait(client, () => window.__game.player.watched?.kind === 'sniper' && window.__game.player.view.kind === 'sniper' &&
     window.__game.ctx.renderer.rig.visible && window.__game.player.view.root.visible);
   await client.waitForTimeout(800);
   await client.screenshot({ path: `${out}/eyes-hip.png` });
+  // The host's grapple is drawn as the host sees it.
+  assert.deepEqual(await client.evaluate(() => [...window.__game.remotes.values()].map(r => [r.watched, r._line.own])), [[true, true]]);
   // The host aims: the client sees the scope and the zoom.
+  // A browser that did not give up its mouse leaves the host at "click to play", where nobody aims.
+  await host.evaluate(() => { const g = window.__game; g.input.requestLock = () => {}; if (g.gs.menu) g.resume(); });
+  await wait(host, () => !window.__game.gs.menu);
   await host.evaluate(() => { const i = window.__game.input, down = i.down.bind(i); i.down = action => action === 'aim' || down(action); });
   await wait(client, () => window.__game.hud.scope.shown && window.__game.hud.scope.kind === 'sniper' && window.__game.ctx.camera.fov < 40);
   await client.screenshot({ path: `${out}/eyes-aimed.png` });

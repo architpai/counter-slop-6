@@ -1,8 +1,14 @@
 import { clamp, rand } from './util';
 import { TUNES, scheduleStep } from './audio.tunes';
 import type { TuneKey } from './audio.tunes';
+import { GRAPPLE_SOUNDS, type GrappleCue } from './audio.grapples';
+import type { HeroId } from './heroes';
 import type { SurfaceFamily } from './render/impacts';
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
+import type { World } from './physics';
+import type { WorldEvent } from './game/daily';
+import { SURFACE_FAMILY } from './render/impacts';
+const down = new Vector3(0, -1, 0), probe = new Vector3();
 
 declare global {
   /** Safari's prefixed constructor. Absent from `lib.dom`, absent at runtime elsewhere. */
@@ -66,6 +72,9 @@ export class Audio {
   #ambientVolume = 0.65;
   #nextAmbient = 0;
   #indoor = false;
+  #room: GainNode | null = null;
+  #stepsAt = 0;
+  #stepCount = 0;
   #musicWanted = false;
   #musicBus: MusicBus | null = null;
   /** `Window.setInterval` handle, a number. Never `NodeJS.Timeout`. */
@@ -97,6 +106,19 @@ export class Audio {
       this.#ctx = context;
       this.#master = master;
       this.#noiseBuffer = buffer;
+      // Two short, filtered early reflections. Share the delay lines across world sounds.
+      if (typeof context.createDelay === 'function') {
+        const room = this.#room = context.createGain();
+        room.gain.value = 0;
+        const filter = context.createBiquadFilter();
+        filter.type = 'lowpass'; filter.frequency.value = 2600;
+        room.connect(filter);
+        for (const [seconds, level] of [[0.036, 0.16], [0.079, 0.075]] as const) {
+          const delay = context.createDelay(0.1), tap = context.createGain();
+          delay.delayTime.value = seconds; tap.gain.value = level;
+          filter.connect(delay); delay.connect(tap); tap.connect(master);
+        }
+      }
     } catch {
       context?.close().catch(() => {});
     }
@@ -110,6 +132,8 @@ export class Audio {
     this.#ctx = null;
     this.#master = null;
     this.#noiseBuffer = null;
+    this.#room?.disconnect(); this.#room = null;
+    this.#stepsAt = this.#stepCount = this.#nextAmbient = 0;
     context?.close().catch(() => {});
   }
 
@@ -138,7 +162,7 @@ export class Audio {
   }
 
   setTune(key: string): void {
-    const tune: TuneKey = key === 'mexico' || key === 'shibuya' ? key : 'downtown';
+    const tune: TuneKey = Object.hasOwn(TUNES, key) ? key as TuneKey : 'downtown';
     if (tune === this.#tune) return;
     const running = this.#musicTimer !== null;
     this.#tune = tune;
@@ -164,15 +188,31 @@ export class Audio {
   }
 
   /** Gentle overlapping swells. Scheduled only during play, with no extra audio timers. */
-  environment(map: string, indoors: boolean): void {
+  environment(map: string, indoors: boolean, event: WorldEvent = 'clear'): void {
     this.#indoor = indoors;
     const ctx = this.#ctx;
+    if (ctx && this.#room) this.#room.gain.setTargetAtTime(indoors ? 1 : 0, ctx.currentTime, 0.12);
     if (!ctx || ctx.state !== 'running' || !this.#ambientVolume || ctx.currentTime < this.#nextAmbient) return;
     this.#nextAmbient = ctx.currentTime + 2.8;
     const city = map === 'shibuya' || map === 'downtown';
     this.#noise({ ambient: true, type: 'bandpass', freq: indoors ? 200 : city ? 330 : 780,
       end: indoors ? 120 : city ? 145 : 410, Q: 0.6, attack: 1.25, duration: 4.6, gain: indoors ? 0.025 : 0.045 });
-    if (map === 'shibuya' && Math.floor(ctx.currentTime / 2.8) % 5 === 0) {
+    if (event === 'storm') {
+      this.#noise({ ambient: true, type: 'lowpass', freq: 340, end: 82, gain: indoors ? 0.045 : 0.105, attack: 0.65, duration: 3.8 });
+    } else if (event === 'lockdown') {
+      for (const delay of [0, 0.32]) this.#tone({ ambient: true, freq: 440, end: 370, gain: 0.014, delay, duration: 0.26 });
+    } else if (event === 'blackout') {
+      this.#tone({ ambient: true, freq: 90, end: 57, gain: 0.028, attack: 0.14, duration: 2.1 });
+    } else if (map === 'arcade' && Math.floor(ctx.currentTime / 2.8) % 4 === 0) {
+      // Somewhere, a machine takes a coin.
+      for (const [i, freq] of [988, 1319].entries()) this.#tone({ ambient: true, freq, delay: i * 0.09, duration: i ? 0.5 : 0.1, gain: 0.006 });
+    } else if (map === 'gravehollow' && Math.floor(ctx.currentTime / 2.8) % 4 === 0) {
+      // An owl.
+      for (const delay of [0, 0.5, 0.75]) this.#tone({ ambient: true, freq: 392, end: 340, delay, attack: 0.05, duration: delay ? 0.2 : 0.4, gain: 0.008 });
+    } else if (map === 'outpost' && Math.floor(ctx.currentTime / 2.8) % 5 === 0) {
+      // Guns a long way off.
+      for (const delay of [0, 0.35, 1.1]) this.#noise({ ambient: true, type: 'lowpass', freq: 190, end: 60, delay, attack: 0.02, duration: 0.9, gain: 0.05 });
+    } else if (map === 'shibuya' && Math.floor(ctx.currentTime / 2.8) % 5 === 0) {
       for (const [i, freq] of [659, 784, 988, 880].entries()) {
         this.#tone({ ambient: true, freq, delay: i * 0.21, duration: 0.65, gain: indoors ? 0.013 : 0.006 });
       }
@@ -279,6 +319,7 @@ export class Audio {
       }
     }
     envelope.connect(destination);
+    if (pos && !output && this.#room) (destination === master ? envelope : destination).connect(this.#room);
     envelope.gain.setValueAtTime(0.0001, start);
     envelope.gain.linearRampToValueAtTime(Math.max(0.0001, gain), start + attack);
     envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
@@ -297,7 +338,7 @@ export class Audio {
     if (end !== undefined) param.exponentialRampToValueAtTime(Math.max(20, end), start + duration);
   }
 
-  reelLoop(on: boolean): void {
+  reelLoop(on: boolean, hz = 380): void {
     if (!on) {
       const reel = this.#reel;
       if (!reel) return;
@@ -317,7 +358,7 @@ export class Audio {
     source.loop = true;
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 380;
+    filter.frequency.value = hz;
     filter.Q.value = 0.7;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, context.currentTime);
@@ -404,22 +445,43 @@ export class Audio {
     this.parry();
     this.#tone({ type: 'triangle', freq: 880, end: 1760, duration: 0.25, gain: 0.2, delay: 0.03 });
   }
+  /** The grapple as `hero`'s sounds (audio.grapples.ts; null the operator's): thrown, bitten or let go. */
+  grapple(when: 'fire' | 'hit' | 'release', hero: HeroId | null): void {
+    for (const cue of GRAPPLE_SOUNDS[hero ?? 'operator'][when]) this.#cue(cue);
+  }
+  #cue(cue: GrappleCue): void {
+    if ('noise' in cue) { const { noise: type, ...rest } = cue; this.#noise({ ...rest, type }); }
+    else { const { tone: type, ...rest } = cue; this.#tone({ ...rest, type }); }
+  }
+  /** A plain launch: a thrown grenade, the hologram. The grapple has its own (`grapple`). */
   grappleFire(): void {
     this.#noise({ type: 'highpass', freq: 1500, duration: 0.1, gain: 0.4 });
     this.#tone({ type: 'sawtooth', freq: 500, end: 1500, duration: 0.18, gain: 0.18 });
   }
-  grappleHit(): void {
-    this.#noise({ type: 'highpass', freq: 2000, duration: 0.04, gain: 0.45 });
-    this.#tone({ type: 'square', freq: 300, end: 200, duration: 0.08, gain: 0.25 });
+  machinery(pos: Vector3, lift: boolean): void {
+    this.#noise({ pos, freq: lift ? 330 : 780, end: 170, duration: 0.44, gain: 0.12 });
+    this.#tone({ pos, freq: lift ? 520 : 130, end: lift ? 520 : 82, duration: 0.32, gain: 0.065 });
   }
-  grappleRelease(): void { this.#tone({ type: 'sawtooth', freq: 900, end: 300, duration: 0.12, gain: 0.12 }); }
-  footstep(vol: number, surface: SurfaceFamily = 'masonry'): void {
+
+  nearbyStep(world: World, pos: Vector3, listener: Vector3, volume: number): void {
+    const ctx = this.#ctx;
+    if (!ctx || ctx.state !== 'running' || !this.#effects || listener.distanceToSquared(pos) > 16 ** 2) return;
+    if (ctx.currentTime >= this.#stepsAt) { this.#stepsAt = ctx.currentTime + 0.1; this.#stepCount = 0; }
+    if (this.#stepCount >= 2) return;
+    this.#stepCount++;
+    probe.copy(pos).y += 0.3;
+    const tag = world.raycast(probe, down, 0.85)?.box.data.material;
+    const audible = world.lineOfSight(listener, probe);
+    this.footstep(volume * (audible ? 0.8 : 0.18), tag ? SURFACE_FAMILY[tag] : 'masonry', pos);
+  }
+
+  footstep(vol: number, surface: SurfaceFamily = 'masonry', pos?: Vector3): void {
     const pitch = { masonry: 680, metal: 1550, glass: 1950, soil: 380, wood: 490 }[surface];
     const freq = pitch * rand(0.84, 1.16);
-    this.#noise({ freq, duration: surface === 'soil' ? 0.13 : 0.07, gain: 0.12 * vol });
-    if (surface === 'metal' || surface === 'wood') this.#tone({ freq: surface === 'metal' ? 810 : 160,
+    this.#noise({ pos, freq, duration: surface === 'soil' ? 0.13 : 0.07, gain: 0.12 * vol });
+    if (surface === 'metal' || surface === 'wood') this.#tone({ pos, freq: surface === 'metal' ? 810 : 160,
       end: surface === 'metal' ? 760 : 92, duration: 0.12, gain: 0.035 * vol });
-    if (this.#indoor) this.#noise({ freq: freq * 0.7, delay: 0.055, duration: 0.14, gain: 0.038 * vol });
+    if (this.#indoor && !pos) this.#noise({ freq: freq * 0.7, delay: 0.055, duration: 0.14, gain: 0.038 * vol });
   }
   jump(): void {
     this.#tone({ type: 'triangle', freq: 260, end: 480, duration: 0.1, gain: 0.1 });
@@ -558,6 +620,11 @@ export class Audio {
   enemySniper(pos: Vector3): void {
     this.#noise({ type: 'bandpass', freq: 700, end: 120, Q: 0.5, duration: 0.35, gain: 0.7, pos });
     this.#tone({ type: 'sawtooth', freq: 400, end: 50, duration: 0.3, gain: 0.35, pos });
+  }
+  /** A gun coming up to fire. Quiet, and placed: it warns of the one behind you. */
+  enemyReady(pos: Vector3): void {
+    this.#noise({ type: 'bandpass', freq: 2600, end: 1500, Q: 3, duration: 0.05, gain: 0.35, pos });
+    this.#noise({ type: 'bandpass', freq: 1300, end: 900, Q: 3, duration: 0.06, gain: 0.3, delay: 0.07, pos });
   }
   sniperAim(pos: Vector3): void { this.#tone({ freq: 1800, duration: 0.12, gain: 0.12, pos }); }
 }

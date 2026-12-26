@@ -2,7 +2,7 @@
 // the flat gun and no gun, measured in turn in every round in one page per preset and map, so the
 // machine's load drifts across all three alike and the difference between them is the gun's own cost.
 //   node tests/weapons.cost.mjs URL
-// Environment: CS6_PRESETS=medium,high,ultra  CS6_MAPS=downtown,house,mexico,downtown-arena  CS6_ROUNDS=4
+// Environment: CS6_PRESETS=medium,high,ultra  CS6_MAPS=downtown,arcade,outpost,gravehollow,downtown-arena  CS6_ROUNDS=4
 //
 // The R4-C at the hip at spawn, 1440 x 900 at DPR 2, dynamic resolution pinned at full scale, real
 // GPU with vsync and the frame-rate limit off. Each measurement is the median of 80 synchronous
@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:3000/';
 const presets = (process.env.CS6_PRESETS ?? 'medium,high,ultra').split(',');
-const maps = (process.env.CS6_MAPS ?? 'downtown,house,mexico,downtown-arena').split(',');
+const maps = (process.env.CS6_MAPS ?? 'downtown,arcade,outpost,gravehollow,downtown-arena').split(',');
 const rounds = Number(process.env.CS6_ROUNDS ?? 4);
 const margin = Number(process.env.CS6_MARGIN ?? 1);
 const args = ['--use-gl=angle', '--use-angle=metal', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'];

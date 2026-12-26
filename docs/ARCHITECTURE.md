@@ -272,7 +272,7 @@ Three material families, all created and cached by `render/materials.js`. Nothin
 
 | Family | Type | Used by |
 |---|---|---|
-| `surface` | `MeshLambertMaterial({ color, flatShading: true })` | level geometry, breakable props, pickups, grenades, debris, grapple hook |
+| `surface` | `MeshLambertMaterial({ color, flatShading: true })` | level geometry, breakable props, pickups, grenades, debris (the grapples have materials of their own, `render/grapples.ts`) |
 | `character` | `MeshToonMaterial({ color, gradientMap: 3-step })` | the flat look's first-person view models and the legacy figures (Mexico's musicians); `propMat()`, the same toon shading with each part's colour in a vertex colour, for the flat weapon props |
 | `characterMat` | `MeshStandardMaterial({ vertexColors, side: DoubleSide })`, patched | the Blender characters (`tactical.glb`): enemies, remote players, the flat look's view hands (V12, below) |
 | `operatorMaterial` | `MeshStandardMaterial({ vertexColors })` with a set's maps, patched, skinned | the realistic tiers' operators (`operators.glb`, R7, below): one per texture set (`operator`, `kit`, `machine`) |
@@ -1517,6 +1517,10 @@ export interface BuildOpts { mat?: string; noCollide?: boolean; noNav?: boolean;
                              light?: number }                               // how strongly it lights the bake, in place of glow
 ```
 
+The picker's maps (`LEVELS`) are Downtown and the three worlds; House, Mexico and Shibuya are `SHELVED`: built and
+tested, not offered. [WORLDS.md](WORLDS.md) says how the worlds, Downtown's glitch, the rifts, the pads, the characters'
+abilities and the menus' look fit together.
+
 `buildLevel` must:
 
 - add every collider through one internal helper taking `(cx, bottomY, cz, w, h, d, opts)` so
@@ -2000,7 +2004,8 @@ export class Audio {
   pump(): void; shellCue(): void; cylinder(): void; reload(): void; empty(): void;
   winded(): void; switchWeapon(): void;
   katanaSwing(): void; katanaHit(): void; parry(): void; perfectParry(): void;
-  grappleFire(): void; grappleHit(): void; grappleRelease(): void;
+  grappleFire(): void;                                // a plain launch: a thrown grenade, the hologram
+  grapple(when: 'fire' | 'hit' | 'release', hero: HeroId | null): void;  // audio.grapples.ts
   footstep(vol: number): void; jump(): void; land(h: number): void; slide(): void;
   wallJump(): void; mantle(): void; dash(): void; hurt(): void; death(): void;
   hitEnemy(): void; headshot(): void;             // centred: shooter feedback, never positional
@@ -2589,7 +2594,7 @@ export class RemotePlayer {
    billboard yaw formula).
 7. N §11.3 the four weapon props and the out-of-range fallback.
 8. N §11.4 the full pose/animation table — every readable cue.
-9. N §11.5 the rope and hook (the same points the katana cuts).
+9. N §11.5 the grapple (`render/grapples.ts`, by character), between the hand and the hook the katana cuts.
 10. N §11.6 hit flash and shot tracers (muzzle point, thickness by kind, 0.06 s, dead-remote rule).
 11. N §11.7 slump and ragdoll, once per life.
 12. N §11.8 respawn, §11.9 the health field.

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { Input } from '@/engine/input';
 import type { Action } from '@/engine/input';
+import { isNintendo, key } from '@/engine/hud/labels';
+import { reach } from '@/engine/pad-menu';
 
 /**
  * Gamepad polling, which nothing covered before: the legacy checks could not
@@ -15,6 +17,7 @@ const near = (a: number, b: number, message: string): void => { expect(Math.abs(
 
 /** Enough of a `Gamepad` for the poll path; the engine reads nothing else. */
 interface FakePad {
+  id: string;
   index: number;
   connected: boolean;
   mapping: string;
@@ -23,6 +26,7 @@ interface FakePad {
 }
 
 const makePad = (over: Partial<FakePad> = {}): FakePad => ({
+  id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',
   index: 0,
   connected: true,
   mapping: 'standard',
@@ -68,7 +72,7 @@ test('the button table maps every face and shoulder input', () => {
   const expected: [number, Action][] = [
     [0, 'jump'], [1, 'crouch'], [2, 'reload'], [3, 'nextWeapon'], [4, 'grapple'],
     [5, 'melee'], [6, 'aim'], [7, 'fire'], [8, 'score'], [9, 'pause'],
-    [10, 'sprint'], [11, 'grenade'], [12, 'grenade'], [13, 'mark'], [14, 'prevWeapon'], [17, 'confirm'],
+    [10, 'sprint'], [11, 'grenade'], [12, 'ability'], [13, 'mark'], [14, 'prevWeapon'], [17, 'confirm'],
   ];
   for (const [index, action] of expected) {
     for (const button of pad.buttons) { button.pressed = false; button.value = 0; }
@@ -76,6 +80,17 @@ test('the button table maps every face and shoulder input', () => {
     input.update(0.016);
     assert(input.down(action), `pad button ${index} drives '${action}'`);
   }
+});
+
+test('d-pad up leaves the run while it can be left, and is not the power as well', () => {
+  const pad = makePad();
+  pads = [pad];
+  input.update(0.016);
+  press(pad, 12);
+  input.update(0.016);
+  assert(input.pressed('ability'), 'd-pad up is the power');
+  assert(input.extractPressed(), 'and leaves the run when asked');
+  assert(!input.pressed('ability'), 'which uses the press up');
 });
 
 test('analog triggers pull past the threshold, not before', () => {
@@ -191,6 +206,23 @@ test('the device flag follows whichever input moved last', () => {
   expect(seen, 'mouse movement alone does not announce a device change').toEqual([]);
 });
 
+test('a Nintendo pad gets its own button names', () => {
+  for (const id of ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', '57e-2009-Pro Controller', 'Pro Controller Extended Gamepad',
+    'Joy-Con (L/R)', 'Nintendo Switch Pro Controller']) assert(isNintendo(id), id);
+  for (const id of ['', 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', '54c-ce6-DualSense Wireless Controller',
+    'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 057e1)']) assert(!isNintendo(id), id);
+  expect([key('jump', true, true), key('dash', true, true), key('jump', true), key('jump', false, true)]).toEqual(['B', 'A', '✕ / A', 'Space']);
+
+  const seen: string[] = [];
+  input.onDeviceChange = () => seen.push(input.padId);
+  const first = makePad(), second = makePad({ id: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)' });
+  pads = [first]; press(first, 0);
+  input.update(0.016); input.update(0.016);
+  pads = [second]; press(second, 0);
+  input.update(0.016); input.update(0.016);
+  expect(seen, 'swapping pads mid-game is announced once').toEqual([first.id, second.id]);
+});
+
 test('only standard mappings are used, and disconnects are survivable', () => {
   const odd = makePad({ mapping: '', index: 0 });
   pads = [odd];
@@ -236,4 +268,42 @@ test.each([[14, 0], [13, 1], [15, 2]] as const)('D-pad button %i selects one upg
   press(pad, button);
   input.update(0.016);
   expect(input.anyPressed()).toBe(true);
+});
+
+test('a menu takes the pad: presses are edges, directions repeat, and the game sees none of it', () => {
+  const input = new Input(canvas), pad = makePad();
+  pads = [pad];
+  const frame = () => { input.update(0.016); return input.menuPad(0.016); };
+  // Start opened the menu: still held, it does not also close it.
+  press(pad, 9); input.update(0.016); expect(input.pressed('pause')).toBe(true);
+  expect(frame()?.start).toBe(false);
+  press(pad, 9, 0); frame();
+  press(pad, 9); expect(frame()?.start).toBe(true); expect(frame()?.start).toBe(false);
+  press(pad, 9, 0); frame();
+  press(pad, 0); expect(frame()?.select).toBe(true); expect(input.pressed('jump')).toBe(false);
+  // The menu closed with A still down: no jump until it is pressed again.
+  input.update(0.016); expect(input.down('jump')).toBe(false);
+  press(pad, 0, 0); input.update(0.016); press(pad, 0); input.update(0.016); expect(input.pressed('jump')).toBe(true);
+  press(pad, 0, 0); frame(); frame();
+  press(pad, 13);
+  let steps = 0; for (let i = 0; i < 60; i++) steps += frame()?.y ?? 0;
+  expect(steps).toBeGreaterThan(4); expect(steps).toBeLessThan(9);
+  press(pad, 13, 0);
+  // A focused slider stops the game's input, never the menu's.
+  const slider = document.createElement('input'); slider.type = 'range';
+  document.body.append(slider); slider.focus(); frame();
+  pad.axes[0] = 1; expect(frame()?.x).toBe(1);
+  slider.remove();
+  // Behind an online menu the match runs on: the sticks must not walk or turn the player.
+  pad.axes[1] = -1; pad.axes[2] = 1; frame();
+  expect(input.move).toEqual({ x: 0, y: 0 }); expect(input.look).toEqual({ x: 0, y: 0 }); input.dispose();
+});
+
+test('menu focus goes straight ahead before it goes near', () => {
+  const box = (left: number, top: number, w = 100, h = 40) => ({ left, top, right: left + w, bottom: top + h });
+  const from = box(0, 100);
+  expect(reach(from, box(200, 100), -1, 0), 'behind').toBeNull();
+  expect(reach(from, box(0, 100), 0, 1), 'itself').toBeNull();
+  expect(reach(from, box(300, 100), 1, 0)!).toBeLessThan(reach(from, box(110, 260), 1, 0)!);
+  expect(reach(from, box(0, 160), 0, 1)!).toBeLessThan(reach(from, box(0, 220), 0, 1)!);
 });

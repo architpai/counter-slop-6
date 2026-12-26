@@ -41,6 +41,33 @@ export function see(m: EnemyManager, e: EnemyRecord, from: Vector3, target: Targ
   return e.hasLOS;
 }
 
+/** How raised a gun is while its owner waits, how long before a burst it comes up, and how raised it must be to fire. */
+const READY = 0.5, RAISE_LEAD = 0.4, RAISED = 0.8;
+/** The most a gunner waits after it first sees you, how long out of sight makes it that, and how much longer when you face away. */
+const REACTION = 0.45, FORGET = 1.5, UNSEEN = 1.6;
+
+/**
+ * Gaining sight never means firing at once: a gunner needs a moment, more
+ * the longer it had lost you, and more again when you are not looking its
+ * way. Stepping past a pole costs it next to nothing, so cover is no
+ * exploit. The snipers and the sentry aim with their laser instead.
+ */
+function react(e: EnemyRecord, target: Target, dt: number): void {
+  if (!e.hasLOS) { e.blindT += dt; return; }
+  if (e.blindT > 0 && !e.stats.stationary) {
+    const dx = e.body.pos.x - target.body.pos.x, dz = e.body.pos.z - target.body.pos.z, d = Math.hypot(dx, dz);
+    const facing = d > 1e-4 ? (dx * target.forward.x + dz * target.forward.z) / d : 1;
+    const wait = REACTION * clamp(e.blindT / FORGET, 0.25, 1) * (facing < 0.4 ? UNSEEN : 1) * rand(0.9, 1.15);
+    e.attackCd = Math.max(e.attackCd, wait);
+  }
+  e.blindT = 0;
+}
+
+/** Low ready between bursts, up to the shoulder just before one: the pose is the warning. */
+function shoulder(e: EnemyRecord, dt: number): void {
+  e.aimAmt = damp(e.aimAmt, e.stats.stationary || e.burstLeft > 0 || e.attackCd < RAISE_LEAD ? 1 : READY, 8, dt);
+}
+
 export function steer(m: EnemyManager, e: EnemyRecord, goal: Vector3, speed: number, accel: number, dt: number): void {
   const dx = goal.x - e.body.pos.x, dz = goal.z - e.body.pos.z;
   const dist = Math.hypot(dx, dz);
@@ -70,6 +97,16 @@ export function approachPoint(m: EnemyManager, e: EnemyRecord, target: Vector3, 
     }
     e.slotAngle = bestA;
     e.slotRadius = ['blade', 'bomb'].includes(e.stats.weapon) ? rand(2, 4.5) : rand(7, 13);
+    if (e.type === 'grunt') {
+      const formation = m.director.formation;
+      if (formation === 'split') {
+        // Keep a squad's three slots on different sides of the same point.
+        const base = Math.atan2(target.z - e.body.pos.z, target.x - e.body.pos.x);
+        e.slotAngle = base + Math.PI + (e.role === 'runner' ? 1.45 : e.role === 'roamer' ? -1.45 : 0);
+      }
+      const radius = e.role === 'runner' ? 5 : e.role === 'anchor' ? 13 : 9;
+      e.slotRadius = radius * (formation === 'wide' ? 1.45 : formation === 'close' ? 0.65 : 1);
+    }
     if (e.type === 'rusher' && e.mutated && e.target) {
       const pair = m.list.filter(o => o.alive && o.type === 'rusher' && o.target === e.target);
       e.slotAngle = Math.atan2(e.target.forward.x, e.target.forward.z)
@@ -126,6 +163,13 @@ export function follow(m: EnemyManager, e: EnemyRecord, target: Vector3, speed: 
   if (goal.y > e.body.pos.y + 0.6 && Math.hypot(goal.x - e.body.pos.x, goal.z - e.body.pos.z) < 1.7) {
     e.body.vel.y = 9; e.body.onGround = false;
   } else if (e.body.hitWall) {
+    // Wait for a moving shutter instead of repeatedly jumping at the panel.
+    if (e.stuckT === 0) {
+      const front = side.set(goal.x - e.body.pos.x, 0, goal.z - e.body.pos.z).normalize();
+      if (m.ctx.world.raycast(e.center, front, e.body.halfW + 0.55)?.box.data.tag === 'shutter') {
+        e.stuckT = -0.65;
+      }
+    }
     const prev = e.stuckT;
     e.stuckT += dt;
     // Jitter the re-path so a pack that hits one wall does not all search on the same frame.
@@ -261,7 +305,7 @@ function fireControl(m: EnemyManager, e: EnemyRecord, dt: number, targetSpeed: n
       m.ctx.audio.enemyShot(e.center);
       if (e.burstLeft === 0) { e.attackCd = rollCooldown(s); if (usesCover(e) && rand() < 0.7) e.wantCover = true; }
     }
-  } else if (e.attackCd <= 0) {
+  } else if (e.attackCd <= 0 && e.aimAmt >= RAISED) {
     if (s.weapon === 'shotgun') {
       for (let i = 0; i < s.burst; i++) oneShot(m, e, target.center, s.projectileSpeed * rand(0.85, 1.1), targetSpeed, target, i === 0);
       m.ctx.audio.enemyShotgun(e.center); e.attackCd = rollCooldown(s);
@@ -347,6 +391,15 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
   const checkSight = e.losT <= dt;
   see(m, e, eye, target, dt);
   e.attackCd -= dt;
+  react(e, target, dt);
+  const site = e.type === 'grunt' ? m.director.destination(e) : null;
+  if (site && !e.cover && e.burstLeft === 0 && e.aimT === 0 && pos.distanceToSquared(site) > 2.2 ** 2) {
+    if (e.hasLOS && checkSight) { e.lastSeen.copy(target.body.pos); e.memoryT = 2.8; }
+    else if (!e.hasLOS) e.memoryT = Math.max(0, e.memoryT - dt);
+    e.aimAmt = damp(e.aimAmt, 0, 6, dt);
+    follow(m, e, site, s.speed, dt, true);
+    return;
+  }
   if (!s.boss && !s.stationary && e.type !== 'turret' && s.weapon !== 'bomb') {
     if (e.hasLOS) {
       // Only sample a position when the sight ray actually ran.
@@ -408,7 +461,8 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
       if (behind.distanceTo(pos) > 1.2) follow(m, e, behind.clone(), s.speed, dt, true);
       else stop(e, 8, dt);
       e.yawTo = yaw;
-      if (e.hasLOS) fireControl(m, e, dt, target.speed);
+      if (e.hasLOS) { shoulder(e, dt); fireControl(m, e, dt, target.speed); }
+      else e.aimAmt = damp(e.aimAmt, 0, 6, dt);
       return;
     }
   }
@@ -424,13 +478,13 @@ export function groundThink(m: EnemyManager, e: EnemyRecord, dt: number): void {
     else {
       follow(m, e, e.cover, s.speed, dt, true);
       if (there) stop(e, 10, dt);
-      e.aimAmt = damp(e.aimAmt, e.hasLOS ? 1 : 0, 6, dt);
+      e.aimAmt = damp(e.aimAmt, e.hasLOS ? READY : 0, 6, dt);
       if (e.hasLOS) e.yawTo = yaw;
       return;
     }
   }
   if (e.hasLOS && dist < r.range) {
-    e.aimAmt = damp(e.aimAmt, 1, 8, dt); e.yawTo = yaw;
+    shoulder(e, dt); e.yawTo = yaw;
     if (s.stationary) stop(e, 8, dt);
     else if (dist > r.stop * e.keepMult || Math.abs(dy) > 1.2) {
       follow(m, e, target.body.pos, s.speed * (dist > r.stop * e.keepMult ? 0.8 : 0.85), dt);

@@ -271,6 +271,10 @@ The renderer receives four intensities each frame:
 | flash | player's the player's flash intensity | Set to 0.35 on a perfect parry, 0.1 on a normal parry; decays with `damp(flashIntensity, 0, 10, dt)` |
 | slow | 1 if the frame's time scale < 1 (hit-stop or focus), else 0 | Binary |
 
+World light (`dusk`, `storm` and `outage`, each 0..1) multiplies `col` before the feedback below. The brightness setting follows it as a gamma (100 % is exactly none), so it never dims a damage cue. A blackout is a cool, even dim (0.68, 0.77, 0.92) with no red and no pulse: red at the screen's edges is reserved for damage and low health. A blackout also reduces `dusk` by 15% and covers the sun less than full night does, so at midnight it is as readable as the night itself. A run's day lasts 480 s, noon to noon.
+
+Figures get a thin warm edge light at night (`NIGHT_RIM` in `materials.ts`): full at midnight, 80% in a blackout, 50% in a storm and none by day, except on Shibuya, which is always dark and keeps 70%.
+
 Applied in this order to the composited colour `col`:
 
 1. **Hurt vignette.** `vig = smoothstep(0.32, 0.9, |(uv − 0.5) × (aspect, 1)|)` (0 at centre, 1 in the corners). A sketch modulation `scr` in [0.55, 1] varies across the screen . `hurt = clamp(hurtIn + lowHp × (0.35 + 0.25 × sin(6 × time)), 0, 1)`. `col = mix(col, RED × 0.9, hurt × vig × scr)`. So low health produces a pulsing red vignette at ~0.95 Hz whose strength grows as HP falls below 30, and each hit adds a red flash of the edges that fades in about a second.

@@ -10,6 +10,7 @@ import { NavGrid } from '@/engine/nav';
 // Node counts reflect the 0.42 nav clearance (physics-nav.md 5.3).
 const baseline = {
   downtown: 'd4cba9f111e79fc4b422ef82e905f3e6f529ee1865a674702ca08f0d0210a9c1',
+  'downtown-arena': 'f3f4586508799f2b9fceb9969974cfff3dfa15ed7e01517a7768ebc0ce7604ff',
   house: 'c2c62a1d4dfd5d56b95e9ae1923ffc10ef77d84116f27c96556be5aa885d6a87',
   mexico: 'b6e7e398997c31deae6bf346ff1794004201d6deb17030cbca92aaa93c827fd9',
 };
@@ -17,7 +18,8 @@ const baseline = {
 test('visual polish preserves the playable maps', async () => {
   for (const [key, expected] of Object.entries(baseline)) {
     const scene = new Scene(), world = new World();
-    const level = buildLevel(scene, world, key);
+    const [map, variant] = key.split('-');
+    const level = buildLevel(scene, world, map, { arena: variant === 'arena' });
     try {
       const nav = new NavGrid(world, level.bounds, 1);
       nav.build();

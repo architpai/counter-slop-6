@@ -1,3 +1,5 @@
+import { Director, type Role } from './director';
+import { Stride } from '../render/stride';
 import { Vector3, Mesh as ThreeMesh, TorusGeometry, RingGeometry, Group as ThreeGroup } from 'three';
 import type { Group, Mesh } from 'three';
 import { clamp, damp, rand, angleLerp, round2, choose, shuffle, TAU } from '../util';
@@ -48,8 +50,11 @@ export interface EnemyRecord extends Enemy {
   yawTo: number;
   phase: number;
   walkAmt: number;
+  stride: Stride;
+  role: Role;
   aimAmt: number;
   flinch: number;
+  flinchSide: number;
   /** The hit tint's seconds left (model.ts `flash`). */
   flashT: number;
   /** Projectiles fired so far: the realistic operator's recoil and reload watch it (model.ts `drive`). A look only. */
@@ -61,6 +66,10 @@ export interface EnemyRecord extends Enemy {
   /** Line-of-sight throttle (see `see`); medics reuse it to hold a patient between searches. */
   losT: number;
   hasLOS: boolean;
+  /** Seconds since it last had sight of its target: how surprised it is when it gets it back (ai.ts `react`). */
+  blindT: number;
+  /** Its gun has come up to fire, and the glint that says so has played (model.ts). */
+  raised: boolean;
   /** Last observed position, never a reference to a moving player's body. */
   lastSeen: Vector3;
   memoryT: number;
@@ -159,6 +168,7 @@ export class EnemyManager {
   projectiles: ProjectileRecord[];
   mods: { speed: number; damage: number };
   hazards: EnemyHazards;
+  director = new Director();
   mutations = new Set<EnemyKind>();
   /** True on a co-op client: it interpolates host snapshots instead of thinking. */
   mirror: boolean;
@@ -228,8 +238,8 @@ export class EnemyManager {
     body.alwaysStep = true; body.noSnap = flying;
     const e: EnemyRecord = {
       id: id ?? this.ids++, type, stats, hp: stats.hp, maxHp: stats.hp, alive: true, state: 'spawn', age: 0,
-      body, center: position.clone(), yaw: rand(0, TAU), yawTo: 0, phase: rand(0, TAU), walkAmt: 0, aimAmt: 0,
-      flinch: 0, flashT: 0, shots: 0, path: null, pathIndex: 0, pathT: 0, pathGoal: null, losT: 0, hasLOS: false,
+      body, center: position.clone(), yaw: rand(0, TAU), yawTo: 0, phase: rand(0, TAU), walkAmt: 0, stride: new Stride(), role: this.director.assign(type), aimAmt: 0,
+      flinch: 0, flinchSide: 0, flashT: 0, shots: 0, path: null, pathIndex: 0, pathT: 0, pathGoal: null, losT: 0, hasLOS: false, blindT: 9, raised: false,
       lastSeen: new Vector3(), memoryT: 0, routeSample: position.clone(), routeSampleT: 0,
       attackCd: rand(0.6, 1.4), burstLeft: 0, burstT: 0, aimT: 0, attackT: 0, attackHit: false, stunDuration: 0, stuckT: 0,
       strafeDir: choose([-1, 1]), strafeT: rand(1, 2), deadT: 0, slotAngle: this.slots++ * GOLDEN, slotRadius: 0, slotT: rand(0, 2),
@@ -241,6 +251,11 @@ export class EnemyManager {
       rageT: 0, rageStacks: 0, guardT: 0, boostT: 0, retreatT: 0, homeYaw: 0,
       payload: type === 'carrier', mutated: false, figure, root, hits, nodes,
     };
+    if (type === 'grunt') {
+      const distance = e.role === 'runner' ? 0.78 : e.role === 'anchor' ? 1.2 : 1;
+      e.keepMult = distance * (this.director.formation === 'close' ? 0.8 : this.director.formation === 'wide' ? 1.18 : 1);
+      e.slotT = 0;
+    }
     this.ids = Math.max(this.ids, e.id + 1);
     root.position.copy(position); root.rotation.y = e.yaw;
     this.ctx.scene.add(root);
@@ -283,7 +298,7 @@ export class EnemyManager {
     }
     if (e.target !== best) {
       e.target = best;
-      e.hasLOS = false; e.losT = e.memoryT = 0;
+      e.hasLOS = false; e.losT = e.memoryT = 0; e.blindT = 9;
       e.path = null; e.pathT = e.routeSampleT = 0;
     }
   }
@@ -343,7 +358,7 @@ export class EnemyManager {
           else e.root.position.copy(e.body.pos);
         }
       }
-      animate(e, dt); syncModel(e);
+      animate(e, dt, this.ctx); syncModel(e);
     }
     if (!passive) { if (!this.mirror) this._separate(dt); this.hazards.update(dt); }
     updateProjectiles(this, dt);
@@ -390,7 +405,7 @@ export class EnemyManager {
     e.root.position.copy(e.body.pos); e.root.rotation.y = e.yaw;
     e.target = this.ctx.player;
     mirrorAttackStep(this, e, dt);
-    animate(e, dt); syncModel(e);
+    animate(e, dt, this.ctx); syncModel(e);
     // The telegraph a player dodges by: drawn from the aim point the host sends (`applyAims`).
     if (!e.aimPoint) { if (e.laser) e.laser.visible = false; }
     else if (e.type === 'aimbot') mirrorAimbotLaser(this, e); else mirrorLaser(this, e);
@@ -404,6 +419,7 @@ export class EnemyManager {
 
   clear(): void {
     this.hazards.clear(); this.mutations.clear();
+    this.director = new Director();
     for (const e of this.list) this._destroy(e);
     this.list.length = 0; this.byId.clear(); this.alive = 0;
     clearProjectiles(this);
@@ -446,6 +462,7 @@ export class EnemyManager {
       else if ((info.source === 'melee' || info.source === 'blast') && e.shieldHp > 0 && --e.shieldHp <= 0) this._breakShield(e);
       return;
     }
+    e.flinchSide = clamp(dir.x * Math.cos(e.yaw) - dir.z * Math.sin(e.yaw), -1, 1);
     e.flinch = 1; e.flashT = FLASH_TIME; flash(e, 0);
     // A sword's cut (and its wave and executions) throws its blood sideways along the swing as well.
     const cut = info.source === 'melee' || info.source === 'wave' || info.source === 'focus';

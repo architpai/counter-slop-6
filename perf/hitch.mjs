@@ -47,7 +47,7 @@ const opt = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i 
 if (!['find', 'measure', 'load', 'sweep'].includes(mode)) { console.error('usage: node perf/hitch.mjs find|measure|load|sweep [options]'); process.exit(2); }
 const everyCell = mode === 'find' || mode === 'sweep';
 const cfg = {
-  maps: opt('maps', everyCell ? MAPS.join(',') : mode === 'load' ? 'downtown,house,mexico' : 'training').split(','),
+  maps: opt('maps', everyCell ? MAPS.join(',') : mode === 'load' ? 'downtown,arcade,outpost,gravehollow' : 'training').split(','),
   presets: opt('presets', everyCell ? PRESETS.join(',') : mode === 'load' ? 'medium,high,ultra' : 'high,ultra').split(','),
   parts: opt('parts', 'guns,sword,enemies,bosses,solo').split(','),
   order: opt('order', 'bench'),

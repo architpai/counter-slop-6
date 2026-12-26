@@ -126,7 +126,7 @@ export const PRESET_VALUES: Readonly<Record<PresetName, Readonly<GfxValues>>> = 
     fpsTarget: 0, antialias: 'msaa2smaa', shadows: 'medium', ao: 'off', bloom: true, textures: 'low', effects: 'full', softParticles: false, shafts: false, viewDistance: 'normal' }),
   high: Object.freeze({ look: 'realistic', renderScale: 1, pixelRatio: 2, dynamicRes: true, dynamicMin: 0.7,
     fpsTarget: 0, antialias: 'msaa2smaa', shadows: 'high', ao: 'half', bloom: true, textures: 'medium', effects: 'full', softParticles: true, shafts: false, viewDistance: 'normal' }),
-  ultra: Object.freeze({ look: 'realistic', renderScale: 1, pixelRatio: 2, dynamicRes: false, dynamicMin: 0.8,
+  ultra: Object.freeze({ look: 'realistic', renderScale: 1, pixelRatio: 2, dynamicRes: true, dynamicMin: 0.8,
     fpsTarget: 0, antialias: 'msaa4smaa', shadows: 'ultra', ao: 'full', bloom: true, textures: 'high', effects: 'full', softParticles: true, shafts: true, viewDistance: 'long' }),
 });
 
@@ -438,6 +438,8 @@ export class DynamicResolution {
   scale = 1;
   min = 0.7;
   targetMs = 1000 / 60;
+  /** Only a frame time over this one counts towards the "Lower quality?" offer. */
+  offerMs = 1000 / 60;
   ema: number | null = null;
   /** Seconds spent at the floor while still missing the target. */
   floorTime = 0;
@@ -458,10 +460,17 @@ export class DynamicResolution {
   readonly #sorted = new Float32Array(MEDIAN_FRAMES);
   #frames = 0;
 
-  configure(min: number, targetMs: number): void {
+  configure(min: number, targetMs: number, offerMs = targetMs): void {
     this.min = Math.min(1, Math.max(0.3, min));
     this.targetMs = targetMs;
+    this.offerMs = offerMs;
     this.reset();
+  }
+
+  /** A new target for the same load (the display turned out faster): the scale and the averages carry on. */
+  retarget(targetMs: number): void {
+    this.targetMs = targetMs;
+    this.capMs = this.#good = this.#atMin = 0;
   }
 
   reset(): void {
@@ -519,7 +528,7 @@ export class DynamicResolution {
       return this.scale;
     }
     if (!floored) this.floorTime = 0;
-    else if (over) this.floorTime += dt;
+    else if (over && this.ema > this.offerMs * 1.15) this.floorTime += dt;
     else this.floorTime = Math.max(0, this.floorTime - dt);
     return this.scale;
   }
@@ -607,5 +616,35 @@ export function median(values: readonly number[]): number {
   return sorted.length % 2 ? sorted[mid] ?? 0 : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
 
-/** The frame-time the dynamic resolution holds for a cap; uncapped aims for 60. */
-export const targetFrameMs = (fps: FpsTarget): number => 1000 / (fps > 0 ? fps : 60);
+/** Refresh rates a display is taken to run at, and the fastest one worth giving up resolution for. */
+const REFRESH_RATES = [60, 75, 90, 100, 120] as const;
+
+/**
+ * The display's frame time, learned from the animation-frame intervals. It
+ * starts at 60 Hz and only ever gets faster: a slow stretch says the game is
+ * busy, not that the display is slow, while a second of short intervals can
+ * only come from a fast display. Anything past 120 Hz counts as 120.
+ */
+export class DisplayRefresh {
+  ms = 1000 / 60;
+  readonly #recent = new Float32Array(61);
+  #count = 0;
+
+  /** Feed one interval. True when the estimate just got faster. */
+  add(intervalMs: number): boolean {
+    if (!(intervalMs > 0) || intervalMs > OUTLIER_MS) return false;
+    this.#recent[this.#count++] = intervalMs;
+    if (this.#count < this.#recent.length) return false;
+    this.#count = 0;
+    // Two in three intervals have to be this short: a tie of 8 and 16 ms frames is not a 120 Hz display yet.
+    const typical = this.#recent.sort()[Math.floor(this.#recent.length * 0.66)] ?? this.ms;
+    let ms = this.ms;
+    for (const hz of REFRESH_RATES) if (typical <= 1000 / hz * 1.04) ms = Math.min(ms, 1000 / hz);
+    if (ms >= this.ms) return false;
+    this.ms = ms;
+    return true;
+  }
+}
+
+/** The frame time dynamic resolution holds: the cap's, or uncapped the display's (60 Hz until it is known to be faster). */
+export const targetFrameMs = (fps: FpsTarget, displayMs = 1000 / 60): number => fps > 0 ? 1000 / fps : displayMs;

@@ -1,0 +1,27 @@
+{
+ "respawned": { "picked": ["B", "D"], "name": "The Respawned", "world": "Horror", "rival": "the Juggernaut", "versions": {
+  "A": { "title": "Refined", "line": "Died 412 times. Still queueing.", "about": "Your pick, rebuilt: a torn hood and cloak, half a breastplate over bare ribs, and real flames inside them." },
+  "B": { "title": "The Lost King", "line": "The crown respawns too.", "about": "Gold gone green, a fur mantle, a long train, and a broken crown with a fire burning inside it." },
+  "C": { "title": "Dead Shot", "line": "High noon. Again.", "about": "A skeleton gunslinger: weathered hat, long duster, two gun belts and a poncho in your team's colour." },
+  "D": { "title": "The Old Stag", "line": "The forest put him back together.", "about": "A stag's skull with glowing antlers, roots wound round the bones, pelts, moss and lit mushrooms." } } },
+ "protagonist": { "picked": ["C"], "name": "The Protagonist", "world": "Gamer", "rival": "the Parry Main", "versions": {
+  "A": { "title": "Refined", "line": "I was holding back.", "about": "Your pick, rebuilt: a coat that hangs properly, lit eyes over a white mask, better hair and a longer scarf." },
+  "B": { "title": "The Edgelord", "line": "You wouldn't understand.", "about": "Long black coat, long silver hair, one steel shoulder, and an eyepatch with light leaking round it." },
+  "C": { "title": "Season One", "line": "I'm gonna be number one!", "about": "Sleeveless jacket, bandaged fists, baggy trousers, a headband and far too much blond hair." },
+  "D": { "title": "Final Form", "line": "This is where the budget went.", "about": "Floating white and gold armour, light under the skin, hair on fire and a halo of blades behind the back." } } },
+ "vanguard": { "picked": ["B", "C", "D"], "name": "The Vanguard", "world": "Military", "rival": "the Admin", "versions": {
+  "A": { "title": "Refined", "line": "Your rule ends this round.", "about": "Your pick, rebuilt: plate that fits at the knees and shoulders, feathered wings on the helm and a real crest." },
+  "B": { "title": "The Paladin", "line": "Smite, then ask.", "about": "White and gold, a sun on the chest and another behind the helm, great wings and a surcoat to the shins." },
+  "C": { "title": "The Dragoon", "line": "Killed it. Wearing it.", "about": "Green dragon scales, a helm made from its open jaws, horned shoulders and a cloak cut from its wings." },
+  "D": { "title": "Mark VII", "line": "Same job. A thousand years later.", "about": "A heavy future suit: angled sand-coloured plates, a wide glowing visor, a reactor and two thrusters." } } },
+ "finalboss": { "picked": ["A", "C", "D"], "name": "The Final Boss", "world": "Horror", "rival": "the Ragequit", "versions": {
+  "A": { "title": "Refined", "line": "You thought they were the boss?", "about": "Your pick, rebuilt: fine cracks that spread from the heart, ribbed horns, heavier plates and a live flame." },
+  "B": { "title": "Phase Two", "line": "Second health bar.", "about": "One side is still violet and bronze armour. The other has broken open and grown into glowing crystal." },
+  "C": { "title": "The Fallen", "line": "Banned from upstairs.", "about": "A statue's face crying light, one good black wing, one stripped to the bone, and a broken halo." },
+  "D": { "title": "The Eclipse", "line": "Lights out.", "about": "Night-sky robes and gold rings, with a black sun where the head should be." } } },
+ "playerone": { "picked": ["B", "C"], "name": "Player One", "world": "Gamer", "rival": "the Aimbot", "versions": {
+  "A": { "title": "Refined", "line": "Runs at 240. Never drops.", "about": "Your pick, rebuilt: a white PC case for armour, graphics-card shoulders, a wide glass visor and a keyboard arm." },
+  "B": { "title": "Insert Coin", "line": "One more go.", "about": "A walking arcade cabinet: an old TV for a head, a joystick and buttons on the chest, and a coin about to drop." },
+  "C": { "title": "Handheld", "line": "Low battery. High hopes.", "about": "Soft grey and purple plastic, a game pad for a chest, a cartridge in the back and springy antennas." },
+  "D": { "title": "Overclocked", "line": "Thermals are a mindset.", "about": "No panels at all: glowing coolant pipes, copper, bare radiators, a great fan and a head that runs hot." } } }
+}
