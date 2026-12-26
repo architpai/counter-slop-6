@@ -761,7 +761,14 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
   .map-previews img, .main-menu .launch-actions .screen-button.primary::after { transition: none; }
 }
 
-/* Boot failure panel (WebGL off, engine chunk failed to load). */
+/* Startup and boot failure panels. */
+.boot-status {
+  position: fixed; inset: 0; display: grid; place-content: center; gap: 12px;
+  color: var(--fg); text-align: center; font: 500 16px var(--font-body), system-ui, sans-serif;
+  pointer-events: none;
+}
+.boot-status strong { font: 400 clamp(36px, 8vw, 84px)/1.1 var(--font-poster), Impact, sans-serif; text-transform: uppercase; }
+.boot-status span { color: var(--signal); }
 .boot-error { position: fixed; inset: 0; display: grid; place-content: center; gap: 1rem; padding: 2rem; background: var(--bg, #131a26); color: var(--fg, #f2f5fa); font: 400 16px/1.6 var(--font-body), system-ui, sans-serif; pointer-events: auto; text-align: center; }
 .boot-error pre { white-space: pre-wrap; overflow-wrap: anywhere; opacity: .8; }
 .boot-error button { justify-self: center; padding: 10px 20px; border: 1px solid var(--line, #35405a); border-radius: 8px; background: var(--panel-2, #1c2434); color: inherit; font: inherit; cursor: pointer; }

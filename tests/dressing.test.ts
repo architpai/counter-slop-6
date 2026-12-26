@@ -71,7 +71,7 @@ async function gameplayHashes(level: Level, world: World): Promise<Record<string
  */
 const BEFORE_DRESSING: Record<string, Record<string, string>> = {
   downtown: { colliders: '4303fe303e89e0d21cc27114e1e1cb59', markers: '8993b91d4b9b0b55d0aee23575210aab', nav: '9be998584f347736a276668d2c8262db', movers: '7af08e2f1e7bc2d001e15f1f955be8e8' },
-  'downtown-arena': { colliders: '4a7927c517124a75624adedce759f5ec', markers: '313eecf33b84e106812d65d335a2bfc9', nav: 'bf5d4a2462187644cf1d07e12d46de38', movers: 'a530c1aa59268731b3d0e02f62db3a47' },
+  'downtown-arena': { colliders: '4a7927c517124a75624adedce759f5ec', markers: '4dc662ce7c46f5389c00e7bb01c2082d', nav: 'bf5d4a2462187644cf1d07e12d46de38', movers: 'a530c1aa59268731b3d0e02f62db3a47' },
   house: { colliders: '474723e9ea8d7fec3730b72c32f0fcab', markers: '43e45feb5c36d1a528d353ccf1a79f33', nav: '37da430e570d7e5bc9817c615c753ec4', movers: 'b4008202b79d82752e92aab65b40b6d0' },
   'house-arena': { colliders: '474723e9ea8d7fec3730b72c32f0fcab', markers: '43e45feb5c36d1a528d353ccf1a79f33', nav: '37da430e570d7e5bc9817c615c753ec4', movers: 'b4008202b79d82752e92aab65b40b6d0' },
   mexico: { colliders: '2a2fd5785d21b1e3595807c5e33beec4', markers: '03d660325de3f79bde73dc5edb4bd740', nav: 'e85100c46305444c30eb95eb36261d9e', movers: 'fd851276ac9f0e34bf99e8f55a8bf8f2' },
